@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>云服务器系统盘买多大？40G 与 100G 怎么选 | 云选笔记</title>
+<meta name="description" content="系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文给个人开发者一套照着就能判断的标准和下单前检查清单，含对比表格与扩容注意事项，价格以官网为准。">
+<meta name="keywords" content="云服务器系统盘,系统盘40G够吗,系统盘100G,系统盘和数据盘区别,云盘扩容,云服务器选型">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/server-disk-size.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="云服务器系统盘买多大？40G 与 100G 怎么选">
+<meta property="og:description" content="系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文给个人开发者一套照着就能判断的标准和下单前检查清单，含对比表格与扩容注意事项，价格以官网为准。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>系统盘选 40G 还是 100G</h1>
+<p class="meta">更新于 2026-12-14</p>
+<p>买云服务器时，系统盘是最容易随手选的一项：默认 40G 看着够用，但装完 Docker、拉几个镜像、日志跑几天就提示磁盘不足；直接选 100G 又怕多花钱、以后还降不回去。下面把两者的差别、适用场景和加数据盘的时机讲清楚，照着判断即可。</p>
+
+<section>
+<h2>先说结论</h2>
+<p>个人开发者默认选 40G（或 50G）系统盘，把系统盘当成“可随时丢弃”的一层：只放操作系统、运行环境和你自己的代码，坏了直接重装。</p><p>只有在明确知道会被大文件占满时才直接买 100G，比如单机跑数据库、频繁构建 Docker 镜像、自建 Git 或网盘。更稳妥的做法是 40G 系统盘 + 一块按需加的数据盘，容量不够时加盘比给系统盘扩容更省事。</p>
+
+
+</section>
+
+<section>
+<h2>40G 和 100G 差在哪</h2>
+
+
+<table><thead><tr><th>对比项</th><th>系统盘 40G</th><th>系统盘 100G</th></tr></thead><tbody><tr><td>可用空间</td><td>系统与基础环境通常占 8–15G，剩下 25G 左右可自由使用</td><td>剩下 85G 左右，短期基本不会碰到容量告警</td></tr><tr><td>典型用途</td><td>博客、API 服务、反向代理、定时脚本、个人小工具</td><td>单机数据库、多镜像 Docker 环境、编译构建、自建 Git/网盘</td></tr><tr><td>快照与备份</td><td>快照体积小、恢复快，备份成本低</td><td>快照体积大，全盘备份耗时和占用都更高</td></tr><tr><td>扩容弹性</td><td>多数厂商支持在线扩容，但通常只能扩不能缩</td><td>起点大，日后想缩回 40G 基本做不到</td></tr><tr><td>故障与重装</td><td>系统盘里没有独有数据，重装几乎无心理负担</td><td>数据与系统耦合，重装前必须先备份</td></tr><tr><td>费用</td><td>容量小、总支出低</td><td>同类型云盘总费用更高，具体单价与计费方式以官网为准</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>40G 到底够不够：按占用项估一遍</h2>
+<p>别凭感觉，下单前把下面几项按你的实际情况加一遍，得到的就是系统盘的真实需求。超过 30G 就该考虑 100G 或加数据盘。</p>
+<ul><li>操作系统本身：主流 Linux 发行版装完约 2–5G；Windows Server 明显更大，一般不建议用 40G</li><li>运行环境：Python、Node、Java 等运行时与依赖包，通常 1–3G</li><li>Docker：镜像从几百 MB 到数 GB 不等，加上构建缓存，保留多版本时容易吃掉 10G 以上</li><li>日志：未做轮转的 access log 和应用日志，几个月能涨到几个 G</li><li>临时文件与包缓存：apt/yum 缓存、pip/npm 缓存、用户上传的临时文件</li><li>快照与备份：不占用系统盘空间，但按容量另计费，别把备份空间算进盘里</li></ul>
+
+</section>
+
+<section>
+<h2>什么时候该加数据盘</h2>
+<p>出现下面任意一条，就不要再纠结系统盘买多大，直接加一块数据盘，把容量和数据的生命周期从系统里拆出来。</p>
+<ul><li>数据需要独立于系统存活：重装、换系统、迁移实例时不想丢数据</li><li>系统盘使用率长期超过 70–80%，或已经收到磁盘告警</li><li>需要对数据单独做更频繁的快照策略</li><li>预计容量会持续增长，而系统盘只能扩不能缩，不利于回退</li><li>需要做 IO 分离，比如数据库数据文件与日志文件分盘</li><li>多人协作或多站点部署，希望数据盘能挂载/卸载到其他实例</li></ul>
+
+</section>
+
+<section>
+<h2>下单前和上线后的检查清单</h2>
+
+<ul><li>确认系统盘是否支持在线扩容、扩容是否必须重启，多数厂商的规则写在云盘文档里</li><li>确认快照是否收费、免费额度多少，以及快照能否跨可用区恢复</li><li>数据盘挂载后务必写入 /etc/fstab，否则重启后挂载失效</li><li>给日志配 logrotate，给 Docker 配日志大小上限（max-size、max-file）</li><li>设置磁盘使用率告警，阈值建议 80%，别等到写满才处理</li><li>约定目录分工：系统盘只放系统与应用，用户上传、数据库文件、备份包一律放数据盘</li><li>扩容云盘后还要在系统内扩展分区和文件系统（如 growpart 配合 resize2fs 或 xfs_growfs），否则看不到新增空间</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>系统盘 40G 以后能扩到 100G 吗？</h3><p>多数云厂商支持在线扩容系统盘，但一般只能扩不能缩。扩容后还需要在系统内扩展分区和文件系统，新空间才真正可用。是否支持、是否需要重启、有无容量上限，以官网文档为准。</p><h3>系统盘和数据盘性能有区别吗？</h3><p>同一种云盘类型下，性能规格通常一致，差别在用途和管理方式：数据盘可以独立挂载、卸载、做快照和单独计费，系统盘跟着实例走。部分厂商对系统盘的类型或容量有额外限制，以官网为准。</p><h3>买了 100G 系统盘是不是就不用数据盘了？</h3><p>单机小项目可以这么用，但代价是数据与系统绑死：重装系统、实例故障或误操作时会一起受影响。只要数据有价值，就建议系统盘放环境、数据盘放数据。</p><h3>装 Docker 的话 40G 够吗？</h3><p>取决于镜像数量和构建频率。只跑两三个官方镜像、并且限制了容器日志大小，40G 通常够；如果频繁构建、保留多版本镜像、日志不设上限，很快会占满。这种情况更推荐加数据盘，并把 Docker 数据目录迁到数据盘上。</p>
+</section>
+
+
+<div class="cta">想了解阿里云建站与云产品组合方案，可以看这个专区： <a href="https://www.aliyun.com/benefit/scene/meoo?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">查看阿里云场景专区</a></div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器系统盘买多大？40G 与 100G 怎么选", "description": "系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文给个人开发者一套照着就能判断的标准和下单前检查清单，含对比表格与扩容注意事项，价格以官网为准。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/server-disk-size.html"}</script>
+</body>
+</html>
