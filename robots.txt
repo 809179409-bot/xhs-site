@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://809179409-bot.github.io/xhs-site/sitemap.xml
