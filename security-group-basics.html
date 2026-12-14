@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>云服务器安全组怎么配？个人开发者最小开放端口清单 | 云选笔记</title>
+<meta name="description" content="面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、配置检查清单和连不上时的排查顺序。">
+<meta name="keywords" content="云服务器安全组,最小开放端口,安全组配置,22端口,443端口,防火墙规则,个人开发者">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/security-group-basics.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="云服务器安全组怎么配？个人开发者最小开放端口清单">
+<meta property="og:description" content="面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、配置检查清单和连不上时的排查顺序。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>安全组最小开放端口清单</h1>
+<p class="meta">更新于 2026-12-14</p>
+<p>买了云服务器，安全组里一堆规则看不懂，索性全放开；或者只留了个 22，结果网站打不开。这两种都常见。这篇只讲一件事：个人开发者的机器，入方向到底该放行哪些端口、源地址怎么写、改完怎么验证，以及连不上时按什么顺序排查。</p>
+
+<section>
+<h2>先说结论：三个端口起步</h2>
+<p>个人开发者的云服务器，安全组入方向默认只需要放行三类流量：22（SSH，源地址尽量限定为你自己的固定 IP）、80 和 443（Web）。数据库端口（3306、5432、6379、27017）、各种管理面板、Docker 面板一律不对公网开放。</p><p>出方向保持默认全放行即可。安全组是有状态的，放行入站后回程流量自动通过，不需要为临时端口额外加规则。</p>
+
+
+</section>
+
+<section>
+<h2>安全组的四条底层规则</h2>
+
+<ul><li>默认拒绝：新建安全组通常只有极少量默认规则，其余入站流量全部丢弃。连不上往往不是服务器坏了，而是没放行。</li><li>白名单制：你写的是“允许哪些”，不是“禁止哪个 IP”。部分厂商支持拒绝规则，但优先级逻辑各家不同，别依赖它做安全边界。</li><li>有状态：放行入站 22 后，这条连接的返回流量自动放行。真正需要留意的是主动出站，比如服务器去拉镜像、发请求。</li><li>两层结构：流量先过安全组（网络层），再到系统防火墙（ufw / firewalld / iptables，主机层），两层都通才连得上。只改一层是最常见的踩坑点。</li><li>绑定在实例或网卡上：换实例、换弹性网卡时规则不会跟着走，重装或迁移后要重新确认。</li></ul>
+
+</section>
+
+<section>
+<h2>最小开放端口清单</h2>
+
+
+<table><thead><tr><th>端口/协议</th><th>用途</th><th>建议源地址</th><th>是否必开</th></tr></thead><tbody><tr><td>22/TCP</td><td>SSH 登录运维</td><td>你的固定公网 IP/32，或公司出口 IP</td><td>必开，能限源就限源</td></tr><tr><td>自定义高位端口</td><td>改过端口的 SSH</td><td>你的固定 IP/32</td><td>改端口后必须同步放行</td></tr><tr><td>80/TCP</td><td>HTTP、证书签发、跳转</td><td>0.0.0.0/0</td><td>建议开，只做 301 跳转</td></tr><tr><td>443/TCP</td><td>HTTPS 网站与 API</td><td>0.0.0.0/0</td><td>必开</td></tr><tr><td>ICMP Echo</td><td>ping 排查连通性</td><td>0.0.0.0/0 或你的 IP</td><td>可选，调试期开</td></tr><tr><td>8080/3000 等</td><td>应用监听端口</td><td>不开放，走 Nginx 反代</td><td>不开</td></tr><tr><td>3306/5432/6379/27017</td><td>MySQL/PostgreSQL/Redis/MongoDB</td><td>不开放，走内网或 SSH 隧道</td><td>不开</td></tr><tr><td>3389/TCP</td><td>Windows 远程桌面</td><td>仅你的 IP/32</td><td>非必要不开</td></tr><tr><td>25/TCP 出方向</td><td>发邮件</td><td>多数云厂商默认封禁，需申请解封</td><td>个人项目一般用不到</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>配置与验证检查清单</h2>
+
+<ul><li>先加后删：调整 SSH 端口前，先放行新端口并实测能登录，再删掉旧规则，避免把自己锁在门外。</li><li>密钥优先：安全组放行 22 只是第一层，把 sshd 的 PasswordAuthentication 关掉是第二层，两者要一起做。</li><li>改端口不是安全措施：它只减少扫描噪音。真正有用的是源地址限制、禁用密码登录、必要时加 fail2ban。</li><li>确认监听地址：用 ss -lntp 看进程监听的是 127.0.0.1 还是 0.0.0.0。只监听本机时，安全组放开也没用。</li><li>同步检查系统防火墙：ufw status 或 firewall-cmd --list-all，别只改一边。</li><li>数据库只监听内网或本机：本地开发通过 SSH 隧道连，比开公网端口省心得多。</li><li>多实例用安全组互引：Web 层访问数据库时，把 Web 安全组作为源，而不是写死某个内网 IP。</li><li>定期清理临时规则：为测试放行的 0.0.0.0/0 端口，用完当天删掉。</li></ul>
+
+</section>
+
+<section>
+<h2>连不上时的排查顺序</h2>
+<p>按从外到内的顺序查，别一上来就怀疑安全组。</p>
+<ul><li>本地到服务器：nc -zv 你的IP 443 或 telnet 你的IP 443，先确认是不是只有你连不上。</li><li>安全组：核对实例绑定的安全组、入方向规则、源地址写法。固定 IP/32 的规则突然失效，多半是你的宽带出口 IP 变了。</li><li>子网 ACL：部分厂商在子网层还有一层网络 ACL，容易漏看。</li><li>系统防火墙：ufw status、firewall-cmd --list-all、iptables -L -n 逐条对。</li><li>服务本身：看进程是否存活、是否监听 0.0.0.0、端口是否被别的程序占用。</li><li>平台限制：部分国内厂商对未备案域名的 80/443 有拦截，25 端口默认封禁，需要单独确认。</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>改安全组把自己锁在外面了，怎么救？</h3><p>用云控制台提供的 VNC 或网页远程连接登录（这条路不走 SSH，不受安全组影响），进去把规则改回来；实在不行提交工单让厂商临时放行，部分厂商还有安全组回滚功能。预防方法只有一个：永远先加新规则、验证通过，再删旧规则。</p><h3>只开 443、不开 80 行不行？</h3><p>纯 HTTPS 站点可以。但要注意两点：一是 Let&#39;s Encrypt 的 HTTP-01 验证需要 80 可达，否则得改用 DNS-01；二是用户手输域名时浏览器会先访问 80，没开 80 的表现是连接超时，而不是自动跳转到 https。介意体验的话就把 80 开着，只做 301 跳转。</p><h3>安全组放行了端口还是不通，最常见的原因是什么？</h3><p>三个高频原因：系统防火墙没同步放行；服务只监听 127.0.0.1；规则里把源地址写成了固定 IP，而你的出口 IP 已经变了。按上面从外到内的顺序逐层排查，基本十分钟内能定位。</p><h3>数据库端口开 0.0.0.0/0 但设了强密码，安全吗？</h3><p>不安全。公网扫描是全端口常态，暴露几分钟就可能被撞库，Redis、MongoDB 这类默认无认证的服务更是直接失守。正确做法是数据库只监听内网或 127.0.0.1，本地通过 SSH 隧道访问；确有公网需求时，至少限制源地址为固定 IP，并开启 TLS。</p>
+</section>
+
+
+<div class="cta">需要云服务器的话，可以先看阿里云当前的活动机型： <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">查看阿里云活动机型</a></div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器安全组怎么配？个人开发者最小开放端口清单", "description": "面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、配置检查清单和连不上时的排查顺序。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/security-group-basics.html"}</script>
+</body>
+</html>
