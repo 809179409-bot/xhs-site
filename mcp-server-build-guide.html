@@ -51,16 +51,16 @@ a{color:var(--link)}
 </section>
 
 <section>
-<h2>协议要点：客户端只需要交换这三样</h2>
-<p>MCP 基于 JSON-RPC 2.0。一个最小可用的 Server 只要实现三段：initialize（交换 protocolVersion、capabilities、serverInfo）、tools/list（返回工具定义）、tools/call（执行并返回结果）。resources 和 prompts 是可选项，多数个人项目先不做也能用。</p><p>握手时客户端发来它支持的协议版本，服务端回自己支持的版本，客户端自行决定是否继续。不要把版本号硬编码成某一串常量，而是按 SDK 的协商逻辑走。工具返回内容统一放在 content 数组里，失败时用 isError 标记而不是抛出异常，让模型能读懂错误并换参数重试。</p>
+<h2>协议要点：无状态核心与三个方法</h2>
+<p>MCP 基于 JSON-RPC 2.0。2026-07-28 版规范把协议改成了无状态核心：官方已取消 initialize/initialized 握手和 Mcp-Session-Id 会话，每个请求自带协议版本、客户端身份与能力（放在 params._meta 里）。最小可用的 Server 仍然只要实现三段：可选的 server/discover（想提前了解服务端能力时才调）、tools/list（返回工具定义，带 ttlMs 与 cacheScope 缓存提示）、tools/call（执行并返回结果）。resources 和 prompts 仍是可选能力，多数个人项目先不做也能用。</p><p>Streamable HTTP 请求必须带 MCP-Protocol-Version、Mcp-Method、Mcp-Name 三个请求头，网关和限流器可以直接按头路由、鉴权，不用解析 JSON 请求体；也正因为无状态，任意请求都能落到负载均衡后的任意实例。工具返回内容统一放在 content 数组里，失败时用 isError 标记而不是抛出异常，让模型能读懂错误并换参数重试。如果工具执行中途需要用户确认或补参数，用 MRTR（Multi Round-Trip Requests）：服务端返回 resultType: &#34;input_required&#34;，客户端把答案放进 inputResponses 重试原调用，不再依赖长连接。</p>
 
-<table><thead><tr><th>维度</th><th>stdio</th><th>Streamable HTTP</th></tr></thead><tbody><tr><td>适用场景</td><td>本机进程、单用户、一次性脚本式工具</td><td>远程或多人共享、需要跨设备与常驻运行</td></tr><tr><td>启动方式</td><td>客户端按 command/args/env 拉起子进程</td><td>独立部署的服务，客户端连 URL</td></tr><tr><td>通信形式</td><td>stdin/stdout 上按行分隔的 JSON-RPC 消息</td><td>HTTP POST 发送消息，需要流式时用 SSE 推送</td></tr><tr><td>鉴权</td><td>依赖本机进程权限与环境变量传密钥</td><td>必须自行实现鉴权与会话隔离</td></tr><tr><td>日志位置</td><td>只能写 stderr，写 stdout 会直接破坏协议</td><td>写服务端日志系统，不要混进响应体</td></tr><tr><td>状态管理</td><td>进程内天然有状态</td><td>需要会话标识维持上下文，注意过期与重连</td></tr><tr><td>调试方式</td><td>用 MCP Inspector 以命令方式拉起</td><td>用 Inspector 直接连 URL</td></tr><tr><td>常见坑</td><td>调试 print、第三方库往 stdout 输出导致握手失败</td><td>代理和网关的长连接超时、跨域与凭据误配</td></tr></tbody></table>
+<table><thead><tr><th>维度</th><th>stdio</th><th>Streamable HTTP</th></tr></thead><tbody><tr><td>适用场景</td><td>本机进程、单用户、一次性脚本式工具</td><td>远程或多人共享、需要跨设备与常驻运行</td></tr><tr><td>启动方式</td><td>客户端按 command/args/env 拉起子进程</td><td>独立部署的服务，客户端连 URL；任意请求可落到任意实例</td></tr><tr><td>通信形式</td><td>stdin/stdout 上按行分隔的 JSON-RPC 消息</td><td>HTTP POST 发送消息，需要流式时用请求级 SSE</td></tr><tr><td>鉴权</td><td>依赖本机进程权限与环境变量传密钥</td><td>按 Mcp-Method / Mcp-Name 请求头路由与鉴权，推荐 OAuth；DCR 已转向 CIMD</td></tr><tr><td>日志位置</td><td>只能写 stderr，写 stdout 会直接破坏协议</td><td>写服务端日志系统，不要混进响应体</td></tr><tr><td>状态管理</td><td>进程内自然有状态</td><td>协议层无状态：跨调用状态由工具显式返回句柄，让模型作为参数传回</td></tr><tr><td>调试方式</td><td>用 MCP Inspector 以命令方式拉起</td><td>用 Inspector 直接连 URL</td></tr><tr><td>常见坑</td><td>调试 print、第三方库往 stdout 输出导致消息解析失败</td><td>漏传必需请求头、网关超时与凭据误配</td></tr></tbody></table>
 </section>
 
 <section>
 <h2>最小可用骨架：从零跑通的六步</h2>
-<p>建议先用官方 SDK 的 Server 类跑通，再决定是否需要手写 JSON-RPC 层。手写时最多半天工作量，但版本协商、错误码、取消和分页都要自己补，个人项目没必要再实现一遍。</p>
-<ul><li>确定传输与入口：stdio 模式从 stdin 逐行读取 JSON-RPC 消息，写入 stdout 前保证只输出协议消息</li><li>实现 initialize：读取客户端版本，返回自身 protocolVersion、capabilities.tools 与带名字和版本的 serverInfo</li><li>处理 notifications/initialized 通知：这是通知，不返回响应，漏处理会导致部分客户端状态卡住</li><li>实现 tools/list：返回 name、description、inputSchema 三件套，inputSchema 用 JSON Schema 写明必填项与类型</li><li>实现 tools/call：校验参数、执行、按 content 数组返回；捕获异常并转为 isError 结果</li><li>用 MCP Inspector 自测：先列工具、再调一次成功路径和一次参数错误路径，最后写入客户端的 mcpServers 配置</li></ul>
+<p>建议先用官方 SDK 跑通，再决定是否需要手写 JSON-RPC 层。2026-07-28 版起 TypeScript、Python、Go、C# 四个一等 SDK 都已跟进无状态核心（Python 与 TypeScript SDK 月下载量均已破十亿）；版本协商、错误码、MRTR 和弃用迁移都有人替你处理，手写只会增加维护负担。</p>
+<ul><li>确定传输与入口：stdio 模式从 stdin 逐行读取 JSON-RPC 消息，写入 stdout 前保证只输出协议消息；远程模式用 Streamable HTTP，并带上 MCP-Protocol-Version、Mcp-Method、Mcp-Name 请求头</li><li>处理请求元信息：不需要写 initialize 握手，从每个请求的 _meta 读取客户端身份与能力；想提前声明能力时实现可选的 server/discover</li><li>实现 tools/list：返回 name、description、inputSchema 三件套，inputSchema 用 JSON Schema 写明必填项与类型，并按规范带 ttlMs 与 cacheScope 方便客户端缓存</li><li>实现 tools/call：校验参数、执行、按 content 数组返回；捕获异常并转为 isError 结果</li><li>需要中途补参数或请用户确认时用 MRTR：返回 resultType: &#34;input_required&#34;，客户端在 inputResponses 里带上答案重试原调用</li><li>用 MCP Inspector 自测：先列工具、再调一次成功路径和一次参数错误路径，最后写入客户端的 mcpServers 配置</li></ul>
 
 </section>
 
@@ -74,14 +74,14 @@ a{color:var(--link)}
 <section>
 <h2>上线前检查清单与安全边界</h2>
 <p>本地工具接入后，模型生成什么参数就会把它们传进来，执行者是你，责任也是你。安全边界要在服务端实现，无法靠提示词约束。</p>
-<ul><li>访问范围限定在某个根目录内，并对路径做规范化和越界校验，拒绝 .. 和符号链接逃逸</li><li>禁止直接拼接 shell 字符串，用参数数组或受限白名单执行</li><li>写操作先在临时目录验证，再原子替换；删除类操作建议先支持试运行</li><li>对单次结果大小和运行时间设上限，超时主动中止并返回可读错误</li><li>日志只写 stderr，同时过滤掉密钥、令牌与用户数据的完整原文</li><li>不在工具输出中回显环境变量和配置文件内容，防止密钥进入上下文</li><li>检查是否误用已废弃的 SSE 传输，远程场景统一走 Streamable HTTP</li><li>验证客户端重启、子进程崩溃、网络中断后能干净重连，不残留僵尸进程</li></ul>
+<ul><li>访问范围限定在某个根目录内，并对路径做规范化和越界校验，拒绝 .. 和符号链接逃逸</li><li>禁止直接拼接 shell 字符串，用参数数组或受限白名单执行</li><li>写操作先在临时目录验证，再原子替换；删除类操作建议先支持试运行</li><li>对单次结果大小和运行时间设上限，超时主动中止并返回可读错误</li><li>日志只写 stderr，同时过滤掉密钥、令牌与用户数据的完整原文</li><li>不在工具输出中回显环境变量和配置文件内容，防止密钥进入上下文</li><li>检查是否误用已废弃的 SSE 传输，远程场景统一走 Streamable HTTP</li><li>验证客户端重启、子进程崩溃、网络中断后能干净重连，不残留僵尸进程</li><li>避开已弃用能力：Roots、Sampling、Logging 已被标记弃用（至少保留 12 个月），新实现不要再依赖它们；长任务用 io.modelcontextprotocol/tasks 扩展</li><li>远程鉴权走 OAuth，并留意动态客户端注册 DCR 已正式弃用，新实现优先用 CIMD 客户端元数据文档</li></ul>
 
 </section>
 
 
 <section>
 <h2>常见问题</h2>
-<h3>必须手写 JSON-RPC 吗，用软件包算不算“从零写”？</h3><p>不必手写。官方和各语言的社区 SDK 已经封装了握手、能力协商和传输层，直接用 Server 类注册工具是最省事的做法。理解 JSON-RPC 消息的调用顺序，在调试时很有价值，但为了“从零”去重写协议层，只会给自己增加维护负担。</p><h3>stdio 模式下加了一行日志后，连接就完全失败了，是什么原因？</h3><p>stdout 是协议通道，只能输出按行分隔的 JSON-RPC 消息。任何多余的输出，包括调试打印和某些库的警告，都会让客户端解析失败甚至断开。日志统一写到 stderr：大多数客户端会收集它，供你排查问题。</p><h3>一个 MCP Server 里放多少工具合适？</h3><p>个人项目建议控制在 3 到 5 个。工具越多，描述越长，模型选错的概率越高。功能多时优先按领域拆分，并保证每个工具目的单一、边界清晰，而不是加一个 mode 参数，把所有操作塞进一个大工具里。</p><h3>接本地文件、数据库这类工具时，怎么防止模型误删误改？</h3><p>四层防护：限定根目录并校验路径；删除和覆盖类操作单独建工具，并带显式确认参数；默认开启试运行，或先做临时文件加原子替换；对单次调用加执行超时，并限制输出大小。把关在代码层，不要指望提示词约束。</p>
+<h3>必须手写 JSON-RPC 吗，用软件包算不算“从零写”？</h3><p>不必手写。官方和各语言的社区 SDK 已经封装了传输层、协议版本与客户端信息处理，直接用 SDK 注册工具是最省事的做法。理解 JSON-RPC 消息的调用顺序在调试时很有价值，但为了“从零”去重写协议层，只会给自己增加维护负担。</p><h3>stdio 模式下加了一行日志后，连接就完全失败了，是什么原因？</h3><p>stdout 是协议通道，只能输出按行分隔的 JSON-RPC 消息。任何多余的输出，包括调试打印和某些库的警告，都会让客户端解析失败甚至断开。日志统一写到 stderr：大多数客户端会收集它，供你排查问题。</p><h3>一个 MCP Server 里放多少工具合适？</h3><p>个人项目建议控制在 3 到 5 个。工具越多，描述越长，模型选错的概率越高。功能多时优先按领域拆分，并保证每个工具目的单一、边界清晰，而不是加一个 mode 参数，把所有操作塞进一个大工具里。</p><h3>接本地文件、数据库这类工具时，怎么防止模型误删误改？</h3><p>四层防护：限定根目录并校验路径；删除和覆盖类操作单独建工具，并带显式确认参数；默认开启试运行，或先做临时文件加原子替换；对单次调用加执行超时，并限制输出大小。把关在代码层，不要指望提示词约束。</p>
 </section>
 
 
