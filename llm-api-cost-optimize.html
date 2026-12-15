@@ -7,6 +7,7 @@
 <meta name="description" content="从缓存命中、批处理接口到提示词压缩，讲清三类成本优化手段的适用场景、判断标准和检查清单，帮个人开发者在不牺牲效果的前提下把大模型 API 的账单压下来。">
 <meta name="keywords" content="大模型API成本优化,提示词缓存,批处理接口,提示词压缩,输入token成本,缓存命中率,API账单优化">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/llm-api-cost-optimize.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/llm-api-cost-optimize_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="大模型 API 成本优化：缓存、批处理与提示词压缩">
 <meta property="og:description" content="从缓存命中、批处理接口到提示词压缩，讲清三类成本优化手段的适用场景、判断标准和检查清单，帮个人开发者在不牺牲效果的前提下把大模型 API 的账单压下来。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>大模型 API 成本优化的三个可落地杠杆</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>账单涨得比用户快，多数时候不是模型选贵了，而是每次都把相同的前缀、相同的长上下文重复送进接口。下面把缓存、批处理、提示词压缩三件事拆开讲：各自省在哪、什么时候不该用、上线前要检查什么。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/llm-api-cost-optimize_diagram.png" alt="大模型 API 成本优化的三个可落地杠杆 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -80,6 +90,137 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>前缀一致才有缓存命中</h3>
+<pre><code class="language-python"># 演示:前缀是否一致,直接决定缓存命中率与账单
+PRICE_HIT, PRICE_MISS = 0.1, 1.0        # 每 token 单价(示意):命中只要十分之一
+SYSTEM = &#39;你是资深后端工程师,回答要简洁,先结论后代码。&#39;
+BODY = 50                               # 每次请求的动态内容 token 数
+
+def run_jobs(prefix_fn, n=4):
+    &#39;&#39;&#39;缓存只认逐字相同的前缀,命中部分按 PRICE_HIT 计费&#39;&#39;&#39;
+    cache, hits, bill = set(), 0, 0.0
+    for i in range(n):
+        p = prefix_fn(i)
+        hit = p in cache
+        cache.add(p)
+        hits += hit
+        bill += len(p) * (PRICE_HIT if hit else PRICE_MISS) + BODY
+    return hits, bill
+
+hits_a, bill_a = run_jobs(lambda i: SYSTEM + &#39;#req-2024-06-01-%03d&#39; % i)  # 前缀含时间戳
+hits_b, bill_b = run_jobs(lambda i: SYSTEM)                              # 前缀恒定
+hits_c, bill_c = run_jobs(lambda i: SYSTEM + &#39;#user-%d&#39; % (i % 2))       # 前缀含用户ID
+
+print(&#39;4 次请求, 静态前缀 %d token, 动态体 %d token&#39; % (len(SYSTEM), BODY))
+print(&#39;A 前缀含时间戳/请求ID : 命中 %d/4, 账单 %6.1f&#39; % (hits_a, bill_a))
+print(&#39;B 前缀恒定(推荐)      : 命中 %d/4, 账单 %6.1f&#39; % (hits_b, bill_b))
+print(&#39;C 前缀含用户ID        : 命中 %d/4, 账单 %6.1f&#39; % (hits_c, bill_c))
+print(&#39;结论: 缓存开了账单不降,先查前缀是不是每次都变&#39;)</code></pre>
+<p>前缀每次变，缓存命中率为 0，账单自然不降。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/llm-api-cost-optimize_code1.png" alt="前缀一致才有缓存命中 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>批处理用时效换单价</h3>
+<pre><code class="language-python"># 演示:批处理用时效换单价,能不能全迁过去要看任务等不等得起
+JOBS = [
+    (&#39;夜间日报摘要&#39;, 300_000, True),    # (任务, token 量, 能否等 1 小时)
+    (&#39;历史对话打标&#39;, 120_000, True),
+    (&#39;客服实时回复&#39;,   8_000, False),
+    (&#39;告警根因分析&#39;,   6_000, False),
+]
+RT, BT = 1.00, 0.50                     # 实时 / 批处理 每百万 token 单价(示意)
+
+def cost(mode):
+    tot = sum(t for _, t, _ in JOBS)
+    if mode == &#39;rt&#39;:
+        return tot * RT / 1e6
+    if mode == &#39;bt&#39;:
+        return tot * BT / 1e6
+    return sum(t * (BT if wait else RT) for _, t, wait in JOBS) / 1e6
+
+print(&#39;总 token = %d, 实时单价 %.2f, 批处理单价 %.2f(每百万)&#39;
+      % (sum(t for _, t, _ in JOBS), RT, BT))
+print(&#39;全部实时   : %6.3f 元 (100%%)  时效: 秒级&#39; % cost(&#39;rt&#39;))
+print(&#39;全部批处理 : %6.3f 元 (%3.0f%%)  时效: 小时级&#39;
+      % (cost(&#39;bt&#39;), cost(&#39;bt&#39;) / cost(&#39;rt&#39;) * 100))
+print(&#39;混合(推荐) : %6.3f 元 (%3.0f%%)  时效: 关键路径秒级&#39;
+      % (cost(&#39;mixed&#39;), cost(&#39;mixed&#39;) / cost(&#39;rt&#39;) * 100))
+print(&#39;结论: 只把等得起的任务迁批量, 全迁=拿用户体验换折扣&#39;)</code></pre>
+<p>五折单价换来小时级延迟，只迁非实时任务。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/llm-api-cost-optimize_code2.png" alt="批处理用时效换单价 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>提示词压缩先测再删</h3>
+<pre><code class="language-python"># 演示:提示词压缩要&#39;先测再删&#39;——每删一条都校验关键规则还在不在
+PROMPT = [
+    &#39;你是一个非常专业、非常优秀的资深后端工程师,请你一定要认真仔细地回答我的问题。&#39;,
+    &#39;请用中文回答。&#39;,
+    &#39;回答时请用中文,先给结论,再给代码示例。&#39;,
+    &#39;回答时请不要说废话,并且请注意不要使用任何第三方库。&#39;,
+    &#39;如果问题信息不足,请先反问确认,不要臆造。&#39;,
+]
+KEY_RULES = [&#39;中文&#39;, &#39;结论&#39;, &#39;代码示例&#39;, &#39;第三方库&#39;, &#39;反问确认&#39;]  # 硬约束,丢了效果就掉
+
+def tokens(ls):                     # 粗略估算:1.5 个字符约 1 token
+    return int(sum(len(x) for x in ls) / 1.5)
+
+def rule_ok(ls):                    # 关键规则是否全部被覆盖
+    text = &#39;&#39;.join(ls)
+    return all(k in text for k in KEY_RULES)
+
+cur, base = list(PROMPT), tokens(PROMPT)
+print(&#39;压缩前: %d 条, 约 %d token, 关键规则齐全=%s&#39; % (len(cur), base, rule_ok(cur)))
+for line in list(PROMPT):
+    cand = [x for x in cur if x != line]
+    if cand and rule_ok(cand):
+        cur = cand
+        print(&#39;  可删: %s -&gt; 现 %d token&#39; % (line[:5] + &#39;…&#39;, tokens(cur)))
+    else:
+        print(&#39;  保留: %s -&gt; 删了会丢关键规则&#39; % (line[:5] + &#39;…&#39;))
+print(&#39;压缩后: %d 条, 约 %d token, 省 %.0f%%, 规则齐全=%s&#39;
+      % (len(cur), tokens(cur), (1 - tokens(cur) / base) * 100, rule_ok(cur)))
+print(&#39;最终提示词 = &#39; + &#39; / &#39;.join(cur))</code></pre>
+<p>逐条试删并校验关键规则，压缩不丢约束。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/llm-api-cost-optimize_code3.png" alt="提示词压缩先测再删 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>三种手段的叠加顺序</h3>
+<pre><code class="language-python"># 演示:三种手段叠加的成本瀑布,以及为什么按这个顺序上
+BASE = 1000.0   # 每天成本(元,示意)
+STEPS = [
+    (&#39;① 缓存:静态前缀前置,命中部分打折&#39;, 0.40),    # 改造成本最低,零业务风险
+    (&#39;② 批处理:非实时任务迁到批量接口&#39;, 0.25),    # 换调用方式,牺牲时效
+    (&#39;③ 提示词压缩:先测再删,去掉冗余指令&#39;, 0.12),  # 有降效风险,放最后
+]
+cost = BASE
+print(&#39;起点: 每天 %.0f 元&#39; % cost)
+for name, cut in STEPS:
+    saved = cost * cut
+    cost -= saved
+    print(&#39;%s 省 %6.1f 元 -&gt; 现 %6.1f 元&#39; % (name, saved, cost))
+print(&#39;合计: %.0f 元 -&gt; %.0f 元, 降本 %.0f%%&#39; % (BASE, cost, (1 - cost / BASE) * 100))
+print()
+print(&#39;而且顺序会改变每一步的边际收益(缓存与压缩都作用于前缀 token):&#39;)
+print(&#39;先缓存再压缩: 缓存单省 %.0f, 压缩单省 %.0f&#39;
+      % (BASE * 0.40, BASE * 0.60 * 0.12))
+print(&#39;先压缩再缓存: 压缩单省 %.0f, 缓存单省 %.0f&#39;
+      % (BASE * 0.12, BASE * 0.88 * 0.40))
+print(&#39;总账相同, 但缓存先上拿确定收益, 压缩要效果评估, 排到最后&#39;)</code></pre>
+<p>叠加降本约 60%，缓存先上、压缩最后上。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/llm-api-cost-optimize_code4.png" alt="三种手段的叠加顺序 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>缓存开了但账单没降，是什么原因？</h3><p>最常见的原因是前缀被破坏了：时间戳、随机 ID、动态排序的示例被放在了前面，命中率接近 0。其次是请求本身的重复率太低，或者缓存存活时间已过。排查方法：取几条真实请求逐字段对比开头部分，看哪一位在变化；再看返回里有没有缓存命中统计。</p><h3>批处理更便宜，能不能把请求全迁过去？</h3><p>不能。批处理换的是延迟，凡是用户等着看结果的路径都不适合。建议按任务类型拆分：同步链路保留实时接口，离线链路走批处理，两套共存。强行统一往往省了钱却丢了体验。</p><h3>提示词压缩会不会让效果变差？</h3><p>会，而且经常不容易被发现。删减会降低模型对少数指令的服从度，没有固定评测集的话，问题通常要到几周后由用户反馈才暴露。做法是把评测集和提示词模板一起纳入版本管理，每次压缩都跑一遍再上线。</p><h3>三种手段应该按什么顺序上？</h3><p>缓存、批处理、提示词压缩。缓存改动最小、收益确定；批处理属于架构调整，需要先梳理任务链路；提示词压缩依赖评测体系，投入最大。也可以先量化四个数：输入 token 量、输出 token 量、请求次数、重复前缀占比，哪块占比最大就先动哪块。</p><h3>除了缓存、批处理、压缩，还有什么省钱顺序要注意？</h3><p>先选对模型档位，再谈优化：把简单分类、抽取、改写路由到更轻或更便宜的模型，只把难请求交给旗舰模型，往往比在旗舰模型上抠提示词省得多。前提是有固定评测集和路由规则可验证，否则降档带来的质量回退很难被发现。</p>
 </section>
@@ -94,6 +235,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "大模型 API 成本优化：缓存、批处理与提示词压缩", "description": "从缓存命中、批处理接口到提示词压缩，讲清三类成本优化手段的适用场景、判断标准和检查清单，帮个人开发者在不牺牲效果的前提下把大模型 API 的账单压下来。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/llm-api-cost-optimize.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "大模型 API 成本优化：缓存、批处理与提示词压缩", "description": "从缓存命中、批处理接口到提示词压缩，讲清三类成本优化手段的适用场景、判断标准和检查清单，帮个人开发者在不牺牲效果的前提下把大模型 API 的账单压下来。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/llm-api-cost-optimize.html", "image": "https://809179409-bot.github.io/xhs-site/img/llm-api-cost-optimize_diagram.png"}</script>
 </body>
 </html>

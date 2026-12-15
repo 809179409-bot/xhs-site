@@ -7,6 +7,7 @@
 <meta name="description" content="从成本和架构两个角度对比图片站用云服务器带宽直出与对象存储 OSS 的方案，给出个人开发者的判断标准、迁移步骤与检查清单，价格以官网为准。">
 <meta name="keywords" content="对象存储 OSS,云服务器带宽,图片站架构,静态资源分离,CDN 回源,流量成本,个人开发者选型">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/oss-vs-server-bandwidth.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/oss-vs-server-bandwidth_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="图片站用云服务器带宽还是对象存储 OSS？成本与架构对比">
 <meta property="og:description" content="从成本和架构两个角度对比图片站用云服务器带宽直出与对象存储 OSS 的方案，给出个人开发者的判断标准、迁移步骤与检查清单，价格以官网为准。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>图片站：服务器带宽还是 OSS</h1>
 <p class="meta">更新于 2026-12-14</p>
 <p>图片站最容易踩的坑，是把图片和程序挤在同一台云服务器上：一开始省事，访问量一上来，带宽先打满，页面转圈，然后被迫升配或临时买带宽包。到底该继续用服务器带宽直出，还是把图片挪到对象存储 OSS，取决于你的图片体量、访问峰值和运维意愿。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/oss-vs-server-bandwidth_diagram.png" alt="图片站：服务器带宽还是 OSS 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -93,6 +103,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>图片站刚开始做，直接上 OSS 会不会过度设计？</h3><p>如果图片少、访问低，先用服务器带宽更省心，但要保证图片目录有独立备份，且站内图片 URL 集中生成，方便日后一次性切换。等到带宽经常跑满或磁盘告警再迁，迁移成本也不会因为晚做而变高。</p><h3>用了 OSS 还需要 CDN 吗？</h3><p>不强制，但图片站通常建议加。OSS 直接对外提供访问可以工作，只是每次请求都可能产生外网流出流量；接 CDN 后热门图片命中缓存，回源次数下降。是否划算取决于缓存命中率，命中率低时 CDN 费用可能不降反升，需要看监控数据决定。</p><h3>迁到 OSS 后服务器带宽能降多少？</h3><p>取决于图片流量占外网流量的比例。图片占大头时，降配空间明显；如果主要是接口和页面本身，降幅有限，不要指望迁移后服务器费用立刻大降。建议迁移前后各看一周带宽曲线再决定是否降配。</p><h3>担心 OSS 流量费用不可控，有什么办法？</h3><p>设置费用与流量告警，给 Bucket 配置防盗链和签名 URL，限制单文件大小，图片统一压缩并优先使用较新的图片格式，热门资源交给 CDN 缓存。这些手段能把流量压下来，比事后砍预算更有效。具体计费规则以官网为准。</p>
@@ -110,6 +121,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "图片站用云服务器带宽还是对象存储 OSS？成本与架构对比", "description": "从成本和架构两个角度对比图片站用云服务器带宽直出与对象存储 OSS 的方案，给出个人开发者的判断标准、迁移步骤与检查清单，价格以官网为准。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/oss-vs-server-bandwidth.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "图片站用云服务器带宽还是对象存储 OSS？成本与架构对比", "description": "从成本和架构两个角度对比图片站用云服务器带宽直出与对象存储 OSS 的方案，给出个人开发者的判断标准、迁移步骤与检查清单，价格以官网为准。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/oss-vs-server-bandwidth.html", "image": "https://809179409-bot.github.io/xhs-site/img/oss-vs-server-bandwidth_diagram.png"}</script>
 </body>
 </html>

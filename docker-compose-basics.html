@@ -7,6 +7,7 @@
 <meta name="description" content="用一份 compose.yaml 管起应用、数据库和缓存：讲清文件结构、depends_on 与健康检查的区别、网络与数据卷的持久化要点，附坑位对照表和常用命令清单。">
 <meta name="keywords" content="Docker Compose 入门,docker compose 教程,compose.yaml,多容器项目,depends_on 健康检查,Docker 数据卷,容器编排">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/docker-compose-basics_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Docker Compose 入门：用一份配置管理多容器项目">
 <meta property="og:description" content="用一份 compose.yaml 管起应用、数据库和缓存：讲清文件结构、depends_on 与健康检查的区别、网络与数据卷的持久化要点，附坑位对照表和常用命令清单。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>Docker Compose 入门：一份配置管多容器</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>本地跑一个项目要开三个终端，还要记一串 docker run 参数；改个端口或环境变量，又得重新敲一遍。Compose 解决的就是这件事：把镜像、端口、依赖和数据卷写进一个文件，一条命令拉起整套环境，也方便交给同事复现。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/docker-compose-basics_diagram.png" alt="Docker Compose 入门：一份配置管多容器 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -99,6 +109,7 @@ volumes:
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>compose.yaml 里还需要写 version 字段吗？</h3><p>不需要。Compose V2 按 Compose Specification 解析，version 已废弃，写了会被忽略并提示。网上很多 version: &#39;3.8&#39; 的写法来自旧版，直接删掉即可。文件名优先用 compose.yaml，docker-compose.yml 也能识别，但同一目录不要同时放两个候选文件，否则很容易改了没生效。</p><h3>写了 depends_on，应用还是连不上数据库，怎么排查？</h3><p>先确认用的是长语法加 condition: service_healthy，并且数据库服务真的有 healthcheck。再检查连接地址是不是写成了 localhost 或 127.0.0.1（应该写服务名），账号密码是否来自环境变量且真的传进去了。数据库首次初始化比较慢，超时和重试次数要给够，应用侧也保留连接重试，别指望一次就连上。</p><h3>docker compose down 会把数据库数据删掉吗？</h3><p>不会。down 只删除容器和网络，命名卷保留；加了 -v 才会连卷一起删，加了 --rmi 会删除镜像。所以日常停止用 down，想要一份干净环境再用 down -v。删卷前先确认数据不再需要，必要时先用一个临时容器把卷里的目录拷出来备份。</p><h3>单机跑的 Docker Compose 能用在生产环境吗？</h3><p>可以在单台服务器上支撑个人项目或小流量服务，前提是配置好 restart 策略、healthcheck、日志大小限制，镜像用固定 tag，compose.yaml 纳入版本管理。它只调度单机容器，没有多节点、自动扩缩和滚动发布，机器挂了就整体不可用；真需要这些能力时再换编排方案，不必一开始就上。</p>
@@ -114,6 +125,6 @@ volumes:
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Docker Compose 入门：用一份配置管理多容器项目", "description": "用一份 compose.yaml 管起应用、数据库和缓存：讲清文件结构、depends_on 与健康检查的区别、网络与数据卷的持久化要点，附坑位对照表和常用命令清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-compose-basics.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Docker Compose 入门：用一份配置管理多容器项目", "description": "用一份 compose.yaml 管起应用、数据库和缓存：讲清文件结构、depends_on 与健康检查的区别、网络与数据卷的持久化要点，附坑位对照表和常用命令清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-compose-basics.html", "image": "https://809179409-bot.github.io/xhs-site/img/docker-compose-basics_diagram.png"}</script>
 </body>
 </html>

@@ -7,6 +7,7 @@
 <meta name="description" content="面向个人开发者的阿里云轻量应用服务器镜像选型指南：对比 WordPress、宝塔面板、Docker 三类镜像的适用场景、上手成本与后期维护差异，给出可直接照着做的判断标准和检查清单，价格以官网为准。">
 <meta name="keywords" content="阿里云轻量应用服务器,镜像怎么选,WordPress镜像,宝塔面板镜像,Docker镜像,个人开发者建站,轻量服务器选型">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/lighthouse-image-choice.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/lighthouse-image-choice_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="阿里云轻量应用服务器镜像怎么选：WordPress、宝塔、Docker 对比">
 <meta property="og:description" content="面向个人开发者的阿里云轻量应用服务器镜像选型指南：对比 WordPress、宝塔面板、Docker 三类镜像的适用场景、上手成本与后期维护差异，给出可直接照着做的判断标准和检查清单，价格以官网为准。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>轻量应用服务器镜像怎么选</h1>
 <p class="meta">更新于 2026-12-14</p>
 <p>很多人买完轻量应用服务器，卡在创建实例那一步：镜像列表里 WordPress、宝塔、Docker 并列摆着，看起来都能建站，选错了却要多折腾一晚上。这篇按“你接下来要做什么”来拆，给出判断标准和检查清单，帮你一次选对。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/lighthouse-image-choice_diagram.png" alt="轻量应用服务器镜像怎么选 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -79,6 +89,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>WordPress 镜像和宝塔面板装 WordPress，哪个更好？</h3><p>看你以后会不会加站点。只做一个站，WordPress 镜像开机即用、维护面小；如果计划陆续上线多个站点、需要按站点分配数据库和 PHP 版本，宝塔面板更灵活。两者建站效果一样，差别在后期管理成本。</p><h3>选了 Docker 镜像，是不是就不用管环境了？</h3><p>不是。Docker 镜像通常只预装引擎，容器、端口映射、数据卷、反向代理都要自己配置，安全更新也要自己跟进。它降低的是环境一致性成本，不是运维成本。</p><h3>之后能换镜像吗？</h3><p>更换镜像通常需要重装系统或重建实例，会清空系统盘数据。稳妥做法是先做快照、导出数据库和站点文件，再重装。购买前想清楚用途，比事后迁移省事得多。</p><h3>低配实例该避开哪些镜像？</h3><p>内存和 CPU 都紧张时，避免在面板之上再叠加多个运行环境或容器。优先应用镜像或纯净镜像，把数据库和 Web 服务控制在必要范围内，具体规格建议参考官网说明与实际负载测试。</p>
@@ -96,6 +107,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "阿里云轻量应用服务器镜像怎么选：WordPress、宝塔、Docker 对比", "description": "面向个人开发者的阿里云轻量应用服务器镜像选型指南：对比 WordPress、宝塔面板、Docker 三类镜像的适用场景、上手成本与后期维护差异，给出可直接照着做的判断标准和检查清单，价格以官网为准。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/lighthouse-image-choice.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "阿里云轻量应用服务器镜像怎么选：WordPress、宝塔、Docker 对比", "description": "面向个人开发者的阿里云轻量应用服务器镜像选型指南：对比 WordPress、宝塔面板、Docker 三类镜像的适用场景、上手成本与后期维护差异，给出可直接照着做的判断标准和检查清单，价格以官网为准。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/lighthouse-image-choice.html", "image": "https://809179409-bot.github.io/xhs-site/img/lighthouse-image-choice_diagram.png"}</script>
 </body>
 </html>

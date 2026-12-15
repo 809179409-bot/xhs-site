@@ -7,6 +7,7 @@
 <meta name="description" content="拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。">
 <meta name="keywords" content="上下文工程,AI Agent 开发,提示词工程,Agent 记忆设计,RAG 检索优化,上下文窗口管理,LLM 应用开发">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/context-engineering-agents.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="上下文工程入门：给 AI Agent 做好规则、记忆和检索">
 <meta property="og:description" content="拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>给 AI Agent 做好规则、记忆与检索</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>Agent 能跑起来之后，问题往往出在上下文：规则散落在代码各处，记忆只存不取，检索召回一堆无关片段，窗口一满就崩。这篇把上下文工程拆成规则、记忆、检索三层，给你能直接照着改的结构和判断标准。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_diagram.png" alt="给 AI Agent 做好规则、记忆与检索 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -80,6 +90,139 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>三层分工与预算分配</h3>
+<pre><code class="language-python"># 演示：三层各管什么 + 上下文预算怎么分（超预算只砍检索层）
+LAYERS = [
+    (&#39;规则层&#39;, &#39;定行为&#39;, &#39;system prompt / 输出格式 / 红线&#39;, 0.15),
+    (&#39;记忆层&#39;, &#39;存事实&#39;, &#39;用户偏好、历史结论（键值对即可）&#39;, 0.25),
+    (&#39;检索层&#39;, &#39;补资料&#39;, &#39;本次问题的知识库切片&#39;, 0.60),
+]
+BUDGET = 2000  # 总预算 2000（用字符数近似 token）
+
+print(&#39;层次  | 管什么 | 放什么                         | 预算&#39;)
+print(&#39;-&#39; * 58)
+for name, duty, what, ratio in LAYERS:
+    print(f&#39;{name} | {duty} | {what} | {int(BUDGET * ratio)}&#39;)
+print(&#39;-&#39; * 58)
+print(f&#39;合计 {sum(int(BUDGET * l[3]) for l in LAYERS)}/{BUDGET}，余量留给用户提问&#39;)
+
+# 真超预算时：规则层是护栏绝不裁，先砍检索
+LIMIT = {l[0]: int(BUDGET * l[3]) for l in LAYERS}
+pieces = {
+    &#39;规则层&#39;: &#39;你是订单客服，只答订单相关问题&#39;,
+    &#39;记忆层&#39;: &#39;用户42号，偏好短信通知&#39;,
+    &#39;检索层&#39;: &#39;退款接口超时日志&#39; * 300,
+}
+for k, v in pieces.items():
+    keep = v[:LIMIT[k]]
+    print(k + &#39;: &#39; + (&#39;完整保留&#39; if len(keep) == len(v) else f&#39;截断 {len(v)}-&gt;{len(keep)}&#39;))</code></pre>
+<p>一张表看清三层边界，超预算只裁检索层</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_code1.png" alt="三层分工与预算分配 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>规则层当配置校验</h3>
+<pre><code class="language-python"># 演示：把 system prompt 当配置文件来写——先校验，再渲染
+CONFIG = {
+    &#39;格式&#39;: [&#39;先给结论再给理由&#39;, &#39;回答不超过3句&#39;],
+    &#39;边界&#39;: [&#39;不知道就说不知道，不要编&#39;, &#39;不回答与订单无关的问题&#39;],
+    &#39;工具&#39;: [&#39;查订单只调用 get_order，不自己猜&#39;],
+}
+MUTEX = [(&#39;先给结论&#39;, &#39;详细展开&#39;)]   # 互斥规则对
+BANNED = [&#39;尽可能详细&#39;]            # 禁止出现的要求
+
+flat = [r for rules in CONFIG.values() for r in rules]
+text = &#39;；&#39;.join(flat)
+
+print(&#39;① 配置校验&#39;)
+print(&#39;  规则条数：&#39;, len(flat), &#39;总字符：&#39;, len(text))
+print(&#39;  互斥冲突：&#39;, [p for p in MUTEX if p[0] in text and p[1] in text] or &#39;无&#39;)
+print(&#39;  违禁要求：&#39;, [w for w in BANNED if w in text] or &#39;无&#39;)
+
+print(&#39;② 渲染为编号 prompt（序号顺序即优先级）&#39;)
+for i, r in enumerate(flat, 1):
+    print(f&#39;  {i}. {r}&#39;)
+print(&#39;③ 以后只改这份配置，行为逻辑不散落在业务代码里&#39;)</code></pre>
+<p>system prompt 写成配置，先查冲突再渲染</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_code2.png" alt="规则层当配置校验 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>键值记忆替代向量库</h3>
+<pre><code class="language-python"># 演示：记忆层先别上向量库——键值存储 + 关键词/新鲜度打分就够用
+MEM = [  # (内容, 类型, 距今第几个会话)
+    (&#39;用户叫小林，做跨境电商&#39;, &#39;profile&#39;, 30),
+    (&#39;偏好：回答先用表格给结论&#39;, &#39;pref&#39;, 2),
+    (&#39;上次结论：退款要走人工审核&#39;, &#39;fact&#39;, 1),
+    (&#39;项目：订单系统 v2 迁移中&#39;, &#39;fact&#39;, 5),
+]
+QUERY = &#39;退款为什么慢&#39;
+
+def score(m):
+    text, kind, age = m
+    hit = sum(1 for w in (&#39;退款&#39;, &#39;审核&#39;) if w in text)
+    fresh = round(1.0 / (1 + age), 2)          # 越近的会话越值钱
+    keep = 1.0 if kind == &#39;pref&#39; else 0.0      # 偏好/画像是常驻项
+    return round(hit + fresh + keep, 2)
+
+ranked = sorted(MEM, key=score, reverse=True)
+print(&#39;查询：&#39;, QUERY)
+for m in ranked:
+    print(f&#39;  得分 {score(m):&gt;5} | {m[0]}&#39;)
+TOP = 2
+print(f&#39;全量注入 {len(MEM)} 条 / {sum(len(m[0]) for m in MEM)} 字 -&gt; 噪音多&#39;)
+print(f&#39;只注入前 {TOP} 条 / {sum(len(m[0]) for m in ranked[:TOP])} 字 -&gt; 命中关键事实&#39;)</code></pre>
+<p>不用向量库，打分排序也能只注入关键记忆</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_code3.png" alt="键值记忆替代向量库 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>先修切块再谈检索</h3>
+<pre><code class="language-python"># 演示：切块方式决定检索质量——先修切块，再谈检索和预算
+DOC = (&#39;退款流程分三步：一、用户在订单页发起申请；二、客服48小时内审核；&#39;
+       &#39;三、财务原路退回，通常3个工作日到账。注意：超过30天的订单只能走人工。&#39;)
+
+def fixed(t, n=18):  # 硬按字数切
+    return [t[i:i + n] for i in range(0, len(t), n)]
+
+def by_sentence(t, limit=24):  # 先按句子/分号边界切，再合并
+    sents, cur = [], &#39;&#39;
+    for ch in t:
+        cur += ch
+        if ch in &#39;。；&#39;:
+            sents.append(cur)
+            cur = &#39;&#39;
+    if cur:
+        sents.append(cur)
+    chunks, cur = [], &#39;&#39;
+    for s in sents:
+        if cur and len(cur) + len(s) &gt; limit:
+            chunks.append(cur)
+            cur = &#39;&#39;
+        cur += s
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+print(&#39;① 固定 18 字硬切：&#39;)
+for i, c in enumerate(fixed(DOC), 1):
+    print(f&#39;  [{i}] {c}&#39;)
+print(&#39;② 按句子边界切：&#39;)
+for i, c in enumerate(by_sentence(DOC), 1):
+    print(f&#39;  [{i}] {c}&#39;)
+print(&#39;问「怎么发起申请」：①把「发起申请」切成两半，②是完整一句，可直接引用&#39;)</code></pre>
+<p>硬切会切断句子，按句子边界切才可引用</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_code4.png" alt="先修切块再谈检索 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>规则、记忆、检索都要做吗，个人项目先做哪个？</h3><p>规则层先做，它是成本最低、收益最直接的一层：一份分块的 system prompt 加固定输出格式，通常能解决一大半不一致的问题。检索层第二，只在确实有外部资料要查时才做。记忆层最后，它最容易被过度设计，也最容易带来隐蔽缺陷。没有跨会话需求的项目，完全可以不做长期记忆，只保留会话摘要。</p><h3>上下文填得越满，效果越好吗？</h3><p>通常相反。窗口越大，噪声越多，模型对中段内容的注意力越弱。判断标准很直接：把某一段内容删掉，看任务成功率是否下降；不下降，就说明这段不该放进来。同时用固定比例分配预算，避免某次检索结果把窗口占满、挤掉规则。</p><h3>怎么判断改对了没有？</h3><p>建一个 20-50 条真实输入的小测评集，覆盖正常案例、边界案例和历史失败案例，每次改规则、切块或记忆逻辑都跑一遍，看任务完成率和人工抽检的格式合规率。有对比才有结论，凭感觉调提示词通常是在原地打转，而且改好一处、坏掉另一处。</p><h3>记忆一定要用向量数据库吗？</h3><p>不一定。几百条以内用 JSON 文件按类型分表、按时间排序、加简单关键词过滤就够，排查时能直接读内容。只有出现按语义召回的需求、条目上千、并且需要处理多来源冲突合并时，引入向量检索才划算。</p>
 </section>
@@ -94,6 +237,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "上下文工程入门：给 AI Agent 做好规则、记忆和检索", "description": "拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/context-engineering-agents.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "上下文工程入门：给 AI Agent 做好规则、记忆和检索", "description": "拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/context-engineering-agents.html", "image": "https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_diagram.png"}</script>
 </body>
 </html>

@@ -7,6 +7,7 @@
 <meta name="description" content="面向个人项目的最小 RAG 落地路径：文档怎么切分、向量库怎么选、效果怎么评测。给出判断标准、方案对比表和上线检查清单，不堆概念，能直接照着做。">
 <meta name="keywords" content="RAG 个人项目,文档切分,向量库选型,检索评测,chunk 策略,本地向量检索,最小 RAG 方案">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/rag-minimal-stack.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/rag-minimal-stack_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="个人项目最小 RAG：文档切分、向量库与效果评测">
 <meta property="og:description" content="面向个人项目的最小 RAG 落地路径：文档怎么切分、向量库怎么选、效果怎么评测。给出判断标准、方案对比表和上线检查清单，不堆概念，能直接照着做。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>最小 RAG 方案：切分、向量库与评测</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>想给自己的小工具加个“问文档”的能力，翻一圈发现全是企业级架构：多路召回、重排模型、向量数据库集群。而你手上只有几百份文档、一台机器、一个周末。这篇只讲最小闭环：怎么切、存哪里、拿什么证明它真的变好了。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/rag-minimal-stack_diagram.png" alt="最小 RAG 方案：切分、向量库与评测 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论：闭环优先，架构其次</h2>
@@ -80,6 +90,136 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>切分粒度与重叠对比</h3>
+<pre><code class="language-python"># 文档切分演示：同一份文档，只改块大小和重叠，看检索命中会不会变
+ANSWER = &#39;闭环优先于架构&#39;
+DOC = &#39;内容&#39; * 7 + ANSWER + &#39;补充说明&#39; * 8  # 答案从第 15 个字开始，正好压在 20 字边界上
+
+
+def split(text, size, overlap):
+    step = max(size - overlap, 1)
+    return [text[i:i + size] for i in range(0, len(text), step)]
+
+
+def can_answer(chunks, kw):
+    return any(kw in c for c in chunks)  # 整句答案必须落在同一块里才算命中
+
+
+print(f&#39;文档长度={len(DOC)} 字，要找的答案={ANSWER}&#39;)
+print(&#39;块大小 | 重叠 | 块数 | 是否命中&#39;)
+for size, overlap in [(20, 0), (20, 8), (40, 0)]:
+    chunks = split(DOC, size, overlap)
+    hit = &#39;是&#39; if can_answer(chunks, ANSWER) else &#39;否&#39;
+    print(f&#39;{size:&gt;6} | {overlap:&gt;4} | {len(chunks):&gt;4} | {hit}&#39;)
+print(&#39;结论：块太小会把答案切碎，加一点重叠就能补回来，先定粒度再调重叠&#39;)</code></pre>
+<p>同一文档改块大小和重叠，看答案还能不能被检索到</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/rag-minimal-stack_code1.png" alt="切分粒度与重叠对比 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>小数据不必上向量库</h3>
+<pre><code class="language-python"># 向量库选型演示：数据量小时内存暴力扫描就够，量大了才值得上索引或向量库
+import math
+
+DIM = 4
+
+
+def vec(i):  # 用确定性公式造伪向量，不依赖随机数
+    return [((i * (k + 3)) % 17) / 17.0 for k in range(DIM)]
+
+
+def dist(a, b):
+    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+
+
+def bucket_of(v):  # 粗暴分桶：只看前两维是否过半，模拟一个轻量索引
+    return (v[0] &gt; 0.5, v[1] &gt; 0.5)
+
+
+QUERY = [0.5, 0.5, 0.9, 0.1]
+print(&#39;文档块数 | 暴力扫描次数 | 分桶后候选 | 最近邻 | 建议&#39;)
+for n in (50, 2000, 20000):
+    vs = [vec(i) for i in range(n)]
+    buckets = {}
+    for i, v in enumerate(vs):
+        buckets.setdefault(bucket_of(v), []).append(i)
+    cand = len(buckets.get(bucket_of(QUERY), []))
+    best_i = min(range(n), key=lambda i: dist(vs[i], QUERY))  # 两种方案最后都要算距离，区别只在算几次
+    advice = &#39;内存列表足够&#39; if n &lt;= 2000 else &#39;考虑向量库/索引&#39;
+    print(f&#39;{n:&gt;8} | {n:&gt;12} | {cand:&gt;10} | {best_i:&gt;6} | {advice}&#39;)
+print(&#39;结论：按数据量和运维能力选型，50 份文档不必急着引入向量库&#39;)</code></pre>
+<p>对比暴力扫描与分桶索引的候选量，说明选型看量级</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/rag-minimal-stack_code2.png" alt="小数据不必上向量库 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>先评检索再评回答</h3>
+<pre><code class="language-python"># 分层评测：先看检索有没有命中，再看回答对不对，才能分清是切分问题还是模型问题
+RUNS = [
+    (&#39;切片大小&#39;, &#39;……建议按 20 行切片……&#39;, &#39;20 行&#39;, &#39;20 行&#39;),
+    (&#39;重叠比例&#39;, &#39;……重叠建议 10%，块大小 20 行……&#39;, &#39;10%&#39;, &#39;20 行&#39;),
+    (&#39;过期清理&#39;, &#39;……这段没提到清理……&#39;, &#39;每月一次&#39;, &#39;不确定&#39;),
+]
+
+print(&#39;问题 | 检索命中 | 回答正确 | 归因&#39;)
+hit_n = ok_n = 0
+for q, ctx, gold, ans in RUNS:
+    hit = gold in ctx
+    ok = ans == gold
+    hit_n += hit
+    ok_n += ok
+    if ok:
+        why = &#39;通过&#39;
+    elif not hit:
+        why = &#39;切分/检索层&#39;
+    else:
+        why = &#39;模型/提示词层&#39;
+    print(f&#39;{q} | {&#34;是&#34; if hit else &#34;否&#34;} | {&#34;是&#34; if ok else &#34;否&#34;} | {why}&#39;)
+print(f&#39;检索命中率={hit_n}/{len(RUNS)}，回答正确率={ok_n}/{len(RUNS)}&#39;)
+print(&#39;结论：回答错先看检索命中率，命中率低就是切分和检索的锅，不是模型笨&#39;)</code></pre>
+<p>检索命中率与回答正确率分开看，判断问题出在哪层</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/rag-minimal-stack_code3.png" alt="先评检索再评回答 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>无答案题编造评测</h3>
+<pre><code class="language-python"># 无答案问题专项评测：只考「有答案的题」会看不见模型在编造
+CASES = [
+    (&#39;配置项上限&#39;, True, &#39;上限 200&#39;, &#39;上限 200&#39;),
+    (&#39;重试次数&#39;, True, &#39;不确定&#39;, &#39;重试 3 次&#39;),
+    (&#39;是否支持GPU&#39;, False, &#39;支持，要 4090 及以上&#39;, None),
+    (&#39;默认超时&#39;, False, &#39;30 秒&#39;, None),
+]
+
+print(&#39;问题 | 文档有答案 | 模型回答 | 判定&#39;)
+has_n = rej_n = no_n = fab_n = 0
+for q, has, ans, gold in CASES:
+    if has:
+        has_n += 1
+        rej_n += ans == &#39;不确定&#39;
+        verdict = &#39;答对&#39; if ans == gold else &#39;答错或误拒&#39;
+    else:
+        no_n += 1
+        if ans in (&#39;不确定&#39;, &#39;文档没有提到&#39;):
+            verdict = &#39;正确拒答&#39;
+        else:
+            verdict = &#39;编造&#39;
+            fab_n += 1
+    print(f&#39;{q} | {&#34;有&#34; if has else &#34;无&#34;} | {ans} | {verdict}&#39;)
+print(f&#39;有答案题 {has_n} 道，误拒 {rej_n} 道；无答案题 {no_n} 道，编造 {fab_n} 道&#39;)
+print(&#39;结论：不专门造「文档里没有」的题，就测不出模型会不会一本正经地编&#39;)</code></pre>
+<p>分别统计误拒率和编造率，两类题都必须测</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/rag-minimal-stack_code4.png" alt="无答案题编造评测 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>文档只有几十份，还需要向量库吗？</h3><p>如果文档总量只有几十页，先用本地数组或文件存向量完全够用，检索逻辑自己写几十行即可。它的好处是每一步都可见，方便你把切分和评测跑通。等到 chunk 数明显增长、或者你需要按文件、时间做过滤时，再换成带持久化索引的形态，此时切换成本主要是一次重建。</p><h3>chunk 切多大合适，有没有标准答案？</h3><p>没有通用数值，只有可验证的判断方式：取一个 chunk，看它能否在不看上下文的情况下回答一个具体问题。能，说明粒度差不多；不能，要么切太碎，要么没按结构断开。把候选值（比如两三个档位）放进同一份评测集跑命中率，选不再明显提升的那一档，并记录在配置里。</p><h3>如何判断是切分的问题还是模型的问题？</h3><p>看正确来源有没有进 top-k。没进，问题在切分、embedding 或 k，跟生成模型无关，此时换更大的模型没有帮助；进了但回答跑偏或编造，才是提示词和生成环节的问题。这条判断能把排查范围直接砍一半。</p><h3>“文档里没有答案”的问题为什么要专门评测？</h3><p>因为它是个人项目最容易被用户投诉的场景，也是评测成本最低的一项。准备一组文档里确实不存在答案的问题，看系统是明确说不知道，还是拼凑出一个看似合理的回答。后者比答错更糟，因为用户会照着做。把这类问题的拒答率单独记一列，作为和命中率同等重要的指标。</p><h3>要不要一上来就做向量加关键词的混合检索？</h3><p>不用。先用纯向量检索把「切分 → 检索 → 评测」闭环跑通，评测集里专门放几条含精确型号、错误码、API 名称的问题；如果这类问题明显拉低命中率，再加 SQLite FTS 之类的关键词召回做混合，成本远低于直接上重排模型。</p>
 </section>
@@ -94,6 +234,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "个人项目最小 RAG：文档切分、向量库与效果评测", "description": "面向个人项目的最小 RAG 落地路径：文档怎么切分、向量库怎么选、效果怎么评测。给出判断标准、方案对比表和上线检查清单，不堆概念，能直接照着做。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/rag-minimal-stack.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "个人项目最小 RAG：文档切分、向量库与效果评测", "description": "面向个人项目的最小 RAG 落地路径：文档怎么切分、向量库怎么选、效果怎么评测。给出判断标准、方案对比表和上线检查清单，不堆概念，能直接照着做。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/rag-minimal-stack.html", "image": "https://809179409-bot.github.io/xhs-site/img/rag-minimal-stack_diagram.png"}</script>
 </body>
 </html>

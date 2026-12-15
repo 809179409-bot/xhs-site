@@ -7,6 +7,7 @@
 <meta name="description" content="个人项目该选 GitHub Pages、云服务器还是 Serverless？一张对比表拆开成本结构、运维负担、性能上限和备案要求，再给出按场景判断的标准和动手前的检查清单。">
 <meta name="keywords" content="个人项目部署,GitHub Pages,云服务器,Serverless,静态网站托管,免费部署,部署方案对比">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/deploy-options-compare_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="GitHub Pages、云服务器、Serverless部署怎么选">
 <meta property="og:description" content="个人项目该选 GitHub Pages、云服务器还是 Serverless？一张对比表拆开成本结构、运维负担、性能上限和备案要求，再给出按场景判断的标准和动手前的检查清单。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>个人项目部署：三种方案怎么选</h1>
 <p class="meta">更新于 2026-12-14</p>
 <p>刚写完一个 side project，卡在部署这一步：GitHub Pages 免费但只能放静态文件，云服务器自由但要每月固定支出，Serverless 听起来省钱又怕账单失控。这篇不讲概念，只给判断标准和检查清单，让你半小时内定下方案。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/deploy-options-compare_diagram.png" alt="个人项目部署：三种方案怎么选 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -79,6 +89,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>GitHub Pages 能跑后端接口吗？</h3><p>不能。它只提供静态文件托管，不执行服务端代码。需要接口就另外接 Serverless 函数或自己的服务器，前端通过 HTTPS 调用，密钥只放在服务端。</p><h3>Serverless 会不会突然产生高额账单？</h3><p>按量计费确实会随调用量放大，但可控。做三件事基本够用：设置费用告警和预算上限、给函数配并发上限、对外接口加简单限流或鉴权。具体额度以官网为准。</p><h3>国内访问一定要备案吗？</h3><p>域名解析到中国大陆机房的服务器（包括国内厂商的 Serverless）需要 ICP 备案，未备案会被拦截。用 GitHub Pages 或海外区域的 Serverless 不用备案，但国内访问速度和稳定性会打折扣，按你的受众取舍。</p><h3>以后想换方案，迁移成本高吗？</h3><p>静态站几乎零成本，换的只是托管位置。云服务器迁移要重建环境，建议用 Docker 编排并把数据定期导出。Serverless 迁移成本最高，尽量把业务逻辑写成不依赖运行时的事件处理函数，部署层保持薄。</p>
@@ -96,6 +107,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "GitHub Pages、云服务器、Serverless部署怎么选", "description": "个人项目该选 GitHub Pages、云服务器还是 Serverless？一张对比表拆开成本结构、运维负担、性能上限和备案要求，再给出按场景判断的标准和动手前的检查清单。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/deploy-options-compare.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "GitHub Pages、云服务器、Serverless部署怎么选", "description": "个人项目该选 GitHub Pages、云服务器还是 Serverless？一张对比表拆开成本结构、运维负担、性能上限和备案要求，再给出按场景判断的标准和动手前的检查清单。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/deploy-options-compare.html", "image": "https://809179409-bot.github.io/xhs-site/img/deploy-options-compare_diagram.png"}</script>
 </body>
 </html>

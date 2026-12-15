@@ -7,6 +7,7 @@
 <meta name="description" content="命令行 AI 编程助手在真实项目里怎么用：5 条可照抄的工作流，覆盖上下文预热、小步 diff 审查、测试先行、报错排查与批量改动，附对比表和落地检查清单。">
 <meta name="keywords" content="命令行 AI 编程助手,AI 编程工作流,终端 AI 结对编程,代码仓库上下文,AI 代码审查,diff 评审,AI 编程工具选型">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/ai-coding-agent-workflow.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/ai-coding-agent-workflow_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="命令行 AI 编程助手真实项目 5 条工作流">
 <meta property="og:description" content="命令行 AI 编程助手在真实项目里怎么用：5 条可照抄的工作流，覆盖上下文预热、小步 diff 审查、测试先行、报错排查与批量改动，附对比表和落地检查清单。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>命令行 AI 编程助手落地 5 条工作流</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>很多人装了命令行 AI 编程助手，用两天就搁下：生成的东西不合项目风格，改完不敢合并，排查报错还被带偏。问题往往不在模型，而在没有稳定的工作流。下面 5 条是从准备上下文到产出可合并改动的完整走法，可以直接照着做。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-agent-workflow_diagram.png" alt="命令行 AI 编程助手落地 5 条工作流 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论：工作流比模型更决定产出</h2>
@@ -80,6 +90,146 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>上下文预热选文件</h3>
+<pre><code class="language-python"># 演示“上下文预热”：按任务关键词给文件打分，在预算内挑最相关的文件给助手
+
+仓库 = {
+    &#34;cli.py&#34;: [&#34;argparse&#34;, &#34;main&#34;, &#34;参数&#34;],
+    &#34;runner.py&#34;: [&#34;执行&#34;, &#34;超时&#34;, &#34;subprocess&#34;],
+    &#34;parser.py&#34;: [&#34;解析&#34;, &#34;ast&#34;, &#34;语法&#34;],
+    &#34;README.md&#34;: [&#34;说明&#34;, &#34;用法&#34;],
+    &#34;tests/test_runner.py&#34;: [&#34;测试&#34;, &#34;超时&#34;, &#34;断言&#34;],
+}
+任务 = [&#34;超时&#34;, &#34;执行&#34;, &#34;测试&#34;]
+预算 = 2  # 上下文窗口只够预热 2 个文件
+
+# 打分：命中任务关键词越多越优先，同分按文件名排序保证结果确定
+打分 = []
+for 文件, 关键词 in 仓库.items():
+    命中 = len(set(关键词) &amp; set(任务))
+    打分.append((命中, 文件))
+打分.sort(key=lambda x: (-x[0], x[1]))
+
+选中 = [文件 for 分, 文件 in 打分 if 分 &gt; 0][:预算]
+
+print(&#34;任务关键词:&#34;, &#34;, &#34;.join(任务))
+print(&#34;文件评分:&#34;)
+for 分, 文件 in 打分:
+    print(f&#34;  {文件:&lt;22} 命中={分}&#34;)
+print(&#34;预热选中:&#34;, &#34;, &#34;.join(选中))
+print(&#34;上下文从&#34;, len(仓库), &#34;个文件压到&#34;, len(选中), &#34;个&#34;)</code></pre>
+<p>按关键词给候选文件打分，在预算内挑最相关的几个喂进去。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-agent-workflow_code1.png" alt="上下文预热选文件 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>小步改造回滚循环</h3>
+<pre><code class="language-python"># 模拟“小步改造循环”：每步只改一个函数，改完立刻验证，不通就回滚
+
+# 用字典模拟当前的函数实现
+代码 = {&#34;parse&#34;: &#34;旧实现&#34;, &#34;render&#34;: &#34;旧实现&#34;, &#34;save&#34;: &#34;旧实现&#34;}
+
+# 改动计划：(函数名, 新写法, 这一步的测试是否通过)
+改动计划 = [
+    (&#34;parse&#34;,  &#34;新实现&#34;,   True),   # 测试通过 -&gt; 保留
+    (&#34;render&#34;, &#34;写错了&#34;,   False),  # 测试失败 -&gt; 回滚
+    (&#34;render&#34;, &#34;修正实现&#34;, True),   # 重试通过 -&gt; 保留
+    (&#34;save&#34;,   &#34;新实现&#34;,   True),   # 测试通过 -&gt; 保留
+]
+
+日志 = []
+已提交 = 0
+for 函数, 新值, 测试通过 in 改动计划:
+    旧值 = 代码[函数]        # 先留快照，便于回滚
+    代码[函数] = 新值
+    if 测试通过:
+        已提交 += 1
+        日志.append(f&#34;提交 {函数}: {新值}&#34;)
+    else:
+        代码[函数] = 旧值    # 测试失败，退回上一步状态
+        日志.append(f&#34;回滚 {函数}: 仍为 {旧值}&#34;)
+
+print(&#34;小步改造循环（共&#34;, len(改动计划), &#34;步）&#34;)
+for 行 in 日志:
+    print(&#34;  &#34;, 行)
+print(&#34;最终代码状态:&#34;, 代码)
+print(&#34;成功提交:&#34;, 已提交, &#34;/&#34;, len(改动计划))</code></pre>
+<p>每步只改一个函数，测试失败就立刻回滚，不让错误扩散。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-agent-workflow_code2.png" alt="小步改造回滚循环 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>测试先行红绿演示</h3>
+<pre><code class="language-python"># 模拟“测试先行”：先把断言写死，再一步步改实现，看它从红变绿
+
+def 计算运费(重量, 距离, 版本):
+    if 版本 == 1:
+        return 重量 * 2                       # 只算重量，忽略距离
+    if 版本 == 2:
+        return 重量 * 2 + 距离 * 0.5          # 补上距离，还没加超重费
+    if 版本 == 3:
+        基础 = 重量 * 2 + 距离 * 0.5
+        return 基础 + (10 if 重量 &gt; 50 else 0)  # 补上超重加收 10
+
+# 先写测试：不改测试，只改实现
+测试 = [
+    (&#34;小件&#34;, (10, 100), 70.0),
+    (&#34;超重&#34;, (60, 100), 180.0),
+]
+
+for 版本 in (1, 2, 3):
+    失败 = []
+    for 名称, 参数, 期望 in 测试:
+        实际 = 计算运费(参数[0], 参数[1], 版本)
+        if abs(实际 - 期望) &gt; 1e-9:
+            失败.append(f&#34;{名称} 期望{期望} 实际{实际}&#34;)
+    print(f&#34;实现版本{版本}: &#34; + (&#34;红（未通过）&#34; if 失败 else &#34;绿（全部通过）&#34;))
+    for 项 in 失败:
+        print(&#34;    失败:&#34;, 项)</code></pre>
+<p>先固定断言再迭代实现，展示从失败到全部通过的过程。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-agent-workflow_code3.png" alt="测试先行红绿演示 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>批量收尾检查清单</h3>
+<pre><code class="language-python"># 模拟“批量收尾”：对一批改动跑检查清单，不过关的不许提交
+
+改动 = [
+    {&#34;文件&#34;: &#34;cli.py&#34;,    &#34;新增行&#34;: 42,  &#34;有测试&#34;: True,  &#34;残留调试&#34;: False, &#34;说明&#34;: &#34;补充参数校验&#34;},
+    {&#34;文件&#34;: &#34;runner.py&#34;, &#34;新增行&#34;: 310, &#34;有测试&#34;: False, &#34;残留调试&#34;: True,  &#34;说明&#34;: &#34;重写超时逻辑&#34;},
+    {&#34;文件&#34;: &#34;parser.py&#34;, &#34;新增行&#34;: 18,  &#34;有测试&#34;: True,  &#34;残留调试&#34;: False, &#34;说明&#34;: &#34;修副作用&#34;},
+]
+
+规则 = [
+    (&#34;单文件改动过大(&gt;200行)&#34;, lambda d: d[&#34;新增行&#34;] &gt; 200),
+    (&#34;没有对应测试&#34;,           lambda d: not d[&#34;有测试&#34;]),
+    (&#34;残留调试输出&#34;,           lambda d: d[&#34;残留调试&#34;]),
+]
+
+通过, 拦截 = 0, 0
+for d in 改动:
+    问题 = [名称 for 名称, 判定 in 规则 if 判定(d)]
+    if 问题:
+        拦截 += 1
+        print(f&#34;[拦截] {d[&#39;文件&#39;]}: &#34; + &#34;；&#34;.join(问题))
+    else:
+        通过 += 1
+        print(f&#34;[通过] {d[&#39;文件&#39;]}: {d[&#39;说明&#39;]}&#34;)
+
+print(f&#34;收尾结果: 通过 {通过} 个, 拦截 {拦截} 个&#34;)
+print(&#34;被拦截的改动应回到小步循环里继续拆分&#34;)</code></pre>
+<p>对一批改动跑检查规则，有问题的直接拦截、不允许提交。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-agent-workflow_code4.png" alt="批量收尾检查清单 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>小项目也值得用命令行 AI 编程助手吗？</h3><p>看改动频率。如果项目只有几个文件、改动以一次性脚本为主，收益有限，用「上下文预热 + 小步改造」两条就够，不必上批量改动那套。如果是长期维护、会反复回来改的小项目，测试先行那条价值最高，因为它同时给你留下了回归的底。</p><h3>它会不会改坏我的代码，怎么兜底？</h3><p>会，所以兜底靠流程：每次改动可单独回滚、改完必跑测试、合并前必看 diff、核心路径的关键分支手写测试。再加两条：限定可写目录，以及要求它汇报执行过的命令和结果。做到这些，最坏情况也只是丢弃一次提交。</p><h3>上下文窗口有限，大文件或多文件怎么处理？</h3><p>不要整目录塞进去。先用目录树和关键入口文件建立结构认知，再按任务逐个引用具体文件路径，必要时只贴相关函数和签名。让助手先自己列出「还需要看哪些文件」，比一次性堆上下文更省、更准。</p><h3>怎么判断某个命令行 AI 编程助手的输出质量靠不靠谱？</h3><p>用你自己的仓库做小规模对比：同一个任务，看它是否遵守项目约定、改动是否局限在指定文件、验证命令跑得通不通、需要人工返工几次。功能细节和计费方式以官网为准，但判断标准看「一次成型率」和「返工量」这两项就够。</p>
 </section>
@@ -94,6 +244,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "命令行 AI 编程助手真实项目 5 条工作流", "description": "命令行 AI 编程助手在真实项目里怎么用：5 条可照抄的工作流，覆盖上下文预热、小步 diff 审查、测试先行、报错排查与批量改动，附对比表和落地检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/ai-coding-agent-workflow.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "命令行 AI 编程助手真实项目 5 条工作流", "description": "命令行 AI 编程助手在真实项目里怎么用：5 条可照抄的工作流，覆盖上下文预热、小步 diff 审查、测试先行、报错排查与批量改动，附对比表和落地检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/ai-coding-agent-workflow.html", "image": "https://809179409-bot.github.io/xhs-site/img/ai-coding-agent-workflow_diagram.png"}</script>
 </body>
 </html>

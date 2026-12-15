@@ -7,6 +7,7 @@
 <meta name="description" content="本地跑大模型，Ollama、llama.cpp、vLLM 该怎么选？本文给出显存与上下文内存的估算方法、主流框架对比表、Ollama 实例参数检查清单与压测步骤，帮个人开发者少走弯路。">
 <meta name="keywords" content="本地大模型部署,Ollama,llama.cpp,vLLM,本地推理显存估算,模型量化,个人电脑跑大模型">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/local-llm-deploy.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/local-llm-deploy_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="本地大模型部署选型：Ollama 与推理框架怎么选">
 <meta property="og:description" content="本地跑大模型，Ollama、llama.cpp、vLLM 该怎么选？本文给出显存与上下文内存的估算方法、主流框架对比表、Ollama 实例参数检查清单与压测步骤，帮个人开发者少走弯路。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>本地跑大模型：Ollama 还是推理框架</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>能把模型下载下来跑起来，往往卡在下一步：显存够不够、上下文敢开多大、Ollama 和 llama.cpp 到底差在哪、什么情况下才值得换 vLLM。这篇按“先算内存，再选框架，最后验证”的顺序，给出可以直接照着做的判断标准和检查清单。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/local-llm-deploy_diagram.png" alt="本地跑大模型：Ollama 还是推理框架 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -80,6 +90,126 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>估算显存和内存占用</h3>
+<pre><code class="language-python"># 估算显存和内存占用：权重 + KV cache + 运行时余量，判断能否塞进显存
+# Q4_K_M 量化按每参数约 0.6 字节估算（含量化元数据开销）
+
+def kv_gib(layers, kv_heads, head_dim, ctx, batch=1, bpv=2):
+    # KV = 2(K,V) * 层数 * kv头数 * 头维度 * 上下文 * 每元素字节 * 并发
+    return 2 * layers * kv_heads * head_dim * ctx * bpv * batch / 1024 ** 3
+
+def budget(name, params_b, layers, kv_heads, head_dim, ctx, vram):
+    w = params_b * 1e9 * 0.6 / 1024 ** 3
+    kv = kv_gib(layers, kv_heads, head_dim, ctx)
+    total = w + kv + 0.5
+    flag = &#39;放得下&#39; if total &lt;= vram else &#39;放不下&#39;
+    print(&#39;%-10s 权重%5.2fG + KV%5.2fG + 余量0.50G = %5.2fG / 显存%2dG -&gt; %s&#39;
+          % (name, w, kv, total, vram, flag))
+
+print(&#39;=== 上下文 4096、Q4、单并发 下的显存账本 ===&#39;)
+budget(&#39;1.5B&#39;, 1.5, 28, 2, 128, 4096, 8)
+budget(&#39;7B&#39;, 7, 32, 8, 128, 4096, 8)
+budget(&#39;8B+32K&#39;, 8, 32, 8, 128, 32768, 8)
+budget(&#39;14B&#39;, 14, 40, 8, 128, 4096, 16)
+budget(&#39;32B&#39;, 32, 64, 8, 128, 4096, 24)</code></pre>
+<p>算权重+KV缓存，判断8G/16G能放多大模型</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/local-llm-deploy_code1.png" alt="估算显存和内存占用 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>框架选型加权打分</h3>
+<pre><code class="language-python"># 横向对比不是比谁最强，而是按自己的需求权重打分，再看排名
+FIELDS = [&#39;易用性&#39;, &#39;吞吐&#39;, &#39;显存效率&#39;, &#39;并发/多卡&#39;, &#39;生态稳定&#39;]
+SERVE = [0.35, 0.20, 0.15, 0.20, 0.10]    # 在线服务视角，权重和=1
+LOCAL = [0.50, 0.10, 0.15, 0.10, 0.15]    # 个人单机视角，权重和=1
+SCORES = {                                # 1-5 分，经验值，可自行修改
+    &#39;Ollama&#39;:    [5, 2, 3, 2, 4],
+    &#39;llama.cpp&#39;: [3, 3, 4, 2, 4],
+    &#39;vLLM&#39;:      [3, 5, 5, 5, 4],
+    &#39;TGI&#39;:       [2, 5, 4, 5, 3],
+}
+
+def weigh(row, wts):
+    return round(sum(s * w for s, w in zip(row, wts)), 2)
+
+print(&#39;打分维度: &#39; + &#39;  &#39;.join(FIELDS))
+for tag, wts in ((&#39;在线服务&#39;, SERVE), (&#39;个人单机&#39;, LOCAL)):
+    ranked = sorted(SCORES.items(), key=lambda kv: (-weigh(kv[1], wts), kv[0]))
+    body = &#39;  &#39;.join(&#39;%s=%.2f&#39; % (n, weigh(r, wts)) for n, r in ranked)
+    print(&#39;%-5s %s -&gt; 首选 %s&#39; % (tag, body, ranked[0][0]))
+print(&#39;同一批分数、换权重就换第一：先写清自己的权重，再谈框架选型&#39;)</code></pre>
+<p>换一组需求权重，框架排名就会变化</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/local-llm-deploy_code2.png" alt="框架选型加权打分 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>长文档被静默截断</h3>
+<pre><code class="language-python"># 长文档“忘记前文”多是超出 num_ctx 后被静默截断，而不是模型变笨
+NUM_CTX = 2048            # 显式设置；不设时常被默认值或显存自适应压低
+CHUNKS = 60               # 文档切成 60 段
+TOK_PER_CHUNK = 60
+NEEDLE = 7                # 关键信息写在文档第 7 段
+
+total = CHUNKS * TOK_PER_CHUNK
+kept = NUM_CTX // TOK_PER_CHUNK
+start = CHUNKS - kept
+print(&#39;文档约 %d token，num_ctx=%d，实际只保留最后 %d 段&#39; % (total, NUM_CTX, kept))
+print(&#39;保留范围: 第 %d ~ %d 段&#39; % (start + 1, CHUNKS))
+if NEEDLE &lt;= start:
+    print(&#39;[!] 第 %d 段关键信息已滑出窗口，被静默丢弃&#39; % NEEDLE)
+    print(&#39;    请求照样 200 OK，无报错无告警 -&gt; 表现为“忘了前文”&#39;)
+else:
+    print(&#39;第 %d 段仍在窗口内，可以被读到&#39; % NEEDLE)
+print(&#39;对策: Modelfile 写死 num_ctx / 分段摘要 / 检索后只喂相关片段&#39;)
+
+CHECK = [&#39;ollama ps 确认模型常驻 GPU 且占用符合预算&#39;,
+         &#39;改完 num_ctx 后重新测一次显存&#39;,
+         &#39;OLLAMA_NUM_PARALLEL 与 KV 预算对齐&#39;,
+         &#39;看 ollama serve 日志确认量化类型&#39;,
+         &#39;用 /api/chat 复测长文档，确认没被静默截断&#39;]
+print(&#39;Ollama 上手检查清单:&#39;)
+for i, item in enumerate(CHECK, 1):
+    print(&#39;  %d. %s&#39; % (i, item))</code></pre>
+<p>num_ctx 不足时前文被丢弃且不报错</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/local-llm-deploy_code3.png" alt="长文档被静默截断 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>压测分位与内存漂移</h3>
+<pre><code class="language-python"># 压测看 P50/P95 而不是平均值；长期运行盯显存是否单调漂移
+LAT = [820, 810, 845, 900, 795, 830, 2600, 815, 840, 825,
+       805, 835, 790, 870, 810, 830, 820, 795, 850, 815]  # 20 次，含 1 次长尾
+
+def pct(data, p):
+    s = sorted(data)
+    idx = max(0, min(len(s) - 1, int(round(p / 100 * len(s) + 0.5)) - 1))
+    return s[idx]
+
+avg = sum(LAT) / len(LAT)
+p50, p95 = pct(LAT, 50), pct(LAT, 95)
+print(&#39;%d 次请求: avg=%.0fms P50=%dms P95=%dms max=%dms&#39; %
+      (len(LAT), avg, p50, p95, max(LAT)))
+print(&#39;单并发吞吐=%.2f req/s；P95/avg=%.2f（大于 2 说明有明显长尾）&#39; %
+      (1000 / avg, p95 / avg))
+
+# 长期运行：每 6 小时采样一次显存(MiB)，共采样 48 小时
+VRAM = [6120, 6122, 6121, 6123, 6124, 6126, 6125, 6127]
+grow = VRAM[-1] - VRAM[0]
+print(&#39;48h 显存 %d -&gt; %d MiB，净增 %d MiB&#39; % (VRAM[0], VRAM[-1], grow))
+print(&#39;判定: &#39; + (&#39;稳定，波动在噪声内&#39; if grow &lt;= 64 else &#39;疑似泄漏，需排查&#39;))
+print(&#39;建议: 压测至少 2 小时并记录时间序列，再一起看分位与显存曲线&#39;)</code></pre>
+<p>算 P50/P95 与吞吐，再看长跑显存趋势</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/local-llm-deploy_code4.png" alt="压测分位与内存漂移 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>8GB 显存能跑多大的模型？</h3><p>7B–8B 级模型的 Q4 量化通常可以装下，但上下文一拉长，KV cache 就会把余量吃掉，需要适当降低上下文长度。14B 级在 8GB 上一般要降到更低的量化或接受 CPU 混合推理，速度会明显下降。以上是估算口径，务必以实际加载后的显存占用为准。</p><h3>为什么用 Ollama 聊长文档时，模型好像“忘记”了前面内容，也没报错？</h3><p>大概率是上下文窗口不足导致超出的部分被截断。默认的 num_ctx 往往比模型标称支持的长度小很多，超长输入会被裁掉而不提示。把 OLLAMA_CONTEXT_LENGTH 或请求中的 num_ctx 调大，同时确认内存余量足够撑住对应的 KV cache。</p><h3>Q4 量化会不会明显变差？</h3><p>对多数 7B 以上模型，Q4_K_M 在通用对话上与原精度的差距不容易察觉，但在数学、代码、长链推理这类任务上更敏感。Q8_0 更接近原精度但更占内存。最稳妥的做法是用你自己的真实任务集做对比，而不是只看通用评测分数。</p><h3>只有 CPU 的机器能跑吗，大概什么速度？</h3><p>能跑，但受内存带宽限制。普通台式机上 7B 的 Q4 一般是个位数到十几个 token/s 的量级，笔记本更慢，且持续运行可能降频。优势在于激活参数少的 MoE 模型，CPU 上相对更划算。具体速度与内存通道数、型号、量化格式强相关，以实测为准。</p>
 </section>
@@ -94,6 +224,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "本地大模型部署选型：Ollama 与推理框架怎么选", "description": "本地跑大模型，Ollama、llama.cpp、vLLM 该怎么选？本文给出显存与上下文内存的估算方法、主流框架对比表、Ollama 实例参数检查清单与压测步骤，帮个人开发者少走弯路。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/local-llm-deploy.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "本地大模型部署选型：Ollama 与推理框架怎么选", "description": "本地跑大模型，Ollama、llama.cpp、vLLM 该怎么选？本文给出显存与上下文内存的估算方法、主流框架对比表、Ollama 实例参数检查清单与压测步骤，帮个人开发者少走弯路。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/local-llm-deploy.html", "image": "https://809179409-bot.github.io/xhs-site/img/local-llm-deploy_diagram.png"}</script>
 </body>
 </html>

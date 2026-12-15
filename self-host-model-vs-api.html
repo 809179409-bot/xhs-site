@@ -7,6 +7,7 @@
 <meta name="description" content="个人开发者在自部署开源模型与调用 API 之间怎么选：从硬件与运维成本、延迟与吞吐、数据隐私三个维度给出判断标准、检查清单与常见误区，按项目阶段做决定。">
 <meta name="keywords" content="自己部署模型,调用API,本地部署大模型,推理成本,延迟优化,数据隐私,个人开发者选型">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/self-host-model-vs-api.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/self-host-model-vs-api_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="自己部署模型还是调 API？个人开发者成本延迟隐私决策">
 <meta property="og:description" content="个人开发者在自部署开源模型与调用 API 之间怎么选：从硬件与运维成本、延迟与吞吐、数据隐私三个维度给出判断标准、检查清单与常见误区，按项目阶段做决定。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>自部署模型还是调 API：先算清三笔账</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>很多个人开发者手里有开源模型权重，却卡在同一个问题：租一张卡自己跑，还是直接调 API？答案不取决于哪种更高级，而取决于三件事——调用量、延迟容忍度和数据能不能离开你的机器。下面给出一套可以照着走的判断流程。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/self-host-model-vs-api_diagram.png" alt="自部署模型还是调 API：先算清三笔账 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -80,6 +90,139 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>算清自建成本三笔账</h3>
+<pre><code class="language-python"># 成本别只看单价：折旧 + 电费 + 运维，摊到每百万 token 才算得清
+GPU, YEARS, WATTS, KWH_PRICE = 12000, 3, 350, 0.6
+HOURS_PER_YEAR = 24 * 365
+TPS = 900          # 单卡实测吞吐(token/s)
+API_PRICE = 1.00   # 假想 API 单价(元/百万 token)
+
+dep = GPU / (YEARS * HOURS_PER_YEAR)      # 折旧(元/小时)
+elec = WATTS / 1000 * KWH_PRICE           # 电费(元/小时)
+ops = 0.05                                # 折腾/运维(元/小时)
+hourly = dep + elec + ops
+hours_per_million = 1_000_000 / TPS / 3600
+
+print(&#34;自建单卡每小时成本构成（常开）：&#34;)
+print(f&#34;  折旧 {dep:.3f} + 电费 {elec:.3f} + 运维 {ops:.3f} = {hourly:.3f} 元/小时&#34;)
+print(f&#34;  满负荷产出 1M token 需 {hours_per_million:.2f} 小时 → {hourly*hours_per_million:.2f} 元&#34;)
+
+print(&#34;按真实日用量摊薄（GPU 空转也要付钱）：&#34;)
+for m in (1, 10, 50):
+    cost = hourly * 24 / m
+    tag = &#34;自建更省&#34; if cost &lt; API_PRICE else &#34;API 更省&#34;
+    print(f&#34;  日用量 {m:&gt;2}M → 自建 {cost:&gt;6.2f} 元/百万  vs API {API_PRICE:.2f} → {tag}&#34;)
+
+print(f&#34;结论：{hourly*hours_per_million:.2f} 元是满负荷价；&#34;
+      f&#34;日用量约 {hourly*24/API_PRICE:.1f}M 才与 API 打平&#34;)</code></pre>
+<p>把折旧、电费、运维摊到每百万 token，再和 API 单价对比</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/self-host-model-vs-api_code1.png" alt="算清自建成本三笔账 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>延迟与吞吐分开看</h3>
+<pre><code class="language-python"># 延迟(TTFT+生成) 与 吞吐(总产量) 是两件事：并发一上，吞吐涨、单请求变慢
+TTFT, TPS, OUT_TOKENS, BATCH = 0.40, 100, 200, 8
+
+print(&#34;== 单请求基线 ==&#34;)
+print(f&#34;首token {TTFT:.2f}s + 生成 {OUT_TOKENS/TPS:.2f}s = {TTFT+OUT_TOKENS/TPS:.2f}s&#34;)
+
+print(&#34;== 并发变化下的吞吐与延迟（批处理收益递减，超批容量排队）==&#34;)
+print(f&#34;{&#39;并发&#39;:&gt;4}{&#39;吞吐token/s&#39;:&gt;14}{&#39;单请求延迟s&#39;:&gt;14}{&#39;判定&#39;:&gt;12}&#34;)
+for c in (1, 2, 4, 8, 16):
+    eff = min(c, BATCH)
+    thr = TPS * (1 + 0.55 * (eff - 1))       # 批处理收益递减
+    decode = OUT_TOKENS / (thr / c)          # 摊到每个请求的解码时间
+    queue = max(0, c - BATCH) * 0.5          # 超出批容量开始排队
+    lat = TTFT + decode + queue
+    verdict = &#34;延迟超标&#34; if lat &gt; 3.5 else &#34;可接受&#34;
+    print(f&#34;{c:&gt;4}{thr:&gt;14.0f}{lat:&gt;14.2f}{verdict:&gt;12}&#34;)
+
+print(&#34;结论：吞吐到 485 token/s 就封顶；继续加并发只换来排队&#34;)
+print(&#34;先分清卡的是首token、单条解码速度，还是容量不足，再决定加卡还是加批&#34;)</code></pre>
+<p>并发上去吞吐见顶，单请求延迟反而先超标</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/self-host-model-vs-api_code2.png" alt="延迟与吞吐分开看 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>数据能不能出门</h3>
+<pre><code class="language-python"># 隐私：先回答&#34;数据能不能出门&#34;，逐类判定后再决定自建还是调 API
+PII = (&#34;手机号&#34;, &#34;身份证&#34;, &#34;银行卡&#34;)
+SECRET = (&#34;合同&#34;, &#34;未发布&#34;, &#34;客户名单&#34;)
+PUBLIC = (&#34;公开&#34;, &#34;官网&#34;)
+
+def route(fields):
+    &#34;&#34;&#34;返回 (出域判定, 建议路径, 命中敏感词)&#34;&#34;&#34;
+    hits = [k for f in fields for k in PII + SECRET if k in f]
+    if hits:
+        return &#34;禁止出域&#34;, &#34;自建本地&#34;, hits
+    if any(k in f for f in fields for k in PUBLIC):
+        return &#34;可出域&#34;, &#34;调 API&#34;, []
+    return &#34;待确认&#34;, &#34;先脱敏再评估&#34;, []
+
+CASES = [
+    (&#34;客服工单(含手机号)&#34;, [&#34;手机号&#34;, &#34;故障描述&#34;]),
+    (&#34;内部合同比对&#34;, [&#34;合同&#34;, &#34;条款&#34;]),
+    (&#34;官网文档问答&#34;, [&#34;公开文档&#34;]),
+    (&#34;内部报表+备注&#34;, [&#34;报表字段&#34;, &#34;内部备注&#34;]),
+]
+
+local = 0
+for name, fields in CASES:
+    policy, where, hits = route(fields)
+    local += (where == &#34;自建本地&#34;)
+    mark = (&#34;命中:&#34; + &#34;,&#34;.join(hits)) if hits else &#34;-&#34;
+    print(f&#34;{name:&lt;16}{policy:&lt;6}→ {where:&lt;8}{mark}&#34;)
+
+print(f&#34;结论：{local}/{len(CASES)} 类数据不能出域，必须本地兜底，其余交给 API&#34;)
+print(&#34;注意：调用 API 就是数据出域，日志留存与合同条款同样是合规环节&#34;)</code></pre>
+<p>逐类数据判定出域许可，决定本地兜底还是走 API</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/self-host-model-vs-api_code3.png" alt="数据能不能出门 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>决策清单打勾计分</h3>
+<pre><code class="language-python"># 决策清单：逐项打勾算总分，直接给出&#34;只调 API / 两者都用 / 自建为主&#34;
+CHECKLIST = [
+    (&#34;日调用量 ≥ 30M token&#34;, 2),
+    (&#34;数据不允许出网&#34;, 2),
+    (&#34;需要离线或内网可用&#34;, 1),
+    (&#34;已有 ≥16G 显存显卡&#34;, 1),
+    (&#34;有精力长期自己运维&#34;, 1),
+    (&#34;存在突发流量需兜底&#34;, 1),
+]
+SCENARIOS = [
+    (&#34;个人副业项目&#34;,         [False, False, False, True,  False, False]),
+    (&#34;隐私敏感内部工具&#34;,     [False, True,  False, True,  False, True]),
+    (&#34;公司知识库(有量有密)&#34;, [True,  True,  True,  True,  True,  True]),
+]
+
+def verdict(s):
+    if s &gt;= 6:
+        return &#34;自建为主 + API 兜底峰值&#34;
+    if s &gt;= 3:
+        return &#34;两者都用：敏感数据本地，日常流量走 API&#34;
+    return &#34;别折腾，直接调 API&#34;
+
+print(&#34;清单项与权重：&#34;)
+for i, (name, w) in enumerate(CHECKLIST, 1):
+    print(f&#34;  {i}. {name:&lt;20} +{w}&#34;)
+
+for label, checks in SCENARIOS:
+    s = sum(w for (_, w), ok in zip(CHECKLIST, checks) if ok)
+    print(f&#34;{label:&lt;16}得分 {s} → {verdict(s)}&#34;)</code></pre>
+<p>按清单给分，直接给出只用 API、混合、自建三档建议</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/self-host-model-vs-api_code4.png" alt="决策清单打勾计分 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>我只有一张消费级显卡，值得自己部署吗？</h3><p>先看显存能不能放下目标模型（含量化后的权重和 KV 缓存）。放得下也不等于值得：如果只是偶尔跑、每天调用量很小，固定占用加调试时间会压过省下的费用。适合自己部署的是长期在线、调用量稳定、且对模型版本或数据边界有明确要求的小模型场景。</p><h3>自己部署一定比调 API 便宜吗？</h3><p>不一定。只有在资源利用率足够高时固定成本才会被摊薄，闲置的机器照样计费（具体计费方式以官网为准）。反过来，调用量突增时 API 的账单会线性上涨，这时自部署才有比较优势。省钱与否取决于利用率，而不是单价。</p><h3>调 API 会不会泄露我的数据？</h3><p>取决于服务条款和配置，不要想当然。重点看三件事：请求内容是否留存、留存多久、是否用于训练；是否有可关闭日志的选项；数据里是否含个人身份信息。把这三条写进你的隐私说明，比对比价格重要得多。</p><h3>能不能两者都用？</h3><p>可以，而且往往是个人开发者的最优解：加一层薄的模型调用抽象，敏感任务或离线批处理走自建，交互式高并发走 API，出故障时还能互相兜底。代价是要维护两套配置、两套监控，用量还很小的时候别提前上这套复杂度。</p>
 </section>
@@ -94,6 +237,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "自己部署模型还是调 API？个人开发者成本延迟隐私决策", "description": "个人开发者在自部署开源模型与调用 API 之间怎么选：从硬件与运维成本、延迟与吞吐、数据隐私三个维度给出判断标准、检查清单与常见误区，按项目阶段做决定。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/self-host-model-vs-api.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "自己部署模型还是调 API？个人开发者成本延迟隐私决策", "description": "个人开发者在自部署开源模型与调用 API 之间怎么选：从硬件与运维成本、延迟与吞吐、数据隐私三个维度给出判断标准、检查清单与常见误区，按项目阶段做决定。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/self-host-model-vs-api.html", "image": "https://809179409-bot.github.io/xhs-site/img/self-host-model-vs-api_diagram.png"}</script>
 </body>
 </html>

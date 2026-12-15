@@ -7,6 +7,7 @@
 <meta name="description" content="从计费、网络、控制台、扩展性四个维度对比轻量应用服务器和 ECS，给出个人开发者的选型结论与避坑提醒。">
 <meta name="keywords" content="阿里云轻量应用服务器,阿里云ECS,轻量应用服务器和ECS区别,个人开发者云服务器推荐,建站服务器怎么选">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/aliyun-lighthouse-vs-ecs_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比">
 <meta property="og:description" content="从计费、网络、控制台、扩展性四个维度对比轻量应用服务器和 ECS，给出个人开发者的选型结论与避坑提醒。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>阿里云轻量应用服务器和 ECS 怎么选？</h1>
 <p class="meta">更新于 2026-12-14</p>
 <p>第一次买服务器的人，大多会卡在同一个问题：轻量应用服务器和 ECS 到底差在哪，我该买哪个？这两个产品不是高低配的关系，而是面向不同人群的两条线。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/aliyun-lighthouse-vs-ecs_diagram.png" alt="阿里云轻量应用服务器和 ECS 怎么选？ 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -79,6 +89,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>轻量应用服务器能直接升级成 ECS 吗？</h3><p>两者是不同产品线，不能直接互转。通常做法是把业务和数据迁到新购的 ECS 上，所以一开始就要想清楚未来一两年的扩展需求。</p><h3>个人做博客选哪个？</h3><p>博客、静态站这类访问量不大的单机场景，轻量应用服务器足够，运维成本更低。等到需要缓存、数据库拆分或多机部署时再迁 ECS。</p><h3>国内地域一定要备案吗？</h3><p>网站通过公网提供服务的，使用国内地域服务器需要完成 ICP 备案；使用境外地域不需要备案，但访问速度和稳定性要自己权衡。</p>
@@ -96,6 +107,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比", "description": "从计费、网络、控制台、扩展性四个维度对比轻量应用服务器和 ECS，给出个人开发者的选型结论与避坑提醒。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比", "description": "从计费、网络、控制台、扩展性四个维度对比轻量应用服务器和 ECS，给出个人开发者的选型结论与避坑提醒。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html", "image": "https://809179409-bot.github.io/xhs-site/img/aliyun-lighthouse-vs-ecs_diagram.png"}</script>
 </body>
 </html>

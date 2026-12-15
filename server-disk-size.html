@@ -7,6 +7,7 @@
 <meta name="description" content="系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文给个人开发者一套照着就能判断的标准和下单前检查清单，含对比表格与扩容注意事项，价格以官网为准。">
 <meta name="keywords" content="云服务器系统盘,系统盘40G够吗,系统盘100G,系统盘和数据盘区别,云盘扩容,云服务器选型">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/server-disk-size.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/server-disk-size_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="云服务器系统盘买多大？40G 与 100G 怎么选">
 <meta property="og:description" content="系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文给个人开发者一套照着就能判断的标准和下单前检查清单，含对比表格与扩容注意事项，价格以官网为准。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>系统盘选 40G 还是 100G</h1>
 <p class="meta">更新于 2026-12-14</p>
 <p>买云服务器时，系统盘是最容易随手选的一项：默认 40G 看着够用，但装完 Docker、拉几个镜像、日志跑几天就提示磁盘不足；直接选 100G 又怕多花钱、以后还降不回去。下面把两者的差别、适用场景和加数据盘的时机讲清楚，照着判断即可。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/server-disk-size_diagram.png" alt="系统盘选 40G 还是 100G 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -79,6 +89,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>系统盘 40G 以后能扩到 100G 吗？</h3><p>多数云厂商支持在线扩容系统盘，但一般只能扩不能缩。扩容后还需要在系统内扩展分区和文件系统，新空间才真正可用。是否支持、是否需要重启、有无容量上限，以官网文档为准。</p><h3>系统盘和数据盘性能有区别吗？</h3><p>同一种云盘类型下，性能规格通常一致，差别在用途和管理方式：数据盘可以独立挂载、卸载、做快照和单独计费，系统盘跟着实例走。部分厂商对系统盘的类型或容量有额外限制，以官网为准。</p><h3>买了 100G 系统盘是不是就不用数据盘了？</h3><p>单机小项目可以这么用，但代价是数据与系统绑死：重装系统、实例故障或误操作时会一起受影响。只要数据有价值，就建议系统盘放环境、数据盘放数据。</p><h3>装 Docker 的话 40G 够吗？</h3><p>取决于镜像数量和构建频率。只跑两三个官方镜像、并且限制了容器日志大小，40G 通常够；如果频繁构建、保留多版本镜像、日志不设上限，很快会占满。这种情况更推荐加数据盘，并把 Docker 数据目录迁到数据盘上。</p>
@@ -96,6 +107,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器系统盘买多大？40G 与 100G 怎么选", "description": "系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文给个人开发者一套照着就能判断的标准和下单前检查清单，含对比表格与扩容注意事项，价格以官网为准。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/server-disk-size.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器系统盘买多大？40G 与 100G 怎么选", "description": "系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文给个人开发者一套照着就能判断的标准和下单前检查清单，含对比表格与扩容注意事项，价格以官网为准。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/server-disk-size.html", "image": "https://809179409-bot.github.io/xhs-site/img/server-disk-size_diagram.png"}</script>
 </body>
 </html>

@@ -7,6 +7,7 @@
 <meta name="description" content="面向个人开发者的云服务器选型指南：学 Docker 和 Linux 该买几核几G、系统盘留多大、选哪种实例，附配置对比表、开机器后的检查清单与常见避坑点。">
 <meta name="keywords" content="Docker学习云服务器配置,Linux云服务器入门,个人开发者云主机选型,Docker需要多大内存,轻量应用服务器学Docker,云服务器避坑">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/docker-server-config.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/docker-server-config_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="学 Docker 和 Linux 买什么配置的云服务器？入门配置与避坑">
 <meta property="og:description" content="面向个人开发者的云服务器选型指南：学 Docker 和 Linux 该买几核几G、系统盘留多大、选哪种实例，附配置对比表、开机器后的检查清单与常见避坑点。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>学 Docker 和 Linux 的云服务器配置怎么选</h1>
 <p class="meta">更新于 2026-12-14</p>
 <p>很多人想练 Linux 和 Docker，卡在第一步：不知道买几核几G，怕买小了跑不动，又怕买大了浪费。真正让人学不下去的往往不是 CPU 不够，而是内存被 OOM 杀掉、系统盘被镜像撑爆、买了突发性能实例被限速。下面把选择标准、配置档位和开机器后的检查清单讲清楚。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/docker-server-config_diagram.png" alt="学 Docker 和 Linux 的云服务器配置怎么选 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -79,6 +89,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>1 核 1G 真的学不了 Docker 吗？</h3><p>能装也能跑，但只限于起一两个轻量容器。一旦构建镜像或同时起多个服务，就容易触发 OOM，容器被直接杀掉，你会花大量时间怀疑自己写错了 Dockerfile。短期按量付费试用可以，长期练习建议至少 2 核 2G，确实现有机器有限时，加 swap 并给容器限内存能缓解。</p><h3>轻量应用服务器能用来学 Docker 吗？</h3><p>完全可以，Docker 本身对机器形态没有要求，很多人用轻量就能把 Compose 练熟。要看的是系统盘是否够装镜像、流量包是否够拉镜像、网络和端口策略是否符合你的用法，这些在配置说明里通常写得清楚，以官网为准。练习足够，但不建议用来模拟生产环境。</p><h3>需要一步到位买 4 核 8G 吗？</h3><p>纯学习阶段不需要，最容易浪费钱。真正需要加内存的场景是：同时跑数据库 + 前后端 + 缓存，或要反复做前端/Java 大项目的镜像构建，这时升到 2 核 4G 通常就够了。等到确实要跑 K8s 或多服务压测，再临时按需开机器，比长期养着一台高配省钱。</p><h3>系统镜像选 Ubuntu、Debian 还是 CentOS 系？</h3><p>优先选 Ubuntu LTS 或 Debian 稳定版：社区教程最多，Docker 官方文档和安装步骤覆盖最好，遇到问题好搜。想练企业环境再考虑 Rocky Linux 一类的兼容发行版。要记住很多老教程里 CentOS 的 yum 命令已经过时，照抄会报错；具体版本选型以官网现售镜像为准。</p>
@@ -96,6 +107,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "学 Docker 和 Linux 买什么配置的云服务器？入门配置与避坑", "description": "面向个人开发者的云服务器选型指南：学 Docker 和 Linux 该买几核几G、系统盘留多大、选哪种实例，附配置对比表、开机器后的检查清单与常见避坑点。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-server-config.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "学 Docker 和 Linux 买什么配置的云服务器？入门配置与避坑", "description": "面向个人开发者的云服务器选型指南：学 Docker 和 Linux 该买几核几G、系统盘留多大、选哪种实例，附配置对比表、开机器后的检查清单与常见避坑点。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-server-config.html", "image": "https://809179409-bot.github.io/xhs-site/img/docker-server-config_diagram.png"}</script>
 </body>
 </html>

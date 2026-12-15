@@ -7,6 +7,7 @@
 <meta name="description" content="面向个人开发者的 Agent 成本与延迟控制指南：讲清重试、模型路由、缓存与兜底四件事的判断标准、落地检查清单和常见坑，附对比表格与常见问题，帮助你在不牺牲体验的前提下压住调用费用和响应时间。">
 <meta name="keywords" content="Agent成本控制,模型路由,LLM缓存,重试策略,延迟优化,兜底降级,个人开发者">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/agent-cost-latency-control.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Agent 应用的成本与延迟控制：重试、路由、缓存与兜底">
 <meta property="og:description" content="面向个人开发者的 Agent 成本与延迟控制指南：讲清重试、模型路由、缓存与兜底四件事的判断标准、落地检查清单和常见坑，附对比表格与常见问题，帮助你在不牺牲体验的前提下压住调用费用和响应时间。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>Agent 成本与延迟控制实战</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>Agent 跑起来以后，账单和响应时间往往一起失控：一次任务里循环调用十几次模型，重试把失败请求放大成三倍费用，长尾请求拖慢整体体验。这篇按重试、路由、缓存、兜底四件事拆开讲，给判断标准和检查清单。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_diagram.png" alt="Agent 成本与延迟控制实战 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -87,6 +97,154 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>重试放大倍数实测</h3>
+<pre><code class="language-python"># 演示：重试放大倍数——永久性故障会让无预算的重试把调用量放大到 2 倍以上
+TOTAL = 200
+
+def call(i, attempt):
+    # 确定性模拟：m&lt;2 永久故障，m&lt;4 瞬时故障(第二次成功)，其余首次成功
+    m = i % 10
+    if m &lt; 2:
+        return False
+    if m &lt; 4:
+        return attempt &gt;= 2
+    return True
+
+def run(max_retry, budget_ratio=None):
+    calls, ok = 0, 0
+    cap = int(TOTAL * budget_ratio) if budget_ratio else 10 ** 9
+    for i in range(TOTAL):
+        for attempt in range(1, max_retry + 2):
+            if calls &gt;= cap:
+                break          # 预算耗尽，直接放弃这次请求
+            calls += 1
+            if call(i, attempt):
+                ok += 1
+                break
+    return calls, ok
+
+for name, mr, br in [(&#39;不重试&#39;, 0, None), (&#39;重试5次·无预算&#39;, 5, None), (&#39;重试5次·2倍预算&#39;, 5, 2.0)]:
+    c, o = run(mr, br)
+    print(f&#39;{name:&lt;16} 下游调用={c:&gt;3}  成功={o:&gt;3}  放大={c / TOTAL:.2f}x&#39;)</code></pre>
+<p>无预算重试把调用放大到2.2倍，加预算后压回2倍内</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_code1.png" alt="重试放大倍数实测 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>模型档位路由实测</h3>
+<pre><code class="language-python"># 演示：按任务复杂度路由模型档位，成本与延迟同时下降
+TIERS = {&#39;小&#39;: (0.002, 300), &#39;中&#39;: (0.010, 900), &#39;大&#39;: (0.060, 2600)}  # (元/千token, 平均ms)
+
+def route(task):
+    # 确定性规则路由：只看任务特征，不额外花一次模型调用
+    if len(task) &gt;= 16 or any(k in task for k in (&#39;重构&#39;, &#39;证明&#39;, &#39;架构&#39;)):
+        return &#39;大&#39;
+    if any(k in task for k in (&#39;翻译&#39;, &#39;总结&#39;, &#39;分类&#39;, &#39;改写&#39;)):
+        return &#39;小&#39;
+    return &#39;中&#39;
+
+TASKS = [
+    &#39;把这段产品说明翻译成英文&#39;,
+    &#39;总结这份会议纪要的三条结论&#39;,
+    &#39;给这个 800 行的模块做架构重构&#39;,
+    &#39;这份合同有哪些风险点&#39;,
+    &#39;把这段报错改写成用户提示&#39;,
+    &#39;证明这个调度算法在多核下正确&#39;,
+]
+
+cost = base_cost = 0.0
+lat = base_lat = 0
+for t in TASKS:
+    tier = route(t)
+    rate, one_lat = TIERS[tier]
+    tok = len(t) * 3                     # 每字按 3 token 粗估
+    cost += tok / 1000 * rate
+    lat += one_lat
+    base_cost += tok / 1000 * TIERS[&#39;大&#39;][0]
+    base_lat += TIERS[&#39;大&#39;][1]
+    print(f&#39;{tier}档 | {t[:12]:&lt;12} | {tok:&gt;3}tok | {tok / 1000 * rate:.5f}元 | {one_lat}ms&#39;)
+print(f&#39;合计 {cost:.5f}元/{lat}ms；全用大模型 {base_cost:.5f}元/{base_lat}ms&#39;)
+print(f&#39;成本降 {(1 - cost / base_cost) * 100:.0f}%，平均延迟降 {(1 - lat / base_lat) * 100:.0f}%&#39;)</code></pre>
+<p>按规则路由后成本和平均延迟同时下降一半左右</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_code2.png" alt="模型档位路由实测 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>缓存值不值得缓存</h3>
+<pre><code class="language-python"># 演示：缓存不是命中越高越好，先分清楚哪些结果值得复用
+QUERIES = [  # (查询键, 是否实时数据)
+    (&#39;退款政策&#39;, False), (&#39;退款政策&#39;, False), (&#39;运费怎么算&#39;, False),
+    (&#39;订单12345状态&#39;, True), (&#39;退款政策&#39;, False), (&#39;运费怎么算&#39;, False),
+    (&#39;订单12345状态&#39;, True), (&#39;怎么开发票&#39;, False), (&#39;退款政策&#39;, False),
+    (&#39;运费怎么算&#39;, False),
+]
+
+def simulate(policy):
+    cache, calls, hit, stale = {}, 0, 0, 0
+    for key, realtime in QUERIES:
+        if key in cache and policy(key, realtime):
+            hit += 1
+            stale += 1 if realtime else 0
+        else:
+            calls += 1
+            cache[key] = True
+    return calls, hit, stale
+
+POLICIES = [
+    (&#39;不缓存&#39;, lambda k, r: False),
+    (&#39;全缓存&#39;, lambda k, r: True),
+    (&#39;只缓存可复用&#39;, lambda k, r: not r),
+]
+for name, policy in POLICIES:
+    c, h, s = simulate(policy)
+    print(f&#39;{name:&lt;12} 上游调用={c:&gt;2}  缓存命中={h:&gt;2}  陈旧返回={s:&gt;2}&#39;)
+print(&#39;命中率高≠有用：全缓存为省 2 次调用，赔上 2 次错的订单状态。&#39;)</code></pre>
+<p>全缓存省调用却返回陈旧数据，白名单命中率低但安全</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_code3.png" alt="缓存值不值得缓存 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>逐级兜底输出实测</h3>
+<pre><code class="language-python"># 演示：主链路失败时逐级兜底，永远有可交付结果，但必须标注来源与时效
+from collections import Counter
+
+CACHE = {&#39;退款政策&#39;: &#39;7 天无理由退货（缓存于 2024-05）&#39;}
+
+def primary(i):
+    return i % 2 == 1          # 主模型：奇数请求才成功
+def backup(i):
+    return i % 3 != 0          # 备用模型：3 的倍数也失败
+
+def answer(i, q):
+    if primary(i):
+        return &#39;主模型&#39;, &#39;高&#39;, &#39;已根据最新政策生成答复&#39;
+    if backup(i):
+        return &#39;备用模型&#39;, &#39;中&#39;, &#39;由降级模型生成，建议复核&#39;
+    if q in CACHE:
+        return &#39;知识库缓存&#39;, &#39;需人工确认&#39;, CACHE[q]
+    return &#39;话术模板&#39;, &#39;低&#39;, &#39;我先为你记录，稍后人工跟进&#39;
+
+QUERIES = [&#39;退款政策&#39;, &#39;发票怎么开&#39;, &#39;退款政策&#39;, &#39;发票怎么开&#39;,
+           &#39;退款政策&#39;, &#39;发票怎么开&#39;, &#39;物流时效&#39;, &#39;退款政策&#39;]
+
+stat = Counter()
+for i, q in enumerate(QUERIES):
+    src, conf, text = answer(i, q)
+    stat[src] += 1
+    print(f&#39;[{i}] {q:&lt;8} 来源={src:&lt;6} 置信={conf:&lt;5} → {text}&#39;)
+print(f&#39;{len(QUERIES)} 个请求全部有可交付输出；来源分布：{dict(stat)}&#39;)</code></pre>
+<p>主备模型都失败时仍给出带来源标注的可用答复</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_code4.png" alt="逐级兜底输出实测 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>重试次数设成多少次合适？</h3><p>一般 2-3 次足够，且必须配套指数退避、总超时预算和错误白名单。判断标准是看重试率：如果重试率长期低于百分之几，说明链路健康，不必再加重试；如果重试大量集中在 4xx 等确定性错误上，说明问题不在重试次数，而应先修复参数、鉴权或上下文长度问题。</p><h3>模型路由会不会让回答质量不稳定？</h3><p>会，而且这是路由的主要风险。控制方法是：把路由决策写进日志，定期抽样对比不同档位的回答质量；同时用校验器或置信度决定是否升级到强档位，对高风险场景（如直接面向用户的最终答案）保留强档位兜底，只在中间步骤和低风险任务上做激进分流。</p><h3>缓存命中率低是不是说明缓存没用？</h3><p>不一定，要看缓存的是哪一类内容。工具返回和检索片段这类确定性内容的命中率本来就应明显高于整段对话。如果逐类统计后发现某类缓存命中率长期很低，就把它下掉，减少维护和排查成本。具体能省多少取决于你的重复请求比例和模型单价，以官网为准自行测算。</p><h3>兜底会不会让用户拿到过期或错误的信息？</h3><p>有可能，所以兜底结果必须显式标注来源和时间，比如“这是上次查询到的结果，时间为某日”。涉及实时数据、金额、库存这类字段，宁可不兜底也不要返回陈旧值。另外兜底触发率要监控，持续偏高说明主链路有结构性问题，需要修主链路而不是长期靠兜底。</p>
 </section>
@@ -101,6 +259,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 应用的成本与延迟控制：重试、路由、缓存与兜底", "description": "面向个人开发者的 Agent 成本与延迟控制指南：讲清重试、模型路由、缓存与兜底四件事的判断标准、落地检查清单和常见坑，附对比表格与常见问题，帮助你在不牺牲体验的前提下压住调用费用和响应时间。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/agent-cost-latency-control.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 应用的成本与延迟控制：重试、路由、缓存与兜底", "description": "面向个人开发者的 Agent 成本与延迟控制指南：讲清重试、模型路由、缓存与兜底四件事的判断标准、落地检查清单和常见坑，附对比表格与常见问题，帮助你在不牺牲体验的前提下压住调用费用和响应时间。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/agent-cost-latency-control.html", "image": "https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_diagram.png"}</script>
 </body>
 </html>

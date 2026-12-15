@@ -7,6 +7,7 @@
 <meta name="description" content="AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。">
 <meta name="keywords" content="AI编程上线,代码生成到部署,CI/CD落地,环境变量管理,部署形态选型,上线检查清单,回滚预案">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/ai-coding-to-deploy_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="AI写完代码怎么上线：从生成到部署的工程闭环">
 <meta property="og:description" content="AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>AI生成代码之后，如何走到上线</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>用AI写代码很快，真正卡住人的往往是最后一步：本地能跑，推到线上就报错；环境变量没配、依赖版本漂移、数据库迁移没人敢动、出问题不知道怎么回滚。下面把这些环节串成一个能直接照着做的闭环。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-to-deploy_diagram.png" alt="AI生成代码之后，如何走到上线 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论：AI负责写，人负责兜底</h2>
@@ -80,6 +90,161 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>提交前四道检查</h3>
+<pre><code class="language-python"># 提交前四道检查：语法、危险调用、密钥泄漏、冒烟测试
+import ast, re
+
+CODE = &#39;&#39;&#39;
+import os
+def load():
+    key = &#39;sk-live-9f8e7d6c5b4a3210&#39;
+    return eval(os.environ.get(&#39;EXPR&#39;, &#39;1&#39;))
+&#39;&#39;&#39;
+SECRET = re.compile(r&#39;(sk-[a-z]+-[0-9a-f]{8,}|AKIA[0-9A-Z]{16})&#39;)
+
+def check_syntax(src):
+    try:
+        compile(src, &#39;&lt;ai&gt;&#39;, &#39;exec&#39;)
+        return True, &#39;语法合法&#39;
+    except SyntaxError as e:
+        return False, &#39;语法错误: &#39; + str(e.msg)
+
+def check_risky(src):
+    bad = [n.func.id for n in ast.walk(ast.parse(src))
+           if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+           and n.func.id in (&#39;eval&#39;, &#39;exec&#39;, &#39;compile&#39;)]
+    return not bad, &#39;危险调用: &#39; + (&#39;, &#39;.join(bad) if bad else &#39;无&#39;)
+
+def check_secret(src):
+    hits = SECRET.findall(src)
+    return not hits, &#39;疑似密钥: %d 处&#39; % len(hits)
+
+smoke = all([(1 + 1) == 2, &#39;x&#39;.strip() == &#39;x&#39;])
+checks = [check_syntax(CODE), check_risky(CODE), check_secret(CODE),
+          (smoke, &#39;冒烟测试: &#39; + (&#39;通过&#39; if smoke else &#39;失败&#39;))]
+for i, (ok, msg) in enumerate(checks, 1):
+    print(&#39;检查%d [%s] %s&#39; % (i, &#39;PASS&#39; if ok else &#39;FAIL&#39;, msg))
+print(&#39;结论:&#39;, &#39;可以提交&#39; if all(ok for ok, _ in checks) else &#39;拦截，先修复再提交&#39;)</code></pre>
+<p>演示语法、危险调用、密钥、冒烟测试四道提交前拦截。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-to-deploy_code1.png" alt="提交前四道检查 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>密钥与依赖治理</h3>
+<pre><code class="language-python"># 配置与依赖：密钥只从环境/密钥服务注入，依赖必须锁死版本
+import re
+
+RAW = {&#39;DB_URL&#39;: &#39;postgres://app@db:5432/x&#39;, &#39;API_KEY&#39;: &#39;sk-live-9f8e7d6c5b4a3210&#39;}
+SECRET = re.compile(r&#39;sk-[a-z]+-[0-9a-f]{8,}&#39;)
+MASKED = (&#39;API_KEY&#39;, &#39;TOKEN&#39;, &#39;SECRET&#39;)
+
+def load(env):
+    cfg = {}
+    for k, v in RAW.items():
+        if SECRET.search(v):                 # 值像密钥：只认环境变量
+            if not env.get(k):
+                raise RuntimeError(&#39;缺少环境变量 %s，拒绝启动&#39; % k)
+            cfg[k] = env[k]
+        else:                                # 普通配置：允许默认值
+            cfg[k] = env.get(k, v)
+    return cfg
+
+try:
+    load({&#39;DB_URL&#39;: &#39;postgres://app@db:5432/x&#39;})   # 故意不注入密钥
+    print(&#39;启动: 未预期&#39;)
+except RuntimeError as e:
+    print(&#39;启动失败(fail fast):&#39;, e)
+
+cfg = load({&#39;DB_URL&#39;: &#39;postgres://app@db:5432/x&#39;, &#39;API_KEY&#39;: &#39;from-vault-demo&#39;})
+print(&#39;配置加载:&#39;, {k: (&#39;***&#39; if k in MASKED else v) for k, v in cfg.items()})
+print(&#39;密钥来源: 环境变量注入，代码中硬编码 0 处&#39;)
+
+REQS = [&#39;requests&gt;=2.0&#39;, &#39;flask==3.0.0&#39;, &#39;numpy&#39;]
+loose = [r for r in REQS if &#39;==&#39; not in r]
+print(&#39;依赖锁定检查:&#39;, (&#39;未锁定 %d 个 -&gt; %s&#39; % (len(loose), loose)) if loose else &#39;全部锁定&#39;)</code></pre>
+<p>密钥只从环境变量注入，依赖必须锁死版本号。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-to-deploy_code2.png" alt="密钥与依赖治理 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>部署形态怎么选</h3>
+<pre><code class="language-python"># 部署形态打分：先看项目类型，再看需求，给结论也给理由
+CASES = [
+    (&#39;内部批处理ETL&#39;, {&#39;长任务&#39;: True, &#39;有状态&#39;: True, &#39;流量平稳&#39;: True}),
+    (&#39;对外Web API&#39;, {&#39;长任务&#39;: False, &#39;流量波动&#39;: True}),
+    (&#39;定时小脚本&#39;, {&#39;长任务&#39;: False, &#39;触发零散&#39;: True}),
+]
+
+def choose(need):
+    score = {&#39;容器&#39;: 0, &#39;Serverless&#39;: 0, &#39;虚拟机&#39;: 0}
+    if need.get(&#39;长任务&#39;):
+        score[&#39;虚拟机&#39;] += 2
+    if need.get(&#39;有状态&#39;):
+        score[&#39;虚拟机&#39;] += 2
+    if not need.get(&#39;长任务&#39;) and not need.get(&#39;有状态&#39;):
+        score[&#39;Serverless&#39;] += 2            # 无状态、短请求优先弹性托管
+    if need.get(&#39;流量波动&#39;):
+        score[&#39;Serverless&#39;] += 1
+    if need.get(&#39;触发零散&#39;):
+        score[&#39;Serverless&#39;] += 1
+    if need.get(&#39;流量平稳&#39;):
+        score[&#39;容器&#39;] += 1
+    best = max(score, key=lambda k: score[k])
+    return best, score
+
+for name, need in CASES:
+    best, score = choose(need)
+    print(&#39;%-10s -&gt; %-10s 打分: %s&#39; % (name, best, score))
+print(&#39;提醒: 形态可迁移，先用最小代价跑通，再按指标调整&#39;)</code></pre>
+<p>按项目类型与需求打分，输出最省事的部署形态与理由。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-to-deploy_code3.png" alt="部署形态怎么选 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>观测与自动回滚</h3>
+<pre><code class="language-python"># 上线后：盯指标，达标才放量，不达标自动回滚
+RELEASE = [
+    (&#39;v1&#39;, {&#39;err&#39;: 0.4, &#39;p95&#39;: 180, &#39;health&#39;: True}),
+    (&#39;v2&#39;, {&#39;err&#39;: 7.9, &#39;p95&#39;: 1200, &#39;health&#39;: True}),
+    (&#39;v3&#39;, {&#39;err&#39;: 0.6, &#39;p95&#39;: 210, &#39;health&#39;: True}),
+]
+LIMIT = {&#39;err&#39;: 1.0, &#39;p95&#39;: 500}   # 回滚阈值
+
+def judge(m):
+    bad = []
+    if m[&#39;err&#39;] &gt; LIMIT[&#39;err&#39;]:
+        bad.append(&#39;错误率 %.1f%% &gt; %.1f%%&#39; % (m[&#39;err&#39;], LIMIT[&#39;err&#39;]))
+    if m[&#39;p95&#39;] &gt; LIMIT[&#39;p95&#39;]:
+        bad.append(&#39;P95 %dms &gt; %dms&#39; % (m[&#39;p95&#39;], LIMIT[&#39;p95&#39;]))
+    if not m[&#39;health&#39;]:
+        bad.append(&#39;健康检查失败&#39;)
+    return bad
+
+live = None
+for ver, m in RELEASE:
+    if live is None:                       # 首个版本作为基线
+        live = ver
+        print(&#39;基线 %s: 错误率%.1f%% P95=%dms 健康=%s&#39; % (ver, m[&#39;err&#39;], m[&#39;p95&#39;], m[&#39;health&#39;]))
+        continue
+    bad = judge(m)
+    if bad:
+        print(&#39;%s 不达标(%s) -&gt; 自动回滚到 %s&#39; % (ver, &#39;；&#39;.join(bad), live))
+    else:
+        live = ver
+        print(&#39;%s 达标 -&gt; 放量，当前版本 %s&#39; % (ver, live))
+print(&#39;当前线上版本:&#39;, live)</code></pre>
+<p>模拟v2版本指标超标，被自动回滚到基线版本的流程。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/ai-coding-to-deploy_code4.png" alt="观测与自动回滚 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>AI写的代码要不要全部重写一遍才敢上线？</h3><p>不必，但核心链路必须读懂。判断标准是：线上报错时，你能在两小时内定位到具体文件或依赖，就可以上线；做不到就先补测试，或者把关键链路读一遍再发。</p><h3>没有自动化测试，能不能先上线？</h3><p>可以，但要有补偿措施：小流量发布、保留上一个版本、准备好回滚步骤，并把最核心的一条流程做成可以重复执行的初步检查。这只是临时办法，下次迭代前应把主流程测试自动化。</p><h3>容器和 Serverless 到底怎么选？</h3><p>看三个条件：有长驻连接或后台任务就选容器；流量忽高忽低且能容忍冷启动就选 Serverless；不愿意自己管理服务器和证书就用托管形态。拿不准时，选最容易在本地一致运行的那个方案，可复现性比省事更重要。</p><h3>发现密钥被写进代码并推到了远程仓库怎么办？</h3><p>第一步是轮换密钥，第二步才是清理仓库历史。因为历史中的密钥可能已经被扫描到，仅删除文件或加忽略规则不能撤销已泄露的那份。之后再改为从环境变量注入，并在提交前加一次本地密钥扫描。</p>
 </section>
@@ -94,6 +259,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "AI写完代码怎么上线：从生成到部署的工程闭环", "description": "AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "AI写完代码怎么上线：从生成到部署的工程闭环", "description": "AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html", "image": "https://809179409-bot.github.io/xhs-site/img/ai-coding-to-deploy_diagram.png"}</script>
 </body>
 </html>

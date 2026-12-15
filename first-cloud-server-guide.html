@@ -7,6 +7,7 @@
 <meta name="description" content="从用途倒推 CPU、内存、带宽和地域的选择，给第一次买云服务器的个人开发者一份能照着做的检查清单。">
 <meta name="keywords" content="第一次买云服务器,个人开发者云服务器,云服务器怎么选,服务器配置怎么选,建站服务器">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/first-cloud-server-guide_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清">
 <meta property="og:description" content="从用途倒推 CPU、内存、带宽和地域的选择，给第一次买云服务器的个人开发者一份能照着做的检查清单。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>个人开发者第一次买云服务器怎么选？</h1>
 <p class="meta">更新于 2026-12-14</p>
 <p>买服务器最常见的错误是：先看活动价，再回头想自己拿它干什么。正确顺序是反过来——先确定用途，再倒推配置、带宽和地域。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/first-cloud-server-guide_diagram.png" alt="个人开发者第一次买云服务器怎么选？ 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先定用途，再定配置</h2>
@@ -79,6 +89,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>1核2G 够用吗？</h3><p>纯静态页、低访问量博客、个人学习够用。跑 MySQL 加后端服务时尽量上 2核4G，内存不足通常比 CPU 先成为瓶颈。</p><h3>要不要一次买三年？</h3><p>只有确认长期使用、且价格确实划算时才考虑长周期。否则先按年买，保留调整空间。</p><h3>云服务器和容器平台、Pages 怎么选？</h3><p>需要完整 root 权限、自己装环境再选云服务器；只托管静态页可以用免费的 Pages 类服务，不必买服务器。</p>
@@ -96,6 +107,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清", "description": "从用途倒推 CPU、内存、带宽和地域的选择，给第一次买云服务器的个人开发者一份能照着做的检查清单。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清", "description": "从用途倒推 CPU、内存、带宽和地域的选择，给第一次买云服务器的个人开发者一份能照着做的检查清单。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html", "image": "https://809179409-bot.github.io/xhs-site/img/first-cloud-server-guide_diagram.png"}</script>
 </body>
 </html>

@@ -7,6 +7,7 @@
 <meta name="description" content="Function Calling 是模型输出结构化调用的能力，MCP 是连接工具与数据的开放协议，Agent Skills 是可复用的技能包。本文用一张对比表讲清三者定位与边界，并给出选型判断标准和落地检查清单。">
 <meta name="keywords" content="MCP,Function Calling,Agent Skills,工具调用,AI Agent 开发,提示工程,上下文管理">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mcp-vs-function-calling_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="MCP、Function Calling、Agent Skills 有什么区别？一张表讲清">
 <meta property="og:description" content="Function Calling 是模型输出结构化调用的能力，MCP 是连接工具与数据的开放协议，Agent Skills 是可复用的技能包。本文用一张对比表讲清三者定位与边界，并给出选型判断标准和落地检查清单。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>MCP、Function Calling、Agent Skills 区别</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>很多人第一次同时看到 MCP、Function Calling、Agent Skills 这三个词，会以为它们是一回事：都能让模型“会用工具”。其实它们处在不同层次：一个是模型能力，一个是通信协议，一个是任务封装方式。分不清就容易在错误的位置投入工作，因此本文用一张表把边界划清。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mcp-vs-function-calling_diagram.png" alt="MCP、Function Calling、Agent Skills 区别 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -80,6 +90,124 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>函数调用：模型选参数</h3>
+<pre><code class="language-python">import json
+
+def get_weather(city):
+    data = {&#39;上海&#39;: &#39;多云 22℃&#39;, &#39;北京&#39;: &#39;晴 18℃&#39;}
+    return {&#39;city&#39;: city, &#39;weather&#39;: data.get(city, &#39;未知&#39;)}
+
+def fake_model(user_text):
+    # 模拟模型：只产出结构化调用请求，不执行函数
+    city = &#39;上海&#39; if &#39;上海&#39; in user_text else &#39;北京&#39;
+    return {&#39;name&#39;: &#39;get_weather&#39;, &#39;arguments&#39;: {&#39;city&#39;: city}}
+
+user = &#39;上海今天天气怎么样？&#39;
+call = fake_model(user)
+print(&#39;1. 模型输出调用请求:&#39;, json.dumps(call, ensure_ascii=False))
+funcs = {&#39;get_weather&#39;: get_weather}
+result = funcs[call[&#39;name&#39;]](**call[&#39;arguments&#39;])
+print(&#39;2. 本地程序执行函数:&#39;, json.dumps(result, ensure_ascii=False))
+print(&#39;3. 回填结果后的最终回答:&#39;, result[&#39;city&#39;] + &#39;今天&#39; + result[&#39;weather&#39;] + &#39;。&#39;)</code></pre>
+<p>模型只输出调用意图，本地执行函数并回填结果。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/mcp-vs-function-calling_code1.png" alt="函数调用：模型选参数 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>MCP：统一工具插座</h3>
+<pre><code class="language-python">class McpServer:
+    def __init__(self, name, tools):
+        self.name = name
+        self.tools = tools
+    def list_tools(self):
+        return list(self.tools.keys())
+    def call_tool(self, tool, args):
+        return self.tools[tool](**args)
+
+weather = McpServer(&#39;天气服务&#39;, {&#39;get_weather&#39;: lambda city: city + &#39;晴&#39;})
+calc = McpServer(&#39;计算服务&#39;, {&#39;add&#39;: lambda a, b: a + b})
+servers = [weather, calc]
+print(&#39;MCP客户端发现工具：&#39;)
+for s in servers:
+    print(&#39;- &#39; + s.name + &#39;: &#39; + &#39;, &#39;.join(s.list_tools()))
+print(&#39;按统一协议调用天气工具:&#39;, servers[0].call_tool(&#39;get_weather&#39;, {&#39;city&#39;: &#39;杭州&#39;}))
+print(&#39;说明：客户端只依赖 list_tools/call_tool，不关心内部实现。&#39;)</code></pre>
+<p>同一协议发现并调用不同工具，客户端无需改代码。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/mcp-vs-function-calling_code2.png" alt="MCP：统一工具插座 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>技能：按需加载流程</h3>
+<pre><code class="language-python">skills = {
+    &#39;周报助手&#39;: {
+        &#39;description&#39;: &#39;把本周事项整理成周报&#39;,
+        &#39;steps&#39;: [&#39;收集事项&#39;, &#39;归类进展/风险&#39;, &#39;生成摘要&#39;],
+    },
+    &#39;天气助手&#39;: {
+        &#39;description&#39;: &#39;回答城市天气&#39;,
+        &#39;steps&#39;: [&#39;识别城市&#39;, &#39;调用天气工具&#39;],
+    },
+}
+
+def select_skill(task):
+    for name, skill in skills.items():
+        key = name.replace(&#39;助手&#39;, &#39;&#39;)
+        if key in task:
+            return name, skill
+    return None, None
+
+task = &#39;帮我写本周周报&#39;
+name, skill = select_skill(task)
+print(&#39;任务:&#39;, task)
+if skill:
+    print(&#39;只加载匹配技能:&#39;, name)
+    print(&#39;技能说明:&#39;, skill[&#39;description&#39;])
+    print(&#39;执行步骤:&#39;, &#39; -&gt; &#39;.join(skill[&#39;steps&#39;]))
+    print(&#39;未加载的其他技能:&#39;, [n for n in skills if n != name])
+else:
+    print(&#39;没有匹配技能，走通用流程&#39;)</code></pre>
+<p>用技能包封装领域流程，任务匹配才加载，省提示词。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/mcp-vs-function-calling_code3.png" alt="技能：按需加载流程 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>三层协作：技能定流程</h3>
+<pre><code class="language-python">class McpServer:
+    def __init__(self, name, tools):
+        self.name = name
+        self.tools = tools
+    def call(self, tool, **args):
+        return self.tools[tool](**args)
+
+weather_server = McpServer(&#39;天气MCP&#39;, {&#39;get_weather&#39;: lambda city: city + &#39;多云22℃&#39;})
+
+skill = {
+    &#39;name&#39;: &#39;周报助手&#39;,
+    &#39;steps&#39;: [&#39;查天气&#39;, &#39;写周报&#39;],
+    &#39;tool_plan&#39;: [{&#39;tool&#39;: &#39;get_weather&#39;, &#39;args&#39;: {&#39;city&#39;: &#39;上海&#39;}}],
+}
+
+call = {&#39;name&#39;: &#39;get_weather&#39;, &#39;arguments&#39;: {&#39;city&#39;: &#39;上海&#39;}}
+print(&#39;技能选择:&#39;, skill[&#39;name&#39;])
+print(&#39;技能步骤:&#39;, &#39; -&gt; &#39;.join(skill[&#39;steps&#39;]))
+print(&#39;Function Calling请求:&#39;, call)
+result = weather_server.call(call[&#39;name&#39;], **call[&#39;arguments&#39;])
+print(&#39;MCP执行结果:&#39;, result)
+report = &#39;本周进展：完成需求；备注：&#39; + result
+print(&#39;技能汇总周报:&#39;, report)
+print(&#39;结论：三者各司其职，可同时使用。&#39;)</code></pre>
+<p>技能定流程，函数调用选参数，MCP接外部服务。</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/mcp-vs-function-calling_code4.png" alt="三层协作：技能定流程 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>有了 MCP 还需要 Function Calling 吗？</h3><p>需要。二者不在同一层：MCP 负责工具的发现与分发，模型据此产出结构化调用仍依赖 Function Calling 这类能力。MCP 客户端在内部往往就是把服务端暴露的工具转换为模型可用的工具声明。你可以理解为 MCP 让工具更好被拿到，Function Calling 让模型能把调用说清楚。</p><h3>Agent Skills 和直接写一大段系统提示词有什么区别？</h3><p>提示词是一次性塞进上下文的文本，任务多了会互相挤占，越长越容易被稀释。Skills 带有元数据，模型先只看名称和简短描述，命中后才加载正文和附件，且能被多个任务复用、独立维护。对“不该用这次技能”的任务，它几乎不占上下文。</p><h3>三者能同时用吗？会不会互相冲突？</h3><p>可以同时用，通常也不冲突。常见组合是：用 Skills 固化某类任务的流程，流程里明确要调用哪些工具；这些工具由 MCP 服务端统一提供；实际调用由模型的 Function Calling 完成。需要注意的是工具清单不要重复暴露，同一个能力不要既写成函数声明又做成 MCP 工具，否则模型容易选重。</p><h3>个人开发者应该从哪个开始学？</h3><p>从 Function Calling 开始最划算，一两个工具接自家接口，一天内就能跑通，也能把“模型怎么选工具、怎么填参数”这件事看清楚。等工具变多、要复用给别的项目或客户端时，再把它们包成 MCP 服务端。等你发现自己在反复写同一段提示词时，再把它整理成 Skills，这时收益最明显。</p><h3>MCP 的 2026 新规范有什么主要变化？</h3><p>核心是无状态化：取消 initialize/initialized 握手与 Mcp-Session-Id；Streamable HTTP 必须带 MCP-Protocol-Version、Mcp-Method、Mcp-Name 请求头；tools/list 等列表结果带 ttlMs 与 cacheScope 可缓存；交互式确认改用 MRTR；DCR 转向 CIMD；Roots、Sampling、Logging 标记弃用。用官方 SDK 升级即可，自己实现 JSON-RPC 层的要按迁移文档改。</p>
 </section>
@@ -94,6 +222,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "MCP、Function Calling、Agent Skills 有什么区别？一张表讲清", "description": "Function Calling 是模型输出结构化调用的能力，MCP 是连接工具与数据的开放协议，Agent Skills 是可复用的技能包。本文用一张对比表讲清三者定位与边界，并给出选型判断标准和落地检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "MCP、Function Calling、Agent Skills 有什么区别？一张表讲清", "description": "Function Calling 是模型输出结构化调用的能力，MCP 是连接工具与数据的开放协议，Agent Skills 是可复用的技能包。本文用一张对比表讲清三者定位与边界，并给出选型判断标准和落地检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html", "image": "https://809179409-bot.github.io/xhs-site/img/mcp-vs-function-calling_diagram.png"}</script>
 </body>
 </html>

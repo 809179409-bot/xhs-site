@@ -7,6 +7,7 @@
 <meta name="description" content="面向个人开发者的 MCP Server 实战指南：讲清 JSON-RPC 握手与两种传输取舍，给出最小骨架、工具描述设计、调试方法与安全边界检查清单。">
 <meta name="keywords" content="MCP Server开发,MCP 协议,Model Context Protocol,stdio 传输,Streamable HTTP,AI Agent 工具调用,工具描述设计">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mcp-server-build-guide_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="从零写一个 MCP Server：把本地工具接进 AI Agent">
 <meta property="og:description" content="面向个人开发者的 MCP Server 实战指南：讲清 JSON-RPC 握手与两种传输取舍，给出最小骨架、工具描述设计、调试方法与安全边界检查清单。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>从零写 MCP Server 接入 AI Agent</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>很多人卡在同一处：官方示例能跑，但一旦换到自己的本地工具就失灵，或端到端没有报错、Agent 就是不调用工具；日志一打，连接又断。根源在协议细节、传输选择和工具描述设计这三件事没有对齐。下面按可执行顺序讲。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mcp-server-build-guide_diagram.png" alt="从零写 MCP Server 接入 AI Agent 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -80,6 +90,155 @@ a{color:var(--link)}
 
 
 <section>
+<h2>实战代码与运行结果</h2>
+<p>以下示例均为实测可运行代码，图片为本地真实运行输出。</p>
+
+<div class="demo">
+<h3>无状态调用：免握手三件套</h3>
+<pre><code class="language-python"># 无状态 MCP：每个请求自带版本与身份，不再有 initialize 握手
+import json
+
+PROTOCOL = &#34;2026-07-28&#34;
+
+def handle(req, headers):
+    method, params = req[&#34;method&#34;], req.get(&#34;params&#34;, {})
+    if headers.get(&#34;MCP-Protocol-Version&#34;) != PROTOCOL:
+        return {&#34;jsonrpc&#34;: &#34;2.0&#34;, &#34;id&#34;: req.get(&#34;id&#34;), &#34;error&#34;: {&#34;code&#34;: -32600, &#34;message&#34;: &#34;协议版本不匹配&#34;}}
+    if method == &#34;server/discover&#34;:  # 可选：提前了解服务端能力
+        result = {&#34;protocolVersion&#34;: PROTOCOL, &#34;capabilities&#34;: {&#34;tools&#34;: {}},
+                  &#34;serverInfo&#34;: {&#34;name&#34;: &#34;stats&#34;, &#34;version&#34;: &#34;0.1.0&#34;}}
+    elif method == &#34;tools/list&#34;:
+        result = {&#34;tools&#34;: [{&#34;name&#34;: &#34;add&#34;, &#34;description&#34;: &#34;两数相加&#34;,
+                             &#34;inputSchema&#34;: {&#34;type&#34;: &#34;object&#34;, &#34;required&#34;: [&#34;a&#34;, &#34;b&#34;],
+                                             &#34;properties&#34;: {&#34;a&#34;: {&#34;type&#34;: &#34;number&#34;}, &#34;b&#34;: {&#34;type&#34;: &#34;number&#34;}}}}],
+                  &#34;ttlMs&#34;: 60000, &#34;cacheScope&#34;: &#34;session&#34;}
+    elif method == &#34;tools/call&#34;:
+        args = params[&#34;arguments&#34;]
+        result = {&#34;content&#34;: [{&#34;type&#34;: &#34;text&#34;, &#34;text&#34;: str(args[&#34;a&#34;] + args[&#34;b&#34;])}], &#34;isError&#34;: False}
+    else:
+        return {&#34;jsonrpc&#34;: &#34;2.0&#34;, &#34;id&#34;: req.get(&#34;id&#34;), &#34;error&#34;: {&#34;code&#34;: -32601, &#34;message&#34;: &#34;Method not found&#34;}}
+    return {&#34;jsonrpc&#34;: &#34;2.0&#34;, &#34;id&#34;: req.get(&#34;id&#34;), &#34;result&#34;: result}
+
+meta_info = {&#34;io.modelcontextprotocol/clientInfo&#34;: {&#34;name&#34;: &#34;my-app&#34;, &#34;version&#34;: &#34;1.0&#34;}}
+hdr = {&#34;MCP-Protocol-Version&#34;: PROTOCOL, &#34;Mcp-Method&#34;: &#34;tools/call&#34;, &#34;Mcp-Name&#34;: &#34;add&#34;}
+call = {&#34;jsonrpc&#34;: &#34;2.0&#34;, &#34;id&#34;: 1, &#34;method&#34;: &#34;tools/call&#34;,
+        &#34;params&#34;: {&#34;name&#34;: &#34;add&#34;, &#34;arguments&#34;: {&#34;a&#34;: 2, &#34;b&#34;: 3}, &#34;_meta&#34;: meta_info}}
+print(&#34;① 跳过握手直接调用:&#34;, json.dumps(handle(call, hdr)[&#34;result&#34;][&#34;content&#34;], ensure_ascii=False))
+listing = handle({&#34;jsonrpc&#34;: &#34;2.0&#34;, &#34;id&#34;: 2, &#34;method&#34;: &#34;tools/list&#34;, &#34;params&#34;: {&#34;_meta&#34;: meta_info}}, hdr)
+print(&#34;② tools/list 缓存提示:&#34;, listing[&#34;result&#34;][&#34;ttlMs&#34;], listing[&#34;result&#34;][&#34;cacheScope&#34;])
+disc = handle({&#34;jsonrpc&#34;: &#34;2.0&#34;, &#34;id&#34;: 3, &#34;method&#34;: &#34;server/discover&#34;, &#34;params&#34;: {&#34;_meta&#34;: meta_info}}, hdr)
+print(&#34;③ 可选 server/discover:&#34;, disc[&#34;result&#34;][&#34;protocolVersion&#34;], disc[&#34;result&#34;][&#34;serverInfo&#34;][&#34;name&#34;])
+print(&#34;④ 任意请求本身已带版本与身份，可落到任意实例&#34;)</code></pre>
+<p>每个请求自带版本与身份，取消 initialize 与会话</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/mcp-server-build-guide_code1.png" alt="无状态调用：免握手三件套 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>日志别进 stdout</h3>
+<pre><code class="language-python"># stdio 模式下 stdout 是协议通道：一行日志就能毁掉整个连接
+import json
+
+
+def send(payload):                  # 协议输出：纯 JSON + 换行
+    return json.dumps(payload, ensure_ascii=False)
+
+
+log = &#34;[INFO] server ready&#34;
+
+print(&#34;① 日志误写进 stdout：&#34;)
+wire = send({&#34;jsonrpc&#34;: &#34;2.0&#34;, &#34;id&#34;: 1, &#34;result&#34;: {&#34;tools&#34;: []}}) + &#34;\n&#34; + log + &#34;\n&#34;
+for i, line in enumerate(wire.splitlines(), 1):
+    try:
+        json.loads(line)
+        print(f&#34;  第{i}行 解析OK&#34;)
+    except json.JSONDecodeError:
+        print(f&#34;  第{i}行 解析失败，客户端报错：{line!r}&#34;)
+
+print(&#34;② 日志改走 stderr：&#34;)
+wire2 = send({&#34;jsonrpc&#34;: &#34;2.0&#34;, &#34;id&#34;: 1, &#34;result&#34;: {&#34;tools&#34;: []}})
+print(&#34;  stdout 每行都是合法 JSON：&#34;, json.loads(wire2)[&#34;id&#34;] == 1)
+print(&#34;  stderr 内容不影响协议通道：&#34;, log)</code></pre>
+<p>一行日志写进 stdout 就让连接全线失败</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/mcp-server-build-guide_code2.png" alt="日志别进 stdout 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>工具描述与参数校验</h3>
+<pre><code class="language-python"># 工具设计的两个要点：描述写清用途，参数由 schema 卡住
+import json
+
+TOOLS = [{&#34;name&#34;: &#34;search_notes&#34;,
+          &#34;description&#34;: &#34;按关键词搜索本地笔记标题，只读；别用 read_file 逐个试。&#34;,
+          &#34;inputSchema&#34;: {&#34;type&#34;: &#34;object&#34;, &#34;required&#34;: [&#34;query&#34;],
+                          &#34;properties&#34;: {&#34;query&#34;: {&#34;type&#34;: &#34;string&#34;, &#34;description&#34;: &#34;关键词&#34;},
+                                         &#34;limit&#34;: {&#34;type&#34;: &#34;integer&#34;, &#34;maximum&#34;: 20, &#34;default&#34;: 5}}}}]
+PROPS = TOOLS[0][&#34;inputSchema&#34;][&#34;properties&#34;]
+
+
+def call(name, args):
+    tool = next((t for t in TOOLS if t[&#34;name&#34;] == name), None)
+    if tool is None:
+        return {&#34;error&#34;: f&#34;未知工具 {name}，可用：{[t[&#39;name&#39;] for t in TOOLS]}&#34;}
+    schema = tool[&#34;inputSchema&#34;]
+    missing = [k for k in schema[&#34;required&#34;] if k not in args]
+    if missing:
+        return {&#34;error&#34;: f&#34;缺少必填参数 {missing}，需要 {list(PROPS)}&#34;}
+    for key, val in args.items():
+        if key not in PROPS:
+            return {&#34;error&#34;: f&#34;未知参数 {key}，只接受 {list(PROPS)}&#34;}
+        if PROPS[key][&#34;type&#34;] == &#34;integer&#34; and not isinstance(val, int):
+            return {&#34;error&#34;: f&#34;参数 {key} 必须是整数，收到 {type(val).__name__}&#34;}
+        if &#34;maximum&#34; in PROPS[key] and val &gt; PROPS[key][&#34;maximum&#34;]:
+            return {&#34;error&#34;: f&#34;参数 {key} 上限 {PROPS[key][&#39;maximum&#39;]}，收到 {val}&#34;}
+    return {&#34;content&#34;: f&#34;按“{args[&#39;query&#39;]}”命中 3 条，limit={args.get(&#39;limit&#39;, 5)}&#34;}
+
+
+cases = [(&#34;search_notes&#34;, {&#34;query&#34;: &#34;MCP 协议&#34;}), (&#34;search_notes&#34;, {}),
+         (&#34;search_notes&#34;, {&#34;query&#34;: &#34;MCP&#34;, &#34;limit&#34;: 99}), (&#34;delete_all&#34;, {})]
+for name, args in cases:
+    print(name, args, &#34;-&gt;&#34;, json.dumps(call(name, args), ensure_ascii=False))</code></pre>
+<p>描述写清用途、参数卡住类型，Agent 才不会调错</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/mcp-server-build-guide_code3.png" alt="工具描述与参数校验 运行结果" loading="lazy">
+</div>
+
+<div class="demo">
+<h3>只读白名单守住边界</h3>
+<pre><code class="language-python"># 安全边界：路径白名单 + 默认只读 + 出口处二次拦截
+import posixpath
+
+ROOT = &#34;/home/user/project&#34;   # 唯一允许操作的根目录
+READ_ONLY = True              # 默认只读，写操作必须显式开启
+
+
+def resolve(path):
+    &#34;&#34;&#34;规范化后判断是否越界，挡住 ../ 穿越和绝对路径逃逸&#34;&#34;&#34;
+    full = posixpath.normpath(posixpath.join(ROOT, path))
+    if full != ROOT and not full.startswith(ROOT + &#34;/&#34;):
+        raise PermissionError(f&#34;越界 {path} -&gt; {full}&#34;)
+    return full
+
+
+def file_op(op, path):
+    try:
+        full = resolve(path)
+    except PermissionError as e:
+        return f&#34;拒绝 {op} {path}：{e}&#34;
+    if op == &#34;write&#34; and READ_ONLY:
+        return f&#34;拒绝 write {full}：服务只读，需显式开启并二次确认&#34;
+    return f&#34;放行 {op} {full}&#34;
+
+
+for op, path in [(&#34;read&#34;, &#34;README.md&#34;), (&#34;read&#34;, &#34;../../../etc/passwd&#34;),
+                 (&#34;read&#34;, &#34;/etc/shadow&#34;), (&#34;write&#34;, &#34;config.yaml&#34;)]:
+    print(file_op(op, path))</code></pre>
+<p>越界路径与写操作在出口处被直接拒绝</p>
+<img src="https://809179409-bot.github.io/xhs-site/img/mcp-server-build-guide_code4.png" alt="只读白名单守住边界 运行结果" loading="lazy">
+</div>
+
+</section>
+
+
+<section>
 <h2>常见问题</h2>
 <h3>必须手写 JSON-RPC 吗，用软件包算不算“从零写”？</h3><p>不必手写。官方和各语言的社区 SDK 已经封装了传输层、协议版本与客户端信息处理，直接用 SDK 注册工具是最省事的做法。理解 JSON-RPC 消息的调用顺序在调试时很有价值，但为了“从零”去重写协议层，只会给自己增加维护负担。</p><h3>stdio 模式下加了一行日志后，连接就完全失败了，是什么原因？</h3><p>stdout 是协议通道，只能输出按行分隔的 JSON-RPC 消息。任何多余的输出，包括调试打印和某些库的警告，都会让客户端解析失败甚至断开。日志统一写到 stderr：大多数客户端会收集它，供你排查问题。</p><h3>一个 MCP Server 里放多少工具合适？</h3><p>个人项目建议控制在 3 到 5 个。工具越多，描述越长，模型选错的概率越高。功能多时优先按领域拆分，并保证每个工具目的单一、边界清晰，而不是加一个 mode 参数，把所有操作塞进一个大工具里。</p><h3>接本地文件、数据库这类工具时，怎么防止模型误删误改？</h3><p>四层防护：限定根目录并校验路径；删除和覆盖类操作单独建工具，并带显式确认参数；默认开启试运行，或先做临时文件加原子替换；对单次调用加执行超时，并限制输出大小。把关在代码层，不要指望提示词约束。</p>
 </section>
@@ -94,6 +253,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "从零写一个 MCP Server：把本地工具接进 AI Agent", "description": "面向个人开发者的 MCP Server 实战指南：讲清 JSON-RPC 握手与两种传输取舍，给出最小骨架、工具描述设计、调试方法与安全边界检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "从零写一个 MCP Server：把本地工具接进 AI Agent", "description": "面向个人开发者的 MCP Server 实战指南：讲清 JSON-RPC 握手与两种传输取舍，给出最小骨架、工具描述设计、调试方法与安全边界检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html", "image": "https://809179409-bot.github.io/xhs-site/img/mcp-server-build-guide_diagram.png"}</script>
 </body>
 </html>

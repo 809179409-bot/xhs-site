@@ -7,6 +7,7 @@
 <meta name="description" content="单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。">
 <meta name="keywords" content="Git 工作流,分支规范,个人开发者,Git 分支策略,提交信息规范,主干式开发,版本回滚">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/git-workflow-solo.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/git-workflow-solo_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="个人开发者 Git 工作流与分支规范：单人也要有章法">
 <meta property="og:description" content="单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>个人开发者 Git 工作流与分支规范</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>很多人一个人写代码时把 Git 当成网盘，改动全部直接推到 main，等到线上出问题才发现没有可回滚的点。本文不照搬团队那套重流程，只给个人开发者一套够用、低负担、能立刻照着做的分支规范。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/git-workflow-solo_diagram.png" alt="个人开发者 Git 工作流与分支规范 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论：个人项目用主干式就够了</h2>
@@ -79,6 +89,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>一个人开发，真的需要分支吗？直接改 main 不行吗？</h3><p>可以，但代价是每次改动都直接覆盖生产基线，出问题时只能靠记忆去撤销。分支的成本只是多敲一行命令，换来的是「随时能回退到上一个能跑的状态」。折中做法是：改动小且低风险时直接改 main，涉及数据结构、依赖升级、核心逻辑时一定开分支。</p><h3>revert 和 reset 到底该用哪个？</h3><p>看这个提交有没有推送到远端。已经推送的，用 git revert 生成反向提交，历史保持完整可追溯；只存在于本地、还没推送的，可以用 git reset 调整提交历史。强推（push --force）到主分支是最危险的操作，个人项目也建议完全避免。</p><h3>提交信息写错，或者漏提交文件了怎么办？</h3><p>还没推送时都很好补救：漏了文件就补一次提交或用 git commit --amend 合进去；信息写错就 git commit --amend 改第一行。已经推送的，用一次新提交如实说明即可，不要在别人的历史里强行改写；个人项目即使只有你自己，乱改历史也会让后续排查变困难。</p><h3>分支合并后要不要保留？</h3><p>不保留。合并完立刻 git branch -d 删除，长期积累的分支会让你分不清哪些还有用。需要用历史版本时用 tag 或 git log --graph 查提交记录，分支名不是版本号。定期用 git branch --merged 扫一遍已合并但未删除的分支即可。</p>
@@ -94,6 +105,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "个人开发者 Git 工作流与分支规范：单人也要有章法", "description": "单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/git-workflow-solo.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "个人开发者 Git 工作流与分支规范：单人也要有章法", "description": "单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/git-workflow-solo.html", "image": "https://809179409-bot.github.io/xhs-site/img/git-workflow-solo_diagram.png"}</script>
 </body>
 </html>

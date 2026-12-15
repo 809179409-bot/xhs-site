@@ -7,6 +7,7 @@
 <meta name="description" content="面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。">
 <meta name="keywords" content="MySQL 自动备份,MySQL 数据恢复,mysqldump 定时备份,binlog 时间点恢复,个人项目备份方案,数据库恢复演练">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mysql-backup-restore_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="MySQL 自动备份与恢复：个人项目最小可用方案">
 <meta property="og:description" content="面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>个人项目 MySQL 备份恢复最小方案</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>多数个人项目都卡在同一处：知道该备份，但不确定备什么、多久备一次、备份存在哪、出事时怎么恢复。下面这套方案只覆盖最小可用范围，能照着做，也能在十分钟内自查完。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mysql-backup-restore_diagram.png" alt="个人项目 MySQL 备份恢复最小方案 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论：最小可用方案长什么样</h2>
@@ -79,6 +89,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>个人项目数据量很小，有必要开 binlog 吗？</h3><p>有。逻辑全量只能恢复到备份那一刻，误删或写坏数据发生在白天时，最多会丢一天数据。开销主要是少量磁盘和写入放大，保留 7 天即可。以实际磁盘占用为准，先观察一周再决定保留天数。</p><h3>mysqldump 备份时会不会锁表影响线上？</h3><p>使用 --single-transaction 时，InnoDB 表通过一致性快照导出，不会长时间阻塞写入；如果库中有 MyISAM 表，则会出现读锁。建议先确认各表存储引擎，业务低峰执行，并观察备份期间请求延迟是否有波动。</p><h3>备份放在同一台服务器上可以吗？</h3><p>只能作为临时快速恢复的副本，不能作为唯一备份。主机磁盘故障、误删目录或账号被入侵时，这台机器上的所有副本会一起丢失。最低要求是至少有一份放到不同的机器或不同的存储介质上。</p><h3>怎么确认备份真的能恢复？</h3><p>把备份恢复到临时实例，记录总耗时，核对关键表的行数、主键自增值和索引是否正常，再抽查几条业务数据。这个动作每季度做一次，并写进笔记：恢复一共花多长时间。只有量出恢复时间，你才知道真出事时能不能接受。</p>
@@ -94,6 +105,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "MySQL 自动备份与恢复：个人项目最小可用方案", "description": "面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "MySQL 自动备份与恢复：个人项目最小可用方案", "description": "面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html", "image": "https://809179409-bot.github.io/xhs-site/img/mysql-backup-restore_diagram.png"}</script>
 </body>
 </html>

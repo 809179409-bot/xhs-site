@@ -7,6 +7,7 @@
 <meta name="description" content="服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。">
 <meta name="keywords" content="Linux 排查命令,服务器变慢排查,磁盘满 du lsof,CPU 占用高定位,Linux 性能诊断,负载高原因,Linux 运维命令">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="服务器变慢磁盘满CPU高？Linux排查命令清单">
 <meta property="og:description" content="服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。">
@@ -33,6 +34,14 @@ ul,ol{padding-left:22px}
 .more li{margin:6px 0}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -42,6 +51,7 @@ a{color:var(--link)}
 <h1>服务器卡、磁盘满、CPU高：Linux排查清单</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>服务器访问变慢、磁盘突然写满、CPU 一直跑满——这三种情况占了个人项目故障的大半。下面这份清单按“先看整体负载、再抓具体进程、最后查文件和磁盘”的顺序排好，每条命令后面写着该看哪个数字、什么算异常，照着执行一遍就能把范围缩小到一两个进程或几个文件。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_diagram.png" alt="服务器卡、磁盘满、CPU高：Linux排查清单 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论：三条命令就能缩小范围</h2>
@@ -79,6 +89,7 @@ a{color:var(--link)}
 </section>
 
 
+
 <section>
 <h2>常见问题</h2>
 <h3>top 里的 %CPU 加起来超过 100%，是不是说明 CPU 超载了？</h3><p>不一定。top 默认按单个核来计算，一个线程跑满就是一个 100%，4 核全满会看到 400%。判断是否真的超载，要看 load 与 nproc 核数的比值，以及 vmstat 里 r 列（运行队列长度）是否长期大于核数，单看百分比容易误判。</p><h3>磁盘满了，du 却找不到大文件，该怎么查？</h3><p>按三步走：df -i 看是否 inode 耗尽（大量小文件、会话文件常见）；lsof +L1 或 lsof | grep deleted 看是否有进程持有已删除文件的句柄，有就重启该进程或清空句柄；最后确认挂载点没有被上层目录覆盖导致 du 统计口径不同，用 du -xh --max-depth=1 / 从根逐层下钻重新定位。</p><h3>load average 很高，但 CPU 使用率很低，是什么原因？</h3><p>典型原因是进程处于 D（不可中断睡眠）状态，卡在磁盘 IO、NFS、FUSE 或驱动层，这类任务会计入负载统计但不消耗 CPU。用 ps -eo pid,stat,wchan:30,cmd 找 D 状态进程，再结合 iostat、dmesg 确认是否有磁盘报错、挂载卡住或磁盘降级。</p><h3>排查时可以直接 kill -9 掉异常进程吗？</h3><p>不建议作为第一步。先保存 PID、命令行和当时的资源输出，再发 kill（SIGTERM）让其优雅退出；确认是卡死的无害任务再用 kill -9。数据库、消息队列类进程被强杀可能带来数据不一致或长时间恢复。</p>
@@ -94,6 +105,6 @@ a{color:var(--link)}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "服务器变慢磁盘满CPU高？Linux排查命令清单", "description": "服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "服务器变慢磁盘满CPU高？Linux排查命令清单", "description": "服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html", "image": "https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_diagram.png"}</script>
 </body>
 </html>
