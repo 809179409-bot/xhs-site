@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人项目最小 RAG：文档切分、向量库与效果评测 | 云选笔记</title>
+<meta name="description" content="面向个人项目的最小 RAG 落地路径：文档怎么切分、向量库怎么选、效果怎么评测。给出判断标准、方案对比表和上线检查清单，不堆概念，能直接照着做。">
+<meta name="keywords" content="RAG 个人项目,文档切分,向量库选型,检索评测,chunk 策略,本地向量检索,最小 RAG 方案">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/rag-minimal-stack.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="个人项目最小 RAG：文档切分、向量库与效果评测">
+<meta property="og:description" content="面向个人项目的最小 RAG 落地路径：文档怎么切分、向量库怎么选、效果怎么评测。给出判断标准、方案对比表和上线检查清单，不堆概念，能直接照着做。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>最小 RAG 方案：切分、向量库与评测</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>想给自己的小工具加个“问文档”的能力，翻一圈发现全是企业级架构：多路召回、重排模型、向量数据库集群。而你手上只有几百份文档、一台机器、一个周末。这篇只讲最小闭环：怎么切、存哪里、拿什么证明它真的变好了。</p>
+
+<section>
+<h2>先说结论：闭环优先，架构其次</h2>
+<p>个人项目的最小 RAG 只需要三样东西：一套可复现的切分规则、一个能落盘且支持元数据过滤的向量库、一份三十条左右的评测集。不需要独立部署的向量服务，不需要多路召回和重排模型，先用「切分 → 检索 → 评测」这条闭环跑起来，再根据评测数据决定要不要加东西。一个很实用的判据是：把 chunk size 换一档，你能不能在一次调试内跑出可比对的对比结果。如果做不到，说明缺的是评测和脚本，不是更复杂的架构。</p>
+
+
+</section>
+
+<section>
+<h2>文档切分：先定粒度，再定重叠</h2>
+<p>切分的唯一目标是让每个片段能独立回答一个问题。很多人把上下文窗口塞满当作切分标准，结果召回的片段什么都有、又什么都不完整。正确顺序是先按文档结构找边界，再用长度兜底，最后加少量重叠。</p><p>把切分参数当成代码的一部分：chunk size、overlap、切分规则写进配置文件，并与索引一起版本化，否则过两周你既不知道线上索引是怎么切出来的，也无法复现评测结果。</p>
+<ul><li>按结构切，不按字数硬切：优先在 Markdown 标题、自然段、表格、代码块边界处断开；PDF 先抽成带层级的文本再切，不要直接按字符数滑窗。</li><li>粒度以“能独立回答一个问题”为准：单个 chunk 通常控制在几百 token 量级即可，以官网文档和自身评测为准做微调，不要为了凑满窗口而合并无关章节。</li><li>重叠少而准：相邻 chunk 保留一小段重叠即可，用来防止跨段的句子被拦腰截断；重叠越多，重复召回和存储浪费越明显。</li><li>元数据必须带全：文件路径、标题层级、页码或段落序号、更新时间，后面做过滤、去重、答案溯源全靠它们。</li><li>表格整表不拆行、代码块不从中间断开；过长的表格按业务行维度整体分组，而不是按字符截断。</li></ul>
+<table><thead><tr><th>方案类型</th><th>适合的数据量</th><th>优点</th><th>代价与注意</th></tr></thead><tbody><tr><td>内存数组 / 本地文件（自己算向量，存 jsonl 或数组文件）</td><td>几千到几万条 chunk</td><td>零依赖、启动快、检索逻辑完全可控，调试时可以直接打印中间结果</td><td>重启后需重建或手动加载；没有持久化索引结构，数据量上去后内存占用和查询耗时线性增长</td></tr><tr><td>进程内嵌入式向量库（落本地文件）</td><td>几万到几十万条</td><td>免运维、单文件可备份、自带向量检索与基本过滤</td><td>不便应对并发写入；换机器要迁移文件，不同版本的索引格式可能不兼容</td></tr><tr><td>关系库 + 向量扩展（如 Postgres 的向量插件）</td><td>几万到上百万条，且已有关系数据</td><td>元数据过滤、事务、备份都成熟，直接用 SQL 查，运维路径熟悉</td><td>需自己维护实例与索引参数，向量检索并非其强项，调参要花时间</td></tr><tr><td>独立部署的向量服务</td><td>百万级以上或多租户场景</td><td>水平扩展、多副本、索引针对检索深度优化</td><td>对个人项目属于过量配置：多一个组件就多一套监控、备份和故障排查</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>向量库：按数据量和运维能力选，而不是按热度</h2>
+<p>选择向量库只需要回答三个问题：现在有多少条 chunk、一年后会涨到多少、你愿意为这个索引承担多少运行和运维工作。数据量在两万条以内时，检索延迟并不是瓶颈，谁能让你更方便地做过滤、去重和答案溯源，就选谁。多数个人项目在第一档和第二档之间就够了，等到数据量或过滤需求真的成为问题，再迁移到关系库扩展或独立服务，迁移成本主要来自重建索引，而重建脚本你本来就该有。</p>
+<ul><li>先测再选：用真实文档切出一批 chunk，跑一遍最费力的那个查询，看延迟排序和过滤是不是都能满足，比看功能表更准。</li><li>过滤能力比检索算法更早成为瓶颈：能否按文件、目录、时间范围先筛一遍再算相似度，直接决定召回噪声。</li><li>确认换 embedding 模型后的重建路径：不同模型的向量维度和空间不可混用，索引里要标注模型名与维度。</li><li>优先选择备份和导出方便的形态：向量文件或数据表能一次性导出，换机器不用重来。</li></ul>
+
+</section>
+
+<section>
+<h2>效果评测：先评检索，再评回答</h2>
+<p>评测分两层：检索有没有把该看的文档召回来，回答有没有老老实实基于召回内容来写。多数人只盯最终回答，结果调不动、也说不清该改切分还是改 k。先做检索层评测，成本低、定位准；回答层只看两个信号：该拒答时是否拒答、引用是否对得上来源。</p>
+<ul><li>攒 30–50 条真实问题：从你自己的提问记录和文档里摘，覆盖单点事实、跨段归纳、“文档里根本没有答案”三类，最后一类最容易被漏掉。</li><li>为每条问题标注正确的来源片段，形成一份小规模 golden set，检索指标就能自动算：命中率（正确来源是否出现在 top-k 中）、正确来源的排名，以及 top-k 中无关内容的比例。</li><li>k 不要凭感觉取：分别跑 k=3、5、10，看命中率在第几档之后不再上升，据此定值，而不是默认取 5。</li><li>一次只改一个变量：chunk size、overlap、embedding 模型、k 分开调，用同一份评测集对比，否则五项一起动，不知道是谁的贡献。</li><li>把评测写成脚本：固定评测集、固定参数、输出一张结果表；每次调参前后都跑，回归问题比新功能更容易被忽略。</li></ul>
+
+</section>
+
+<section>
+<h2>上线前的检查清单</h2>
+<p>下面这些条目建议在把接口接进应用之前逐条过一遍，任何一条答不上来，后面出问题都会很难定位。</p>
+<ul><li>索引可一键重建：一条命令能从原始文档重跑切分与入库，重建耗时可以接受。</li><li>配置留痕：embedding 模型名、向量维度、切分参数、归一化方式记录在索引元数据中，换模型必须重建而不是混用。</li><li>过滤可用：至少能按文件、目录、时间过滤，用来压低召回噪声。</li><li>答案带出处：返回片段的 id、文件路径和位置，方便人工核对。</li><li>空结果有兜底：召回分数低于阈值时明确回答“没找到相关文档”，而不是让模型硬编。</li><li>数据边界清楚：文档是否包含敏感信息、能不能发到外部接口做向量化，自己要提前确认。</li><li>备份与迁移：向量文件或数据表能完整导出，换机器不用从零开始。</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>文档只有几十份，还需要向量库吗？</h3><p>如果文档总量只有几十页，先用本地数组或文件存向量完全够用，检索逻辑自己写几十行即可。它的好处是每一步都可见，方便你把切分和评测跑通。等到 chunk 数明显增长、或者你需要按文件、时间做过滤时，再换成带持久化索引的形态，此时切换成本主要是一次重建。</p><h3>chunk 切多大合适，有没有标准答案？</h3><p>没有通用数值，只有可验证的判断方式：取一个 chunk，看它能否在不看上下文的情况下回答一个具体问题。能，说明粒度差不多；不能，要么切太碎，要么没按结构断开。把候选值（比如两三个档位）放进同一份评测集跑命中率，选不再明显提升的那一档，并记录在配置里。</p><h3>如何判断是切分的问题还是模型的问题？</h3><p>看正确来源有没有进 top-k。没进，问题在切分、embedding 或 k，跟生成模型无关，此时换更大的模型没有帮助；进了但回答跑偏或编造，才是提示词和生成环节的问题。这条判断能把排查范围直接砍一半。</p><h3>“文档里没有答案”的问题为什么要专门评测？</h3><p>因为它是个人项目最容易被用户投诉的场景，也是评测成本最低的一项。准备一组文档里确实不存在答案的问题，看系统是明确说不知道，还是拼凑出一个看似合理的回答。后者比答错更糟，因为用户会照着做。把这类问题的拒答率单独记一列，作为和命中率同等重要的指标。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "个人项目最小 RAG：文档切分、向量库与效果评测", "description": "面向个人项目的最小 RAG 落地路径：文档怎么切分、向量库怎么选、效果怎么评测。给出判断标准、方案对比表和上线检查清单，不堆概念，能直接照着做。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/rag-minimal-stack.html"}</script>
+</body>
+</html>

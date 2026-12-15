@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大模型 API 成本优化：缓存、批处理与提示词压缩 | 云选笔记</title>
+<meta name="description" content="从缓存命中、批处理接口到提示词压缩，讲清三类成本优化手段的适用场景、判断标准和检查清单，帮个人开发者在不牺牲效果的前提下把大模型 API 的账单压下来。">
+<meta name="keywords" content="大模型API成本优化,提示词缓存,批处理接口,提示词压缩,输入token成本,缓存命中率,API账单优化">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/llm-api-cost-optimize.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="大模型 API 成本优化：缓存、批处理与提示词压缩">
+<meta property="og:description" content="从缓存命中、批处理接口到提示词压缩，讲清三类成本优化手段的适用场景、判断标准和检查清单，帮个人开发者在不牺牲效果的前提下把大模型 API 的账单压下来。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>大模型 API 成本优化的三个可落地杠杆</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>账单涨得比用户快，多数时候不是模型选贵了，而是每次都把相同的前缀、相同的长上下文重复送进接口。下面把缓存、批处理、提示词压缩三件事拆开讲：各自省在哪、什么时候不该用、上线前要检查什么。</p>
+
+<section>
+<h2>先说结论</h2>
+<p>这三类手段是叠加关系，并非互相替代：先把稳定不变的上下文整理成可缓存前缀，再把不要求实时返回的任务迁到批处理，最后再逐字精简提示词。顺序弄反了，往往费力不讨好。</p><p>如果只做一件事，先做缓存：命中一次省一次，改动最小、回归风险最低。批处理省得更多但有延迟代价，提示词压缩收益最不确定，必须配可复现的评测才能动手。</p>
+
+
+</section>
+
+<section>
+<h2>三种手段横向对比</h2>
+<p>先看清代价，再决定投入。下表按「省在哪、代价是什么、谁先做」三个维度对比。</p><p>表中的单价与折扣因平台而异，具体以官网为准；这里只谈机制和取舍。</p>
+
+<table><thead><tr><th>手段</th><th>主要省在哪</th><th>代价与风险</th><th>优先适用场景</th></tr></thead><tbody><tr><td>提示词缓存（前缀缓存）</td><td>重复的系统提示、固定文档、few-shot 示例等相同前缀</td><td>前缀必须完全一致，任一字符变动即失效；缓存有存活时间，过期后重新计费</td><td>有稳定长前缀的对话、客服、文档问答</td></tr><tr><td>批处理接口</td><td>非实时任务按批异步提交，换取更低的处理单价</td><td>返回存在延迟窗口（数分钟到小时级），失败重试与对账需自行设计</td><td>离线标注、批量摘要、数据清洗、评测跑分</td></tr><tr><td>提示词压缩</td><td>直接减少输入 token 总量与检索上下文长度</td><td>收益随内容波动，压过头会掉效果，需要评测兜底</td><td>上下文长、模板长期未整理的老项目</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>缓存怎么用：让前缀每次都一致</h2>
+<p>前缀缓存的原理很简单：请求开头相同的部分可以复用，计费按未命中的部分算。所以关键不在于要不要开缓存，而在于让前缀每次都一模一样。</p>
+<ul><li>把系统提示、角色设定、固定规则放在最前面，且不要在里面塞时间戳、随机 ID、用户名等每次都会变的内容</li><li>动态内容一律后置：用户问题、检索到的文档、当前时间、会话状态，全部放到前缀之后</li><li>few-shot 示例的顺序固定下来，不要按相关度每次重排，也不要临时增删</li><li>不要在前缀里做无意义的空行和格式微调，改一个字符就可能整段失效</li><li>用一个固定请求连续跑几次，检查返回中是否有缓存命中统计字段（各平台字段名不同，看官方文档），确认真的命中</li><li>缓存有存活时间，低频请求命中率天然很低，这类场景不必为缓存折腾</li></ul>
+
+</section>
+
+<section>
+<h2>批处理怎么用：用时效换单价</h2>
+<p>批处理接口的思路是用时效换单价：把一批请求打包异步提交，稍后再取结果。它对必须立刻回答的场景完全不适用，也不是所有任务都值得迁过去。</p>
+<ul><li>适合：批量摘要、离线分类与标注、数据清洗、评测跑分、报告草稿生成</li><li>不适合：在线对话、多轮交互、有明确超时限制的用户请求链路</li><li>提交前把每条请求独立化，并带上自定义 ID，方便部分失败时定位与对账</li><li>分别设计三种失败路径的重试策略：整批失败、部分条目失败、等待超时</li><li>预留重跑窗口：批次完成时间受队列影响，不要把它排进当天必须交付的关键路径</li></ul>
+
+</section>
+
+<section>
+<h2>提示词压缩怎么用：先测再删</h2>
+<p>提示词压缩省的是输入 token，分三个层次：删冗余（去掉重复说明和无关注释）、换表达（把长段落改成约束清单）、减上下文（少放无关检索结果）。前两层风险较低，第三层最容易掉效果。</p><p>上线前的检查清单：</p>
+<ul><li>先做基线评测：固定 20-50 条真实样本，同时记录输出质量和 token 用量，没有基线就不要压</li><li>优先删重复写了两遍的规则，以及模型本来就知道的常识性铺垫</li><li>few-shot 示例从 5 个减到 2 个之前先跑评测，边缘 case 掉得最快</li><li>RAG 场景先调检索条数和截断长度，通常比改措辞收益更大</li><li>压缩后同时看输出长度：有时输入省了、输出变长，总账未必划算</li><li>保留压缩前的模板备份并纳入版本管理，效果回退能立刻切回</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>缓存开了但账单没降，是什么原因？</h3><p>最常见的原因是前缀被破坏了：时间戳、随机 ID、动态排序的示例被放在了前面，命中率接近 0。其次是请求本身的重复率太低，或者缓存存活时间已过。排查方法：取几条真实请求逐字段对比开头部分，看哪一位在变化；再看返回里有没有缓存命中统计。</p><h3>批处理更便宜，能不能把请求全迁过去？</h3><p>不能。批处理换的是延迟，凡是用户等着看结果的路径都不适合。建议按任务类型拆分：同步链路保留实时接口，离线链路走批处理，两套共存。强行统一往往省了钱却丢了体验。</p><h3>提示词压缩会不会让效果变差？</h3><p>会，而且经常不容易被发现。删减会降低模型对少数指令的服从度，没有固定评测集的话，问题通常要到几周后由用户反馈才暴露。做法是把评测集和提示词模板一起纳入版本管理，每次压缩都跑一遍再上线。</p><h3>三种手段应该按什么顺序上？</h3><p>缓存、批处理、提示词压缩。缓存改动最小、收益确定；批处理属于架构调整，需要先梳理任务链路；提示词压缩依赖评测体系，投入最大。也可以先量化四个数：输入 token 量、输出 token 量、请求次数、重复前缀占比，哪块占比最大就先动哪块。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "大模型 API 成本优化：缓存、批处理与提示词压缩", "description": "从缓存命中、批处理接口到提示词压缩，讲清三类成本优化手段的适用场景、判断标准和检查清单，帮个人开发者在不牺牲效果的前提下把大模型 API 的账单压下来。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/llm-api-cost-optimize.html"}</script>
+</body>
+</html>

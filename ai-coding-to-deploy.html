@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI写完代码怎么上线：从生成到部署的工程闭环 | 云选笔记</title>
+<meta name="description" content="AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。">
+<meta name="keywords" content="AI编程上线,代码生成到部署,CI/CD落地,环境变量管理,部署形态选型,上线检查清单,回滚预案">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI写完代码怎么上线：从生成到部署的工程闭环">
+<meta property="og:description" content="AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>AI生成代码之后，如何走到上线</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>用AI写代码很快，真正卡住人的往往是最后一步：本地能跑，推到线上就报错；环境变量没配、依赖版本漂移、数据库迁移没人敢动、出问题不知道怎么回滚。下面把这些环节串成一个能直接照着做的闭环。</p>
+
+<section>
+<h2>先说结论：AI负责写，人负责兜底</h2>
+<p>AI把代码写完，只完成了三成。剩下的七成是：这段代码在你没细读的情况下进了主分支、依赖没有锁死、配置散落在本地、部署靠手动复制、出事靠回忆。下面按“提交前、部署时、上线后”三个阶段给出判断标准和检查清单，每一步都能在当天完成，不涉及任何具体产品。</p>
+
+
+</section>
+
+<section>
+<h2>提交前：先通过四道检查</h2>
+
+<ul><li>先读懂再提交：让AI逐个文件解释改了什么、为什么这么改；如果它解释不清某条调用链，就先不要合并。</li><li>跑测试，不要只满足于跑通一次：至少补一个覆盖主流程的自动化测试；AI生成的代码常常缺少边界处理，优先补空值、超时、失败重试三类用例。</li><li>锁定依赖版本：把依赖清单和锁文件一起提交，避免构建时悄悄解析到新版本；新增依赖时人工确认其维护状态和许可证。</li><li>做安全检查：全局搜索密钥、token、内网地址；把密钥从代码移到环境变量，并确认忽略规则覆盖了本地的 .env 类文件。</li><li>小步提交：一次只让AI改一个功能点，提交粒度越小，出错时越容易定位和回退。</li></ul>
+
+</section>
+
+<section>
+<h2>部署形态怎么选：先看项目类型，再看需求</h2>
+<p>先分清项目形态，再决定部署方式。形态选错，后面补测试、补监控都很难补救。</p>
+
+<table><thead><tr><th>部署形态</th><th>适合什么项目</th><th>最容易遇到的问题</th></tr></thead><tbody><tr><td>静态站点 + CDN</td><td>纯前端页面、文档站、没有后端逻辑的展示类项目</td><td>构建产物里混进密钥；环境变量在构建时被写死，换环境要重新构建</td></tr><tr><td>容器（自建编排或托管运行平台）</td><td>需要常驻进程、WebSocket、定时任务、内存和超时可控的服务</td><td>镜像体积失控；缺少健康检查，部署显示成功但实际不可用</td></tr><tr><td>Serverless 函数</td><td>请求波动大、事件驱动、逻辑简单的接口</td><td>冷启动；执行时长与连接数有上限；本地难以复现线上行为</td></tr><tr><td>自建服务器 + 反向代理</td><td>长期运行的小工具、内部服务、需要装特殊依赖的项目</td><td>系统更新、证书续期、日志轮转全靠自己，容易忘</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>配置、密钥与依赖：AI最容易写错的地方</h2>
+<p>AI生成的代码里最常见的两类事故，一类是把密钥硬编码进源码，另一类是把与环境相关的内容写死。前者一旦推到公开仓库就无法撤回，只能立刻轮换；后者会让同一份代码在本地和线上表现不一致。</p><p>配置管理的最低要求：代码里只留变量名，不留具体值；开发、预发、生产三套配置分开；应用启动时如果关键变量缺失，就直接启动失败并打印缺失的变量名，不要用默认值兜底。静默兜底只会让故障延迟暴露。</p><p>依赖方面，锁文件必须进版本库；构建镜像或打包产物时按锁定版本安装，不要按版本范围解析最新版。这样才能保证线上运行的是你测试过的那一份。</p>
+
+
+</section>
+
+<section>
+<h2>上线后：可观测、可回滚</h2>
+<p>上线不等于结束。至少要有三样东西：能看的日志、能触发的告警、能退回的上一版本。</p>
+<ul><li>日志写到标准输出并带上请求 ID，能够按一次请求把相关日志串联起来；不要在日志里打印密钥和完整的个人信息。</li><li>至少给一个关键指标配告警：错误率、接口耗时、进程存活。阈值先定宽一点，避免一上线告警就过多，反而没人看。</li><li>保留上一个可用版本，把回滚路径写成步骤，不要依赖记忆。</li><li>数据库迁移和代码发布分开做：先加字段兼容旧代码，再发布代码，最后清理旧字段。</li><li>发布后 30 分钟内检查一次日志和指标，不要发布完就离开。</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>AI写的代码要不要全部重写一遍才敢上线？</h3><p>不必，但核心链路必须读懂。判断标准是：线上报错时，你能在两小时内定位到具体文件或依赖，就可以上线；做不到就先补测试，或者把关键链路读一遍再发。</p><h3>没有自动化测试，能不能先上线？</h3><p>可以，但要有补偿措施：小流量发布、保留上一个版本、准备好回滚步骤，并把最核心的一条流程做成可以重复执行的初步检查。这只是临时办法，下次迭代前应把主流程测试自动化。</p><h3>容器和 Serverless 到底怎么选？</h3><p>看三个条件：有长驻连接或后台任务就选容器；流量忽高忽低且能容忍冷启动就选 Serverless；不愿意自己管理服务器和证书就用托管形态。拿不准时，选最容易在本地一致运行的那个方案，可复现性比省事更重要。</p><h3>发现密钥被写进代码并推到了远程仓库怎么办？</h3><p>第一步是轮换密钥，第二步才是清理仓库历史。因为历史中的密钥可能已经被扫描到，仅删除文件或加忽略规则不能撤销已泄露的那份。之后再改为从环境变量注入，并在提交前加一次本地密钥扫描。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "AI写完代码怎么上线：从生成到部署的工程闭环", "description": "AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html"}</script>
+</body>
+</html>

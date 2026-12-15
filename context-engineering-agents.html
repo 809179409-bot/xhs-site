@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上下文工程入门：给 AI Agent 做好规则、记忆和检索 | 云选笔记</title>
+<meta name="description" content="拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。">
+<meta name="keywords" content="上下文工程,AI Agent 开发,提示词工程,Agent 记忆设计,RAG 检索优化,上下文窗口管理,LLM 应用开发">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/context-engineering-agents.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="上下文工程入门：给 AI Agent 做好规则、记忆和检索">
+<meta property="og:description" content="拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>给 AI Agent 做好规则、记忆与检索</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>Agent 能跑起来之后，问题往往出在上下文：规则散落在代码各处，记忆只存不取，检索召回一堆无关片段，窗口一满就崩。这篇把上下文工程拆成规则、记忆、检索三层，给你能直接照着改的结构和判断标准。</p>
+
+<section>
+<h2>先说结论</h2>
+<p>三层不是三套系统，而是同一条上下文的三个来源：规则是稳定不变的行为约束，记忆是跨会话的事实与偏好，检索是按需从外部资料取回的内容。个人项目按「规则 → 检索 → 记忆」的顺序做，先把规则固定写清楚，再谈记忆。</p><p>多数 Agent 的失败应归因于规则模糊、记忆污染、召回噪声大，模型能力不足并非主因。这三件事都有可操作的判断标准，不需要换模型就能改善。</p>
+
+
+</section>
+
+<section>
+<h2>三层各管什么：一张表看清边界</h2>
+<p>三层的差别主要在于写入权限和生命周期，与技术难度关系不大。一旦边界不清，就会出现把业务数据放进 system prompt、把一次性问答写进长期记忆这类典型错位。</p><p>判断一段内容该放哪层，可以问两个问题：它多久变一次？谁有权改它？答案基本就决定归属了。</p>
+
+<table><thead><tr><th>层</th><th>放什么</th><th>谁写入 / 何时更新</th><th>典型失效信号</th></tr></thead><tbody><tr><td>规则层</td><td>身份与角色、能力边界、工具使用规范、输出格式</td><td>开发者人工维护，走代码评审更新</td><td>换模型版本后行为漂移；规则越堆越长却越不生效</td></tr><tr><td>记忆层</td><td>用户偏好、已确认的事实、跨会话决策与项目状态</td><td>Agent 按需写入，定期清理与冲突合并</td><td>记住已过期的事实；同一问题前后回答不一致</td></tr><tr><td>检索层</td><td>文档、代码库、接口说明、FAQ 等外部资料</td><td>索引管道批量写入，随源文件更新</td><td>召回片段与问题无关；答案引用过时文档</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>规则层：把 system prompt 当作配置文件来写</h2>
+<p>规则层的目标是让模型在任何一次调用里表现一致。做法和写配置文件一样：分块、可 diff、有版本记录。</p><p>一个可用的系统提示词通常不超过一屏，规则条数控制在十条上下。超过这个量，先检查是不是把本该放检索或记忆的内容写进来了。</p>
+<ul><li>按「身份」「边界」「工具规范」「输出格式」四块写，块之间空一行，不要写成一大段</li><li>用「必须」「禁止」这类硬性约束句式，删掉「尽量」「最好」这类程度词</li><li>每条规则配一个反例，模型才知道边界具体落在哪里</li><li>输出格式用模板或 JSON Schema 固定，不要在正文里用自然语言形容格式</li><li>规则里只放长期不变的东西，业务数据和示例数据全部挪到检索层</li><li>每次改动单独提交，记录改动前后在同一批输入上的表现差异</li></ul>
+
+</section>
+
+<section>
+<h2>记忆层：先别急着上向量库</h2>
+<p>个人项目的记忆量通常在几十到几百条，用 JSON 文件按类型分表、加关键词过滤就够跑。排查问题时直接打开文件看内容，比查向量库快得多。等到需要按语义召回、条目上千、还出现多来源冲突合并时，再考虑引入向量检索。</p><p>短期记忆就是当前会话的历史。让它可用的关键，是决定什么时候压缩；存多少并非关键。轮次超过阈值就做一次摘要，用摘要替代原始对话进入上下文，原始轮次留在本地日志里备查。</p>
+<ul><li>记忆分三类存：事实（用户是谁、项目是什么）、偏好（喜欢什么格式、不要什么）、决策（之前定了什么方案）</li><li>每条记忆带时间戳和来源，方便判断是否过期</li><li>写入前做冲突检测：新事实覆盖旧事实，不要让两条矛盾记录并存</li><li>只写「以后会用到」的内容，一次性问答不要入库</li><li>记忆必须可删除、可导出，否则出问题时无法回溯污染来源</li><li>每周人工抽看最近写入的记忆，这是发现上下文污染最快的办法</li></ul>
+
+</section>
+
+<section>
+<h2>检索层与上下文预算：先修切块，再分预算</h2>
+<p>检索效果差，九成问题出在切块和过滤，而不是向量模型选得不对。把文档按语义段落切开、保留标题路径、先做元数据过滤再算相似度，往往比换一个嵌入模型收益更大。</p><p>预算分配用固定比例而不是凭感觉。通常的分配是：规则块占两成以内，检索片段占三到四成，会话历史留两成，剩余留给模型输出和工具返回。触发上限时按优先级裁剪顺序处理：先压缩旧对话，再删低分片段，最后才动规则——规则永远不砍。</p><p>判断某段内容该不该留，用删减测试：把它去掉跑同一批输入，成功率没下降就说明它该被裁掉。</p>
+<ul><li>先按元数据过滤（文件类型、时间、模块），再做向量检索，比单纯调大 top_k 有效得多</li><li>片段控制在 200-500 token，每片保留所在标题路径和文件名</li><li>拼进 prompt 时给每片编号并标注出处，模型能引用，你也好人工核对</li><li>保留「没检索到」和「检索到但没用上」的查询日志，这是成本最低的优化线索</li><li>命中后按分数截断到预算上限，不要把 top_k 的结果全塞进去</li><li>上线前用固定测评集跑一遍，记录任务完成率与格式合规率两项指标</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>规则、记忆、检索都要做吗，个人项目先做哪个？</h3><p>规则层先做，它是成本最低、收益最直接的一层：一份分块的 system prompt 加固定输出格式，通常能解决一大半不一致的问题。检索层第二，只在确实有外部资料要查时才做。记忆层最后，它最容易被过度设计，也最容易带来隐蔽缺陷。没有跨会话需求的项目，完全可以不做长期记忆，只保留会话摘要。</p><h3>上下文填得越满，效果越好吗？</h3><p>通常相反。窗口越大，噪声越多，模型对中段内容的注意力越弱。判断标准很直接：把某一段内容删掉，看任务成功率是否下降；不下降，就说明这段不该放进来。同时用固定比例分配预算，避免某次检索结果把窗口占满、挤掉规则。</p><h3>怎么判断改对了没有？</h3><p>建一个 20-50 条真实输入的小测评集，覆盖正常案例、边界案例和历史失败案例，每次改规则、切块或记忆逻辑都跑一遍，看任务完成率和人工抽检的格式合规率。有对比才有结论，凭感觉调提示词通常是在原地打转，而且改好一处、坏掉另一处。</p><h3>记忆一定要用向量数据库吗？</h3><p>不一定。几百条以内用 JSON 文件按类型分表、按时间排序、加简单关键词过滤就够，排查时能直接读内容。只有出现按语义召回的需求、条目上千、并且需要处理多来源冲突合并时，引入向量检索才划算。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "上下文工程入门：给 AI Agent 做好规则、记忆和检索", "description": "拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/context-engineering-agents.html"}</script>
+</body>
+</html>

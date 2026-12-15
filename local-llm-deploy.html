@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地大模型部署选型：Ollama 与推理框架怎么选 | 云选笔记</title>
+<meta name="description" content="本地跑大模型，Ollama、llama.cpp、vLLM 该怎么选？本文给出显存与上下文内存的估算方法、主流框架对比表、Ollama 实例参数检查清单与压测步骤，帮个人开发者少走弯路。">
+<meta name="keywords" content="本地大模型部署,Ollama,llama.cpp,vLLM,本地推理显存估算,模型量化,个人电脑跑大模型">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/local-llm-deploy.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="本地大模型部署选型：Ollama 与推理框架怎么选">
+<meta property="og:description" content="本地跑大模型，Ollama、llama.cpp、vLLM 该怎么选？本文给出显存与上下文内存的估算方法、主流框架对比表、Ollama 实例参数检查清单与压测步骤，帮个人开发者少走弯路。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>本地跑大模型：Ollama 还是推理框架</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>能把模型下载下来跑起来，往往卡在下一步：显存够不够、上下文敢开多大、Ollama 和 llama.cpp 到底差在哪、什么情况下才值得换 vLLM。这篇按“先算内存，再选框架，最后验证”的顺序，给出可以直接照着做的判断标准和检查清单。</p>
+
+<section>
+<h2>先说结论</h2>
+<p>只用自己一台机器、要的是“拉下来就能聊、能调 API”：选 Ollama。它把 llama.cpp 封装成命令行和常驻服务，自带 OpenAI 兼容接口（/v1），macOS、Windows、Linux 都能装，显卡能被自动识别并按层分担到 CPU。</p><p>要精细控制量化等级、GPU 卸载层数、KV cache 精度：直接用 llama.cpp 的 llama-server，参数多一点，但内存这块钱花在哪你看得见。Apple 芯片上还可以对比 MLX 的实现。</p><p>要给别人或多路并发提供 API、在意总吞吐：才需要 vLLM、SGLang 这类带连续批处理和显存管理的框架，前提是你有支持 CUDA 的显卡；Mac 和纯 CPU 机器基本不在它们的适用范围内。</p><p>个人开发者的真实瓶颈通常不是框架，而是“模型装不装得下”和“上下文开多长”。先把这两笔账算清楚，框架选择会自然收敛。</p>
+
+
+</section>
+
+<section>
+<h2>第一步：把内存账算清楚</h2>
+<p>大模型推理占用的内存由三部分组成：模型权重、KV cache（与上下文长度、并发数正相关）、以及系统与运行时的额外开销。先算前两项，再留余量，就能判断一个模型能不能在你机器上跑得舒服。</p><p>以下都是估算口径，用于快速筛选，最终以你实际加载后的占用为准。</p>
+<ul><li>权重：参数量 × 每参数字节。Q4_K_M 大致按 0.55–0.6 字节/参数估算（7B 约 4–4.5 GB，14B 约 8–9 GB）；Q8_0 约 1 字节/参数（7B 约 7 GB）；FP16/BF16 约 2 字节/参数（7B 约 14 GB）。</li><li>KV cache：与层数、KV 头数、注意力头维度、上下文长度、并发路数都相关。用分组查询注意力的模型 KV cache 明显小；同一个 7B 模型，把上下文从 4k 提到 32k，KV 部分可能从几百 MB 涨到数 GB。</li><li>MoE 模型要按“全部权重都要驻留内存”来算，虽然每次只激活一小部分参数。这对 CPU 推理有利（算得少），但省不了内存。</li><li>额外开销：驱动、运行时、CUDA 上下文、显存碎片，建议按总量的 10%–20% 预留。刚好卡着上限加载，通常会在长上下文或第二路并发时崩掉。</li><li>CPU 推理的瓶颈是内存带宽而不是算力：每生成一个 token 都要把权重完整读一遍，所以速度上限约等于“内存带宽 ÷ 模型体积”，实际还会更低。普通双通道台式机上跑 7B 的 Q4，能有个位数到十几个 token/s 已属正常，笔记本会更慢。</li><li>判断标准：装得下 → 再决定上下文开多大；装不下 → 先降量化到 Q4_K_M，其次换更小的模型或 MoE 模型，最后才是接受 CPU 混合推理带来的速度下降。</li></ul>
+
+</section>
+
+<section>
+<h2>第二步：主流框架横向对比</h2>
+<p>下面这张表按“个人开发者最容易遇到的场景”来排，重点看后端支持和短板一列。版本迭代很快，具体能力和参数名以各项目官方文档为准。</p>
+
+<table><thead><tr><th>框架</th><th>最适合的场景</th><th>后端与硬件</th><th>上手成本</th><th>主要短板</th></tr></thead><tbody><tr><td>Ollama</td><td>个人单机、快速验证、在自己机器上起个本地服务</td><td>llama.cpp 内核；CPU、CUDA、Metal、ROCm 自动分流</td><td>最低，一条 pull 命令即可</td><td>默认上下文长度偏小需手动调；多路并发和批量吞吐弱；量化与 KV cache 精细控制受限</td></tr><tr><td>llama.cpp（llama-server）</td><td>想精确控制 GPU 卸载层数、量化格式、KV cache 精度</td><td>覆盖最全：CPU、CUDA、Metal、Vulkan</td><td>中等，需要理解启动参数</td><td>缺少连续批处理，多人并发时吞吐不佳</td></tr><tr><td>MLX 相关工具</td><td>只有 Apple 芯片机器，想压榨统一内存性能</td><td>Apple 芯片专用</td><td>中等，偏脚本与代码</td><td>模型与生态覆盖不如 llama.cpp 广</td></tr><tr><td>vLLM</td><td>服务端多并发、吞吐优先、对外提供 OpenAI 兼容 API</td><td>以 CUDA 显卡为主，其他后端支持有限</td><td>中高，要处理依赖与显存预留</td><td>Mac 和纯 CPU 基本不可用；显存给小了容易 OOM</td></tr><tr><td>SGLang</td><td>大量共享前缀的提示、复杂结构化输出场景</td><td>以 CUDA 显卡为主</td><td>中高，部署门槛与 vLLM 类似</td><td>对个人单机用户收益有限，运维成本高</td></tr><tr><td>LM Studio 等图形客户端</td><td>完全不想碰命令行，只想点开聊天</td><td>底层多为 llama.cpp 或 MLX</td><td>最低</td><td>自动化和批量调用不方便，参数可见性弱</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>Ollama 上手检查清单</h2>
+<p>如果你决定用 Ollama，下面这几项是最容易踩坑的地方，装完按顺序过一遍。</p>
+<ul><li>先用一个小模型（如 7B 级 Q4）跑通链路，确认能正常加载和返回，再换大模型。</li><li>确认上下文长度：默认 num_ctx 通常远小于模型本身支持的长度，长文档和长对话会被静默截断。通过环境变量 OLLAMA_CONTEXT_LENGTH 或请求参数 / Modelfile 显式设置，别靠默认值。</li><li>确认是否真的跑在显卡上：用 ollama ps 看占用分布，如果显示主要或全部在 CPU，检查驱动识别；它默认会按层把一部分放到 CPU，这本身不是错误。</li><li>并发设置：默认按单路排队处理请求，需要同时服务多路时调整 OLLAMA_NUM_PARALLEL，并记住每一路并发都会吃一份 KV cache，内存要按路数放大。</li><li>常驻策略：模型空闲一段时间后会被卸载，长驻服务可调 OLLAMA_KEEP_ALIVE，但要知道这意味着内存会一直被占着。</li><li>接口接入：OpenAI 兼容接口在 /v1 路径下，直接把现有 SDK 的 base_url 指过来即可，不用重写业务代码；embeddings 也能通过同一套接口拿到。</li><li>网络暴露：默认只监听本机地址。远程访问要显式设置监听地址，并加上反向代理与鉴权，不要直接裸奔到公网。</li><li>量化选择：优先 Q4_K_M 或 Q8_0。为了省一两个 GB 去用极低比特量化，往往省下的是内存、丢掉的是可用性。</li></ul>
+
+</section>
+
+<section>
+<h2>第三步：压测与长期运行</h2>
+<p>跑通不等于可用。给自己的模型定三个可量化的指标，再决定要不要换框架或换模型。</p>
+<ul><li>测三件事：首 token 延迟、单路生成速度（tokens/s）、并发下的总吞吐。三者经常互相冲突，你的场景更在意哪一个要先明确。</li><li>控制变量：同一模型、同一量化、同一上下文长度下，只改一个参数再测，否则数字没法比较。</li><li>做质量回归：换量化或换模型后，用你自己 20–30 条真实任务跑一遍，重点看失败案例，不要只看整体感觉。</li><li>看资源曲线：长时间生成时观察内存是否触发换页、是否掉回 CPU、笔记本是否因散热降频；持续跑十分钟后的速度才有参考意义。</li><li>落地判断：只服务自己 → Ollama 或 llama.cpp 足够；要给团队或产品提供多路 API → 再考虑 vLLM、SGLang，并接受它更高的部署与运维成本。</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>8GB 显存能跑多大的模型？</h3><p>7B–8B 级模型的 Q4 量化通常可以装下，但上下文一拉长，KV cache 就会把余量吃掉，需要适当降低上下文长度。14B 级在 8GB 上一般要降到更低的量化或接受 CPU 混合推理，速度会明显下降。以上是估算口径，务必以实际加载后的显存占用为准。</p><h3>为什么用 Ollama 聊长文档时，模型好像“忘记”了前面内容，也没报错？</h3><p>大概率是上下文窗口不足导致超出的部分被截断。默认的 num_ctx 往往比模型标称支持的长度小很多，超长输入会被裁掉而不提示。把 OLLAMA_CONTEXT_LENGTH 或请求中的 num_ctx 调大，同时确认内存余量足够撑住对应的 KV cache。</p><h3>Q4 量化会不会明显变差？</h3><p>对多数 7B 以上模型，Q4_K_M 在通用对话上与原精度的差距不容易察觉，但在数学、代码、长链推理这类任务上更敏感。Q8_0 更接近原精度但更占内存。最稳妥的做法是用你自己的真实任务集做对比，而不是只看通用评测分数。</p><h3>只有 CPU 的机器能跑吗，大概什么速度？</h3><p>能跑，但受内存带宽限制。普通台式机上 7B 的 Q4 一般是个位数到十几个 token/s 的量级，笔记本更慢，且持续运行可能降频。优势在于激活参数少的 MoE 模型，CPU 上相对更划算。具体速度与内存通道数、型号、量化格式强相关，以实测为准。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "本地大模型部署选型：Ollama 与推理框架怎么选", "description": "本地跑大模型，Ollama、llama.cpp、vLLM 该怎么选？本文给出显存与上下文内存的估算方法、主流框架对比表、Ollama 实例参数检查清单与压测步骤，帮个人开发者少走弯路。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/local-llm-deploy.html"}</script>
+</body>
+</html>
