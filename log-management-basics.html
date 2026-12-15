@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用 journald 和 logrotate 管好服务器日志 | 云选笔记</title>
+<meta name="description" content="讲清 journald 与 logrotate 的分工：journalctl 查询、持久化与容量限制、日志轮转策略和常见坑，给个人开发者一份可直接照做的服务器日志管理清单。">
+<meta name="keywords" content="journald,journalctl,logrotate,日志轮转,Linux 日志管理,服务器日志清理,日志切割">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/log-management-basics.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="用 journald 和 logrotate 管好服务器日志">
+<meta property="og:description" content="讲清 journald 与 logrotate 的分工：journalctl 查询、持久化与容量限制、日志轮转策略和常见坑，给个人开发者一份可直接照做的服务器日志管理清单。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>journald 与 logrotate 日志管理</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>服务器磁盘被日志撑满、journalctl 翻不到昨天的记录、日志文件涨到几个 G 却没人轮转，这些都是默认配置留下的坑。下面按 journald 和 logrotate 两条线，把配置项、判断标准和检查清单一次讲清，照着改就行。</p>
+
+<section>
+<h2>先说结论</h2>
+<p>一句话分工：journald 负责“收”，logrotate 负责“切”。系统服务的日志交给 journald 采集、存储和检索；落在磁盘上的文本日志文件交给 logrotate 定期切分、压缩和删除。两者不能互相替代，但也不要对同一份日志重复配置。</p><p>对个人开发者的服务器，做到三件事就够：journal 做持久化并设容量上限、logrotate 覆盖到你自己写的日志文件、给 /var/log 配一个磁盘告警。下面每一节都给判断标准，改完拿检查清单过一遍即可。</p>
+
+
+</section>
+
+<section>
+<h2>journald 和 logrotate 到底谁管什么</h2>
+<p>搞混这两者的边界是日志问题的源头。比如用 logrotate 去切 /var/log/journal 下的二进制文件毫无意义，而给已经被 journald 收走的服务日志再配一份文件轮转，只会得到重复的日志。</p>
+
+<table><thead><tr><th>维度</th><th>journald</th><th>logrotate</th></tr></thead><tbody><tr><td>定位</td><td>系统服务日志的采集、存储与检索</td><td>磁盘上已有文本日志文件的分割与清理</td></tr><tr><td>数据来源</td><td>内核消息、服务 stdout/stderr、syslog 接口、审计</td><td>磁盘上已经存在的普通文件</td></tr><tr><td>存储形式</td><td>/var/log/journal 下的二进制 .journal 文件</td><td>/var/log 等目录下的文本文件</td></tr><tr><td>谁来清理</td><td>journald 按容量与时间上限自行回收</td><td>按配置轮转并删除最旧的那几份</td></tr><tr><td>查询方式</td><td>journalctl 按服务、时间、优先级过滤</td><td>grep、tail、less 等文本工具</td></tr><tr><td>触发方式</td><td>常驻组件，随 systemd 运行</td><td>由 cron.daily 或 logrotate.timer 周期性调用</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>journald：先确认这四件事</h2>
+<p>配置在 /etc/systemd/journald.conf，改完执行 systemctl restart systemd-journald 生效，重启 journald 不会丢掉已有日志。下面几条按重要性排序，每条都给出验证方式。</p>
+<ul><li>持久化：Storage=auto 时，只有 /var/log/journal 目录存在才会落盘，否则日志全在 /run/log/journal 这个内存盘里，重启即失。要保留就 mkdir -p /var/log/journal 并设 Storage=persistent，然后用 ls /var/log/journal 确认目录里真有内容。</li><li>容量上限：用 SystemMaxUse 设总上限，用 SystemKeepFree 给磁盘留余量，用 RuntimeMaxUse 管内存盘那部分。默认值与文件系统容量成比例，具体取什么值以 journald.conf(5) 和发行版默认配置为准，不要依赖默认值。</li><li>占用核查：journalctl --disk-usage 看 journal 当前占多少，再和 df -h /var/log 对照，确认上限确实起作用。</li><li>清理只走官方命令：journalctl --vacuum-size=200M、--vacuum-time=14d、--vacuum-files=10。不要 rm 掉 /var/log/journal 下的 .journal 文件，也不要删除正在被写入的日志文件。</li><li>查询常用参数：-u 指定服务、-b 只看本次启动、--since 与 --until 限定时间、-p err 按优先级过滤、-f 实时跟踪、-k 只看内核消息、-o json-pretty 输出结构化字段。</li><li>非 root 用户看日志需加入 systemd-journal 组：usermod -aG systemd-journal 用户名，重新登录后生效。</li><li>如果某个服务把输出重定向到了文件（StandardOutput=file），journal 里自然没有它的日志，这不是 journald 出故障。</li></ul>
+
+</section>
+
+<section>
+<h2>logrotate：轮转策略与常见坑</h2>
+<p>配置在 /etc/logrotate.conf 和 /etc/logrotate.d/ 下的各服务片段。它不是常驻进程，通常由 cron.daily 或 logrotate.timer 一天触发一次——所以“刚配完没变化”往往只是还没到触发时间，不要急着怀疑配置写错。</p>
+<ul><li>条件只留一种：daily、weekly、monthly 这类时间条件和 size、maxsize 同时写会互相影响，不同版本行为还不一致，二选一最省心。</li><li>压缩组合：compress 加 delaycompress，最近一份不压缩，避免压缩正在写的文件；再用 rotate N 控制保留份数，这个 N 是删除日志的唯一边界。</li><li>copytruncate 的代价：拷贝完立刻截断原文件，中间有一小段窗口可能丢日志，大文件拷贝也耗时。它适合不会自己重开文件句柄的程序；能用 create 加 postrotate 就优先用那套。</li><li>create 要带权限：写 create 0640 应用名 用户组，否则轮转出的新文件属主或权限不对，应用可能写不进去。</li><li>postrotate 必须真的通知进程：nginx 用 kill -USR1 或 nginx -s reopen，自定义服务用 systemctl kill -s USR1；用了 sharedscripts，多个匹配文件的 postrotate 脚本才会只跑一次。</li><li>配置文件权限：/etc/logrotate.d 下的片段如果对组或其他用户可写，logrotate 会直接忽略它，既不报错也不轮转。保持属主为 root、权限 644。</li><li>调试验证：logrotate -d /etc/logrotate.conf 干跑看决策过程，logrotate -f /etc/logrotate.conf 强制轮一次，再看配置里的 status 文件（常见路径 /var/lib/logrotate/status）是否记录了本次轮转。</li><li>别重复收集：服务输出已经进 journald，又对同一个文件做轮转，会在两处看到同一份日志，排查问题时容易误判。</li></ul>
+
+</section>
+
+<section>
+<h2>上线前照着走一遍的检查清单</h2>
+<p>下面每一条都能在两分钟内验证完。新机器初始化、换发行版、或者接到磁盘告警之后，按顺序执行一遍。</p>
+<ul><li>df -h /var/log 与 journalctl --disk-usage：确认当前占用和上限都心里有数。</li><li>ls /var/log/journal：如果为空，说明没有持久化，重启后日志会消失。</li><li>journalctl -b -p err：能正常查到本次启动的错误，说明采集链路是通的。</li><li>逐个看 /etc/logrotate.d/ 下的片段，确认时间条件和 size 条件没有同时出现。</li><li>systemctl list-timers 里能找到 logrotate，或 crontab -l 里有对应任务，确认轮转真的会被触发。</li><li>logrotate -d 干跑一遍，输出里没有 error，也没有因权限不安全被忽略的提示。</li><li>挑一个应用日志强制轮转一次，然后 tail -f 确认应用还在继续往里写，证明 postrotate 生效。</li><li>要清空日志文件时用 truncate -s 0 或 : &gt; 文件名，不要用 rm；删掉正在写的文件不会释放空间。</li><li>给 /var/log 所在分区配一个磁盘使用率告警，别等写满才发现。</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>已经用了 journald，还需要 logrotate 吗？</h3><p>看日志落在哪。系统服务日志被 journald 采集，由它自己按容量上限回收，这部分不需要 logrotate。但应用自己写的文件（如 Web 服务的 access.log、业务追加到 /var/log/app/ 的日志），以及通过 ForwardToSyslog 转发出来的文本日志，仍然要 logrotate 切分和删除。反过来，用 logrotate 去切 .journal 二进制文件没有意义。</p><h3>直接用 rm 删除日志文件，为什么磁盘空间没释放？</h3><p>进程还持有这个文件的描述符，rm 只删掉了目录项，inode 依然存在，进程继续往这个看不见的文件里写，df 看到的占用不会下降。要清空用 truncate -s 0 或 : &gt; 文件；要轮转就交给 logrotate，并在 postrotate 里确认通知了进程重开文件。</p><h3>改了 /etc/logrotate.d/ 的配置，为什么没有立刻生效？</h3><p>按顺序查：触发方式是 cron.daily 还是 logrotate.timer，通常一天只跑一次；配置文件是否对组或其他用户可写（会被静默忽略）；时间条件与 size 条件是否冲突；state 文件是否已经记录了本周期已轮转。用 logrotate -d 看干跑决策，必要时 logrotate -f 强制验证一次。</p><h3>journalctl 看不到某个服务的日志怎么办？</h3><p>先确认该服务的输出是不是走 stdout/stderr：如果配置了 StandardOutput=file 或应用自己重定向到了文件，就不会进 journal。再确认当前用户是否在 systemd-journal 组或用的是 root。最后检查容量上限，日志可能因为达到 SystemMaxUse 已被清理，用 journalctl --disk-usage 和 journald.conf 里的值对照，并把查询时间范围放宽再看。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "用 journald 和 logrotate 管好服务器日志", "description": "讲清 journald 与 logrotate 的分工：journalctl 查询、持久化与容量限制、日志轮转策略和常见坑，给个人开发者一份可直接照做的服务器日志管理清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/log-management-basics.html"}</script>
+</body>
+</html>

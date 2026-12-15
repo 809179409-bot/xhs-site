@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MySQL 自动备份与恢复：个人项目最小可用方案 | 云选笔记</title>
+<meta name="description" content="面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。">
+<meta name="keywords" content="MySQL 自动备份,MySQL 数据恢复,mysqldump 定时备份,binlog 时间点恢复,个人项目备份方案,数据库恢复演练">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MySQL 自动备份与恢复：个人项目最小可用方案">
+<meta property="og:description" content="面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>个人项目 MySQL 备份恢复最小方案</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>多数个人项目都卡在同一处：知道该备份，但不确定备什么、多久备一次、备份存在哪、出事时怎么恢复。下面这套方案只覆盖最小可用范围，能照着做，也能在十分钟内自查完。</p>
+
+<section>
+<h2>先说结论：最小可用方案长什么样</h2>
+<p>最小可用 = 每日一次逻辑全量备份 + 开启 binlog 并保留至少 7 天 + 备份文件落到数据库主机之外 + 每季度做一次真实恢复演练。</p><p>如果你的数据量在几 GB 以内、并发不高、对丢数据最多能接受一天，这四件事就够了。判断标准很简单：任何一条缺失，都不算有备份。数据量超过几十 GB 或要求秒级时间点恢复时再考虑物理热备工具，个人项目通常落不到这个区间。</p>
+
+
+</section>
+
+<section>
+<h2>备份方式怎么选：一张表看清</h2>
+<p>个人项目默认选逻辑全量 + binlog 增量这套组合，落地成本最低，恢复路径也最容易验证。</p>
+
+<table><thead><tr><th>方式</th><th>适用数据量</th><th>恢复粒度</th><th>恢复速度</th><th>注意事项</th></tr></thead><tbody><tr><td>逻辑全量（mysqldump）</td><td>几 GB 以内</td><td>库级/表级</td><td>较慢，需重新灌入建表语句</td><td>需加一致性参数避免锁表，备份文件是明文，要加密</td></tr><tr><td>物理热备（文件级拷贝或 Percona XtraBackup）</td><td>几十 GB 以上</td><td>实例级</td><td>快，接近拷贝速度</td><td>要求同大版本、同存储引擎与页大小，操作复杂度高</td></tr><tr><td>binlog 增量</td><td>任意，需配合全量</td><td>秒级时间点</td><td>中等，需重放日志</td><td>必须开启 log_bin 并保留足够时长，日志别只留在数据盘</td></tr><tr><td>磁盘快照</td><td>任意</td><td>卷级</td><td>快</td><td>快照前需保证写入一致性，否则可能得到损坏的数据文件</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>自动备份脚本与定时任务落地清单</h2>
+
+<ul><li>mysqldump 加 --single-transaction --quick --routines --triggers --events，保证 InnoDB 一致性且不长时间锁表；MyISAM 表无法享受该特性，需单独评估。</li><li>账号密码写进单独的 --defaults-extra-file，文件权限设为 600；不要把密码写在命令行参数里，会出现在进程列表和 shell 历史中。</li><li>备份文件名带时间戳，保留最近 N 份；用 find 按天清理，并在备份前检查磁盘余量，避免写满目录导致数据库故障。</li><li>备份结束后顺手校验：文件非空、gzip -t 通过、体积与前一天波动在合理范围；失败或体积异常就告警，不能只看退出码。</li><li>定时任务里显式写好 PATH 和输出日志重定向，否则脚本可能因环境变量缺失静默失败，也没有任何痕迹。</li><li>本地留一份、异地放一份；同一台机器上的备份在主机失联时等于没有，异地可以是另一台服务器或对象存储。</li><li>备份文件压缩后再加密，数据库备份里包含全部业务数据，明文存放与其他人的项目没有区别。</li><li>把最近一次备份成功的时间写进一张记录表或本地文件，超过预期周期未更新就触发提醒，用来发现自己忘记配置的情况。</li></ul>
+
+</section>
+
+<section>
+<h2>恢复演练：证明备份真的能用</h2>
+<p>没做过恢复验证的备份只能算心理安慰。演练的目标不是走流程，而是量出两件事：恢复耗时和实际恢复出的数据完整性。</p><p>演练在临时实例或临时目录上进行，不要直接操作生产库；至少覆盖三种场景——误删单表、整库损坏、恢复到某个时间点。</p>
+
+
+</section>
+
+<section>
+<h2>常见误区与边界</h2>
+
+<ul><li>只在数据库主机上做快照，主机挂掉时快照一起不可用。</li><li>开启了 binlog 却只保留一天，误删发生在两天前时无法回滚。</li><li>脚本写了但从未检查日志，直到需要恢复时才发现半年没有成功执行过。</li><li>为了备份开了一个高权限账号，密码写死在仓库里的脚本中。</li><li>把恢复演练理解成导入一次备份文件，而没有验证关键表的行数和自增值是否正确。</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>个人项目数据量很小，有必要开 binlog 吗？</h3><p>有。逻辑全量只能恢复到备份那一刻，误删或写坏数据发生在白天时，最多会丢一天数据。开销主要是少量磁盘和写入放大，保留 7 天即可。以实际磁盘占用为准，先观察一周再决定保留天数。</p><h3>mysqldump 备份时会不会锁表影响线上？</h3><p>使用 --single-transaction 时，InnoDB 表通过一致性快照导出，不会长时间阻塞写入；如果库中有 MyISAM 表，则会出现读锁。建议先确认各表存储引擎，业务低峰执行，并观察备份期间请求延迟是否有波动。</p><h3>备份放在同一台服务器上可以吗？</h3><p>只能作为临时快速恢复的副本，不能作为唯一备份。主机磁盘故障、误删目录或账号被入侵时，这台机器上的所有副本会一起丢失。最低要求是至少有一份放到不同的机器或不同的存储介质上。</p><h3>怎么确认备份真的能恢复？</h3><p>把备份恢复到临时实例，记录总耗时，核对关键表的行数、主键自增值和索引是否正常，再抽查几条业务数据。这个动作每季度做一次，并写进笔记：恢复一共花多长时间。只有量出恢复时间，你才知道真出事时能不能接受。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "MySQL 自动备份与恢复：个人项目最小可用方案", "description": "面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html"}</script>
+</body>
+</html>

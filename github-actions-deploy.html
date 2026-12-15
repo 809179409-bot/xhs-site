@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Actions 自动部署静态站点：选型与落地 | 云选笔记</title>
+<meta name="description" content="对比 GitHub Pages、对象存储加 CDN、自建服务器三种部署目标，给出 GitHub Actions 工作流骨架、权限与密钥检查清单，以及部署不生效、缓存不刷新等问题的排查思路，个人开发者可照着做。">
+<meta name="keywords" content="GitHub Actions,静态站点部署,自动部署,GitHub Pages,CI/CD 工作流,前端部署,工作流权限配置">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/github-actions-deploy.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="GitHub Actions 自动部署静态站点：选型与落地">
+<meta property="og:description" content="对比 GitHub Pages、对象存储加 CDN、自建服务器三种部署目标，给出 GitHub Actions 工作流骨架、权限与密钥检查清单，以及部署不生效、缓存不刷新等问题的排查思路，个人开发者可照着做。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>GitHub Actions 自动部署静态站点</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>本地 push 完还要手动 build、手动上传、手动清缓存，改一次错一次——这是很多个人开发者给静态站点做部署的现状。GitHub Actions 能把这套流程搬进仓库，但真正卡人的往往是权限配置、触发条件和部署目标选择。下面按能直接执行的判断标准来讲。</p>
+
+<section>
+<h2>先说结论</h2>
+<p>如果你是个人开发者，站点又是纯静态的（原生 HTML/CSS/JS，或 Vite、Astro、Hugo、VuePress 这类 SSG 的构建产物），最省心的组合是：用 Actions 构建，再用官方 Pages 部署方式发布，全程不碰服务器、不用自备凭据。只有当你需要自定义缓存头、要对 CDN 做精细策略、或者站点旁边还要跑后端服务时，才值得换成对象存储加 CDN 或自建服务器。先定目标，再写工作流，顺序反了会白折腾一轮。</p>
+
+
+</section>
+
+<section>
+<h2>三种部署目标怎么选</h2>
+<p>先确认站点是不是纯静态，再决定落到哪里。下面三种是个人项目最常见的落点，选一种就够，不要一开始就全上。</p>
+
+<table><thead><tr><th>部署目标</th><th>适合场景</th><th>需要准备</th><th>注意点</th></tr></thead><tbody><tr><td>GitHub Pages</td><td>纯静态站点、个人项目、文档站</td><td>仓库的 Pages 设置，工作流里声明 pages 与 id-token 权限</td><td>构建产物不要提交进源码分支；仓库可见性与 Pages 可用性受账户计划影响，具体以 GitHub 官方文档为准</td></tr><tr><td>对象存储 + CDN</td><td>需要自定义缓存策略、自有域名、访问量较大</td><td>存储访问凭据放进 Secrets、存储桶、CDN 配置</td><td>凭据给最小权限；上传后按路径刷新或失效缓存，否则用户看到的还是旧版本</td></tr><tr><td>自建服务器（VPS）</td><td>站点旁还要跑后端、需要特殊运行环境</td><td>SSH 私钥放进 Secrets、目标目录、目录权限</td><td>用专用 deploy key 而不是个人主密钥；发布前备份，保留上一版目录用于回滚</td></tr><tr><td>静态托管平台</td><td>想少配置、快速上线，接受平台约定的构建方式</td><td>平台账号与仓库授权</td><td>平台构建环境与本地可能有差异，务必锁定依赖版本和运行时版本</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>工作流文件必须写对的几项</h2>
+<p>不要复制一份模板就上线。工作流跑通了但线上没变、或者任何人都能读到你的凭据，问题基本都出在下面这几项上。</p>
+<ul><li>触发条件：部署只在 main 分支或 tag 上触发，PR 只做构建校验，避免误发。</li><li>权限声明：在文件顶部显式写 permissions，只给 contents: read，涉及 Pages 部署再补 pages: write 和 id-token: write，不要沿用仓库默认权限。</li><li>并发控制：加 concurrency，同一分支的新提交自动取消上一次未完成的部署，避免旧构建覆盖新构建。</li><li>运行时版本：用 setup-node 之类的步骤固定版本号，写死主版本，而不是信任 runner 的默认值。</li><li>依赖安装：有 lockfile 就用严格安装方式（如 npm ci），保证线上构建和本地一致。</li><li>产物传递：构建结果用 artifact 交给部署 job，不要把 dist 提交回仓库，也不要在不同 job 之间靠工作区目录传文件。</li><li>构建缓存：缓存包管理器目录能明显省时间，但缓存键要带上 lockfile 的哈希，锁文件一变就失效。</li><li>失败可见：保留部署步骤的完整日志，出问题时能直接定位到哪一步、哪一次运行。</li></ul>
+
+</section>
+
+<section>
+<h2>凭据和权限：个人项目最容易踩的坑</h2>
+<p>个人仓库里出事故，多半不是构建失败，而是密钥被不该看到的人看到。</p>
+<ul><li>Secrets 只在仓库设置里存，不要写进工作流文件或配置文件，哪怕是私有仓库。</li><li>慎用 pull_request_target：它能在带 Secrets 的上下文里执行，如果直接检出并运行 PR 里的代码，等于把凭据交出去。</li><li>给部署凭据最小权限：能只读就不给写，能限定到一个桶或一个目录就别给整个账户。</li><li>定期轮换部署密钥，换设备、怀疑泄露时立刻换，并回查部署记录有无异常。</li><li>构建产物里不要放敏感环境变量：前端打包会把带公开前缀的变量原样写进 JS，敏感信息必须留在服务端。</li><li>生产环境凭据单独配在 Environment 里，避免测试流程误用生产密钥。</li></ul>
+
+</section>
+
+<section>
+<h2>上线前检查清单</h2>
+<p>照着下面这几条勾一遍，基本能避开九成返工。</p>
+<ul><li>站点确实是纯静态，且构建命令在干净环境下能从零跑通。</li><li>构建命令、运行时版本、包管理器版本都已写进工作流，不依赖本地环境。</li><li>工作流的触发分支与实际部署分支一致，没有部署到错误分支。</li><li>站点源指向的是构建产物，而不是源码目录。</li><li>自定义域名、HTTPS、子路径的 base 配置已在构建阶段生效。</li><li>缓存策略明确：要么每次部署按路径失效，要么 HTML 短缓存、静态资源长缓存。</li><li>回滚方式清楚：能重跑上一次成功的工作流，或保留上一版产物目录。</li><li>权限、Secrets、并发三项已在工作流里配好，并故意跑一次失败构建确认报错可见。</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>工作流显示部署成功了，但线上页面还是旧的？</h3><p>按顺序排查三处：一看部署分支和产物目录是否真的指向站点源；二看 CDN 或浏览器缓存，用无痕窗口或刷新缓存后复验；三看日志里最后一步是否真的完成了发布，构建成功和发布成功经常是两个独立步骤。</p><h3>私有仓库能用 GitHub Pages 吗？</h3><p>能否使用以及可用范围取决于账户计划，GitHub 的规则会调整，以 GitHub 官方文档和你账户里的 Pages 设置为准。仓库可见性也会影响 Pages 的公开范围，上线前先在仓库设置里确认一遍。</p><h3>构建产物应该提交到仓库，还是交给 Actions 产出？</h3><p>推荐用 Actions 产出并通过 artifact 部署，产物不入库。提交产物的隐患是源码和产物容易不同步、diff 噪声大、还可能把不该带的内容一起提交。只有确实需要归档某一版产物时，才考虑单开分支或作为 release 附件保存。</p><h3>为了省事，能不能在 PR 上直接部署到生产？</h3><p>不建议。PR 的上下文可能来自 fork，即使 Secrets 默认不会传给 fork，pull_request_target 这类事件仍存在风险。把构建校验和生产部署拆成两个工作流：前者只读、不部署；后者只在受保护分支上触发。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "GitHub Actions 自动部署静态站点：选型与落地", "description": "对比 GitHub Pages、对象存储加 CDN、自建服务器三种部署目标，给出 GitHub Actions 工作流骨架、权限与密钥检查清单，以及部署不生效、缓存不刷新等问题的排查思路，个人开发者可照着做。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/github-actions-deploy.html"}</script>
+</body>
+</html>

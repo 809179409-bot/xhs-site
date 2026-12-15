@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人网站 HTTPS 证书申请与自动续期全流程 | 云选笔记</title>
+<meta name="description" content="面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。">
+<meta name="keywords" content="HTTPS证书申请,证书自动续期,ACME客户端,DNS-01验证,证书到期监控,个人网站HTTPS,免费DV证书">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="个人网站 HTTPS 证书申请与自动续期全流程">
+<meta property="og:description" content="面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>个人网站 HTTPS 证书申请与自动续期</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>个人网站最容易出问题的地方之一不是代码而是证书：申请时卡在验证不通过，续期时忘了跑脚本，某天浏览器突然报不安全。下面按“选择方式、获取证书、配置自动续期、上线检查”四步讲清楚，照着做就能长期免维护。</p>
+
+<section>
+<h2>先说结论</h2>
+<p>个人网站只需要 DV（域名验证）证书，不必买 OV/EV；免费公共 CA 签发的证书同样被主流浏览器信任，有效期普遍在 90 天左右（具体以 CA 官网为准）。因此重点不在“申请一次”，而在“自动续期能可靠运行”。</p><p>推荐做法：用 ACME 客户端配合定时任务自动续期。80 端口能对外访问就用 HTTP-01，配置最简单；需要泛域名、或站点藏在 CDN 后面，就用 DNS-01。</p><p>如果站点跑在自带证书托管的平台或面板上，优先用其内置的签发与续期功能，少维护一层脚本。</p>
+
+
+</section>
+
+<section>
+<h2>四种常见方式对比</h2>
+<p>先按三个条件选择方式：能否开放 80 端口、是否需要泛域名、有没有面板替你管。选定方式后再看具体配置。</p>
+
+<table><thead><tr><th>方式</th><th>适合场景</th><th>能否自动续期</th><th>主要注意点</th></tr></thead><tbody><tr><td>ACME 客户端 + HTTP-01 验证</td><td>单个或少量子域名，服务器 80 端口对外可达</td><td>能，由定时任务触发</td><td>必须能从外网访问 http://域名/.well-known/acme-challenge/；强制 HTTPS 的重定向规则不能把验证路径一起重定向掉</td></tr><tr><td>ACME 客户端 + DNS-01 验证</td><td>泛域名、子域名较多、80 端口不可达或站点在 CDN 后面</td><td>能，需要给客户端配置 DNS 服务商的 API 凭证</td><td>凭证按最小权限申请并妥善保管；TXT 记录生效有延迟，多数客户端会自动轮询等待；泛域名不覆盖二级以下</td></tr><tr><td>托管平台或面板内置签发</td><td>虚拟主机、面板环境，不想自己维护定时任务</td><td>能，通常由平台统一续期</td><td>确认列表已覆盖所有在用域名；换解析服务商或迁站后要复核并手动触发一次</td></tr><tr><td>自签名证书</td><td>本地开发、内网或纯 IP 访问的测试环境</td><td>可脚本化，但意义不大</td><td>浏览器不信任，只适合自己使用；不要放在对外站点上</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>动手申请：ACME 客户端的最小流程</h2>
+<p>无论用哪款 ACME 客户端，流程基本一致，差别只在命令行参数和配置文件名。</p>
+<ul><li>先配好解析：给主域名和需要覆盖的子域名添加 A/AAAA 记录，等解析生效后再申请，否则验证必然失败。</li><li>放通端口：HTTP-01 要求外部能访问 80 端口，逐项检查安全组、系统防火墙，以及前面是否挡着 CDN 或反向代理。</li><li>注册并保存 ACME 账号：记下账号密钥的位置，换机器时可以直接复用；免费 CA 通常对签发频率和失败次数有限流（具体以官网为准），尽量不要反复注册重试。</li><li>签发前先跑测试端点：多数客户端提供测试环境，先用它跑通整个链路，再对正式环境签发，能省掉大量限流麻烦。</li><li>部署文件：把 fullchain（含中间证书）和私钥放到 Web 服务器指定目录，私钥权限设为仅所有者可读（例如 600）。</li><li>让配置生效：用 reload 而不是 restart，避免连接中断；新增域名或改了证书路径后同样要重载。</li></ul>
+
+</section>
+
+<section>
+<h2>自动续期怎么配才不会失效</h2>
+<p>自动续期失败比不续期更危险，因为你以为已经完成。核心是把“续期”和“续期后生效”都自动化，再加一层到期监控。</p>
+<ul><li>定时任务：用 systemd timer 或 cron 每天跑一次；续期逻辑本身是“剩余有效期不足阈值才真正签发”，跑得频繁没有副作用。</li><li>续期阈值：客户端默认一般在剩余约三分之一有效期时续期（90 天证书约剩 30 天），不要改成临期才续，要给失败重试留出时间窗口。</li><li>续期后必须重载服务：很多“续期失败”实际是新证书已经生成但服务没有加载，浏览器看到的仍是旧证书。</li><li>定期演练：把客户端自带的重验证（dry-run 类）命令放进每月手动检查项，确认新配置没有破坏验证路径。</li><li>到期监控：用本地脚本或只读接口检查实际对外提供的证书剩余天数，低于 14 天就告警，不要只靠日志。</li><li>备份与迁移：同时备份 ACME 账号密钥、证书与私钥，换服务器或容器重建后能直接恢复，避免重新签发。</li></ul>
+
+</section>
+
+<section>
+<h2>上线前检查清单</h2>
+<p>逐项检查一遍，基本可以避免绝大多数证书事故。</p>
+<ul><li>域名 A/AAAA 记录与服务器一致，www 与非 www 都已覆盖或已配置跳转。</li><li>80 端口可达，且验证路径不被 HTTPS 跳转打断；443 端口可达。</li><li>HTTP 到 HTTPS 跳转已生效，页面中没有残留的 http:// 图片、脚本、字体引用（混合内容会让浏览器仍标记为不安全）。</li><li>关闭 SSLv3/TLS 1.0，至少保证 TLS 1.2 及以上可用。</li><li>使用完整证书链（fullchain 而非单独域名证书），用浏览器或 openssl s_client 验证一遍。</li><li>HSTS 不要一开始就设长周期和 includeSubDomains，确认全站 HTTPS 无误后再逐步增加，否则容易把自己限制在外。</li><li>定时任务、服务重载、到期告警三件套齐全，并在日历上记一个 30 天后的复查。</li><li>私钥与 DNS API 凭证不进入代码仓库，目录权限直接收紧。</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么 ACME 验证总是失败？</h3><p>常见原因有三类：解析未生效或仍指向旧 IP；80 端口被安全组、防火墙或 CDN 拦截；重定向规则把 /.well-known/acme-challenge/ 也重定向到了其他路径。用另一台外网机器 curl 一下验证 URL，能很快定位是哪一层的问题。</p><h3>直接申请泛域名证书是不是更省事？</h3><p>泛域名能覆盖同一级的所有子域名，但只能用 DNS-01 验证，意味着要把 DNS 服务商的 API 凭证交给客户端，且泛域名不覆盖二级以下（例如 a.b.example.com）。子域名固定且不多时，逐个签发反而更安全、更好排查。</p><h3>证书没过期，浏览器却提示不安全，是什么原因？</h3><p>多数是四类问题：页面混合内容、证书链不完整、域名不匹配（只签了 example.com 却用 www.example.com 访问），或者服务器系统时间错误。先看浏览器开发者工具的 Security 面板报错信息，再对应排查。</p><h3>需要每年手动重新申请一次吗？</h3><p>不需要。把自动续期、服务重载和到期监控配好，有效期较短的证书会自动反复轮换。你真正需要人工介入的节点是：换服务器、换 DNS 服务商、新增域名这三类变更后复核一次。证书有效期与限流规则以 CA 官网为准。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "个人网站 HTTPS 证书申请与自动续期全流程", "description": "面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/https-certificate-guide.html"}</script>
+</body>
+</html>

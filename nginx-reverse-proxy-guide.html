@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nginx 反向代理怎么配？个人项目实战清单 | 云选笔记</title>
+<meta name="description" content="面向个人开发者的 Nginx 反向代理实战清单：最小可用 server 配置、proxy_pass 四种写法路径对照表、上线前逐条检查项，以及 502/504、WebSocket 断连、上传 413 的排查顺序。">
+<meta name="keywords" content="Nginx 反向代理,Nginx 配置,proxy_pass,个人项目部署,HTTPS 配置,WebSocket 代理,Nginx 502 排查">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Nginx 反向代理怎么配？个人项目实战清单">
+<meta property="og:description" content="面向个人开发者的 Nginx 反向代理实战清单：最小可用 server 配置、proxy_pass 四种写法路径对照表、上线前逐条检查项，以及 502/504、WebSocket 断连、上传 413 的排查顺序。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>Nginx 反向代理实战配置清单</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>很多人第一次配 Nginx 反向代理，是直接把教程里的 server 块复制过来，改一下域名就上线，结果要么 502，要么后端拿不到真实 IP，要么 WebSocket 一接就断。这篇不堆概念：先给结论，再给最小可用配置、一张 proxy_pass 写法对照表，以及上线前能逐条勾的检查清单。</p>
+
+<section>
+<h2>先说结论：三个判断标准</h2>
+<p>如果你只记三件事：第一，80 端口的 server 块只做一件事——把所有请求 301 到 https，不要再写一份转发规则；第二，真正干活的是 443 的 server 块，proxy_pass 指向 127.0.0.1:端口，而不是公网 IP 或外部域名；第三，转发时至少补上 Host、X-Real-IP、X-Forwarded-Proto 三个头，少一个后端就可能认错自己是谁、生成错误的重定向。</p><p>还有一个前置判断：先问自己是不是真的需要 Nginx。只跑一个服务、流量很小、后端自己能直接监听 443 时，让应用直接对外，少一层就少一处故障。需要按域名或路径把请求分给两个以上后端、需要统一跳转 HTTPS、需要托管静态资源时，才值得上 Nginx。</p>
+<ul><li>是否需要 Nginx：后端多于一个，或需要按路径分流、统一跳转 HTTPS、托管静态资源时才值得加这一层</li><li>80 端口块：只写 return 301 https://$host$request_uri，一行搞定</li><li>443 端口块：负责证书与转发，proxy_pass 指向本机回环地址</li><li>补头三件套：Host、X-Real-IP、X-Forwarded-Proto，缺一不可</li></ul>
+
+</section>
+
+<section>
+<h2>最小可用配置：一个 server 块里必须有的几行</h2>
+<p>不要一次性复制别人精心准备的模板。先跑通最简版本，能 301 能转发能返回 200，再逐项往上加。下面按写入顺序列出来，每一条都对应一个会出问题的点。</p>
+<ul><li>listen 80 和 listen 443 ssl 两条都写，80 那条只负责跳转</li><li>server_name 同时写裸域和 www 子域，否则只匹配到默认站点，表现为“配了却没生效”</li><li>ssl_certificate 与 ssl_certificate_key 指向本机证书文件，改完先 nginx -t 验证语法，通过后用 reload 而不是 restart</li><li>location / 里写 proxy_pass http://127.0.0.1:3000，用 127.0.0.1 而不是后端域名，避免 DNS 解析成为额外的不稳定因素</li><li>proxy_set_header Host $host；proxy_set_header X-Real-IP $remote_addr；proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for；proxy_set_header X-Forwarded-Proto $scheme</li><li>proxy_http_version 1.1 并设置 Connection 为空（走 WebSocket 时改用 Upgrade），否则上游的 keep-alive 用不上，长连接场景性能明显变差</li><li>client_max_body_size 默认只有 1m，有上传接口就必须改，取值按你要支持的最大文件再加一点余量</li><li>proxy_read_timeout 与 proxy_connect_timeout 按接口实际耗时调，不要全局放得很大，否则慢接口会拖住连接数</li></ul>
+
+</section>
+
+<section>
+<h2>proxy_pass 四种写法：路径到底被替换成什么</h2>
+<p>这是最容易配错、也最容易被复制粘贴带偏的地方。规则其实只有一条：proxy_pass 后面带斜杠（也就是带了 URI 部分），Nginx 就会把 location 匹配到的那段前缀替换掉；不带斜杠，请求路径原样透传给上游。</p>
+
+<table><thead><tr><th>location 与 proxy_pass 写法</th><th>外部请求</th><th>上游实际收到的路径</th></tr></thead><tbody><tr><td>location /api/ + proxy_pass http://app:3000;（不带斜杠）</td><td>/api/user</td><td>/api/user，原样透传，最不容易出错</td></tr><tr><td>location /api/ + proxy_pass http://app:3000/;（带斜杠）</td><td>/api/user</td><td>/user，匹配到的 /api/ 被替换成 /</td></tr><tr><td>location /api/ + proxy_pass http://app:3000/v1/;</td><td>/api/user</td><td>/v1/user，前缀被替换后拼接</td></tr><tr><td>location / + proxy_pass http://app:3000;</td><td>/任意路径</td><td>原样透传，常用作整站兜底</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>上线前逐条勾的检查清单</h2>
+<p>下面这份清单分两层：必查项对应“不查就会出事”，加分项对应“查了体验更好”。逐条勾完再去做别的。</p>
+<ul><li>必查：nginx -t 通过后再 reload，不要直接 restart</li><li>必查：后端进程只监听 127.0.0.1，防火墙不放行后端端口，公网只能打到 Nginx</li><li>必查：curl -I 分别验证 http 返回 301、https 返回 200，两段链路都通</li><li>必查：后端日志里能看到访问者的真实 IP，而不是 127.0.0.1</li><li>必查：上传接口的 client_max_body_size 已调整，并手动传一次大文件验证</li><li>必查：单页应用加了 try_files $uri $uri/ /index.html，否则刷新子路由会 404</li><li>必查：WebSocket 场景已配 Upgrade 与 Connection，并实际连一次看是否保活</li><li>必查：access_log 与 error_log 位置明确，并且有日志轮转，避免磁盘被写满</li><li>加分：静态资源单独 location，设置合理的缓存头，不用每次回源</li><li>加分：压缩只在一处开，Nginx 和上游同时开等于白做功</li><li>加分：用 limit_req_zone 和 limit_conn_zone 做基础限流，挡住脚本刷接口</li><li>加分：补齐 X-Content-Type-Options、X-Frame-Options 等基础安全响应头</li><li>加分：上 HSTS 之前先确认所有子域都已被 HTTPS 覆盖</li></ul>
+
+</section>
+
+<section>
+<h2>出问题按这个顺序查</h2>
+<p>绝大多数故障能靠“看状态码 → 看 error_log → 看后端日志”三步定位，不需要反复改配置试。同一个现象先确认它到底是连不上还是等太久，再动手。</p>
+<ul><li>502：Nginx 拿不到上游的有效响应。先确认后端进程在跑、端口写对、绑定地址与 proxy_pass 一致，再看 error_log 里是否有 connect() failed 或 upstream prematurely closed</li><li>504：连上了但等太久。先量接口耗时，再判断是接口慢还是 proxy_read_timeout 太小，先测再调，别直接调大超时掩盖问题</li><li>413：请求体超限，改 client_max_body_size，注意别把站点全局值放得过大</li><li>重定向跳成死循环、或后端生成的链接全是 http：缺 X-Forwarded-Proto，且框架侧要显式信任代理转发的头</li><li>上传或获取真实 IP 全是 127.0.0.1：漏了 X-Real-IP 与 X-Forwarded-For，同时框架需要开启信任代理</li><li>静态资源 404 或转发到错误 location：检查正则 location 与 ^~ 的匹配优先级，它们会抢在普通前缀匹配之前生效</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>后端自己也能监听 443，还需要 Nginx 吗？</h3><p>看是否需要它提供的那几件事：统一 80 到 443 的跳转、按域名或路径把请求分给多个后端、托管静态资源、做限流与访问日志。这些都不需要、只跑一个服务时，让应用直接对外是更省心的选择，少一个组件就少一处故障点。需要其中任何一项，就值得加上这一层。</p><h3>502 和 504 到底怎么区分？</h3><p>502 表示 Nginx 没从上游拿到有效响应，通常是上游没启动、端口或绑定地址不对、进程崩了；504 表示已经连上但等待超时，通常是接口本身慢，或 proxy_read_timeout 设得太小。它们的 error_log 关键词也不同：前者常见 connect() failed、upstream prematurely closed，后者是 timed out。先看日志关键词再动手，能省很多试错。</p><h3>后端怎么知道自己是被 HTTPS 访问的？重定向一直跳到 http 怎么办？</h3><p>在 Nginx 里传 X-Forwarded-Proto $scheme，让后端据此判断原始协议并生成绝对地址。注意很多框架默认不信任来自代理的转发头，必须先在配置里显式开启“信任代理”，否则它仍按 http 拼接重定向地址，形成来回跳的循环。</p><h3>同一台机器上跑多个服务，用一个 server 块还是多个？</h3><p>域名不同就用多个 server 块，各自写 server_name；同一个域名下按路径分给不同后端，就在一个 server 块里写多个 location。路径较多时，把公共的 proxy_set_header 提到 server 层级，location 里只留 proxy_pass，既少写也更不容易漏配。如果确实需要大量重复配置，再用 include 拆分子配置文件，别把所有东西堆在一处。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Nginx 反向代理怎么配？个人项目实战清单", "description": "面向个人开发者的 Nginx 反向代理实战清单：最小可用 server 配置、proxy_pass 四种写法路径对照表、上线前逐条检查项，以及 502/504、WebSocket 断连、上传 413 的排查顺序。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html"}</script>
+</body>
+</html>

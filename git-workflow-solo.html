@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人开发者 Git 工作流与分支规范：单人也要有章法 | 云选笔记</title>
+<meta name="description" content="单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。">
+<meta name="keywords" content="Git 工作流,分支规范,个人开发者,Git 分支策略,提交信息规范,主干式开发,版本回滚">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/git-workflow-solo.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="个人开发者 Git 工作流与分支规范：单人也要有章法">
+<meta property="og:description" content="单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>个人开发者 Git 工作流与分支规范</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>很多人一个人写代码时把 Git 当成网盘，改动全部直接推到 main，等到线上出问题才发现没有可回滚的点。本文不照搬团队那套重流程，只给个人开发者一套够用、低负担、能立刻照着做的分支规范。</p>
+
+<section>
+<h2>先说结论：个人项目用主干式就够了</h2>
+<p>一个人写代码，分支的作用只有两个：隔离风险、标记版本，不是为了做代码评审。所以流程越细越好这个直觉在这里是错的，流程越细，你自己越容易忘。</p><p>默认选主干式（trunk-based）：main 永远保持可运行状态；一个功能一个分支，分支寿命控制在两三天内；合并后立刻删除分支；发布用 tag 标记。</p><p>如果你每天都要上线，不要维护 develop 和 release 两条长分支，那只会让同一个修复要合两遍，还容易漏一遍。用 tag 加一条 main，足够清晰。</p><p>唯一要给自己加硬性要求的是：合并回 main 之前，本地至少跑通主流程和构建。没有这道自检，主干式会退化成「直接往 main 推」。</p>
+<ul><li>main 只接受能跑通的代码，它是你的生产基线</li><li>功能分支从 main 拉出，合并回 main 后马上删掉</li><li>版本靠 tag 标记，不靠分支名字标记</li><li>紧急修复也走分支，修完合回 main 再打 tag，不要直接在 main 上改</li></ul>
+
+</section>
+
+<section>
+<h2>四种常见分支模型的取舍对比</h2>
+<p>先对照你现在的项目状态选模型，别凭习惯选。单人项目的判断标准是：同时维护几个已发布版本、是否每天发布、有没有需要冻结的时间点。</p>
+
+<table><thead><tr><th>分支模型</th><th>适用场景</th><th>单人开发的代价</th></tr></thead><tbody><tr><td>主干式（trunk-based）</td><td>每天多次提交、需要随时能发布</td><td>要求每次合并前都能自测通过，对测试习惯有要求</td></tr><tr><td>简化 Git Flow（main + develop + feature）</td><td>有明确版本线、需同时维护多个已发布版本</td><td>分支多、来回合并频繁，一个人很容易记混当前在哪个分支</td></tr><tr><td>发布分支式（main + release/x.y）</td><td>集中一段时间做发布、需要冻结功能只放修复</td><td>同一个修复要合到两处，漏合是常见事故</td></tr><tr><td>GitHub Flow（功能分支 + PR）</td><td>想留讨论记录、需要强制自检清单</td><td>单人场景下 PR 主要增加操作步骤，收益有限但也可用</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>分支命名与提交信息规范</h2>
+<p>规范的目的不是好看，而是三个月后你翻历史能一眼看懂哪次改动做了什么、能不能只撤它。</p>
+<ul><li>分支命名统一为 &lt;type&gt;/&lt;简短描述&gt;，例如 feat/rate-limit、fix/order-timeout，别用 test、new1、临时 这种名字</li><li>分支活不过三天；一个功能做不完就拆成能独立合并的小步，长期分支迟早会和你自己的 main 冲突</li><li>提交信息第一行写 &lt;type&gt;(&lt;scope&gt;): &lt;做了什么&gt;，例如 fix(api): 超时后重试未生效；正文写「为什么改」，不要复述改了哪几行</li><li>type 固定用 feat、fix、refactor、docs、test、chore 几种，不要自创，否则以后没法按类型筛选</li><li>一次提交只做一件事：格式化代码和改逻辑分两次提交，否则回滚时你只能整块撤</li><li>密钥、.env、本地配置一律进 .gitignore；提交前用 git diff 亲自看一遍，不要只看 git status</li></ul>
+
+</section>
+
+<section>
+<h2>合并与发布前后的检查清单</h2>
+<p>下面这份清单可以直接当日常流程用，每一步都对应一个具体命令，不涉及任何额外工具。</p>
+<ul><li>开工前：git status 确认工作区干净，切到 main 并 git pull --rebase</li><li>开工时：git switch -c feat/xxx 从最新 main 拉分支</li><li>提交前：git diff 逐行看改动，确认没有密钥、大文件、调试代码混入</li><li>提交时：改动太杂就用 git add -p 拆成多次提交，每次只做一件事</li><li>合并前：本地跑通构建和主流程，至少跑完你自己会检查的那几项</li><li>合并后：git switch main &amp;&amp; git merge --no-ff feat/xxx（或 rebase 合并），随后 git branch -d 删除分支</li><li>发布时：打 tag 并写变更说明，例如 git tag -a v1.2.0 -m &#34;修复登录超时；新增限流&#34;</li><li>出问题时：在 main 上用 git revert 生成一个新提交来抵消，不要在共享历史上 reset --hard 后强推</li><li>每周固定一次：git branch --merged 看哪些分支已经合并但还没删，顺手清理</li></ul>
+
+</section>
+
+<section>
+<h2>回滚和备份：给自己留后路</h2>
+<p>个人开发者最大的风险是每次改动都只有一个状态，出事时无法比较。tag 和备份分支的成本几乎为零，值得养成习惯。</p><p>回滚只用两种手段：revert 用于已经推送到远端的提交，它会产生一条新提交、历史线性向前；reset 只用于本地还没推送的提交，一旦强推过，远端历史就变样了，之后自己也说不清哪天改了什么。</p><p>版本号建议用语义化写法 v主.次.修订，tag 说明里写清这次改了哪些用户可见行为，别只写「更新」。</p><p>大改动之前先打一个备份分支或 tag，比如 backup/before-refactor，做完再删。这不是多余动作，而是给自己留一条能立刻回到昨天的路。</p><p>rebase 只在自己尚未推送的功能分支上用，别去 rebase main。合并回主干后用普通 merge，保留一次合并记录，方便定位版本。</p>
+
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>一个人开发，真的需要分支吗？直接改 main 不行吗？</h3><p>可以，但代价是每次改动都直接覆盖生产基线，出问题时只能靠记忆去撤销。分支的成本只是多敲一行命令，换来的是「随时能回退到上一个能跑的状态」。折中做法是：改动小且低风险时直接改 main，涉及数据结构、依赖升级、核心逻辑时一定开分支。</p><h3>revert 和 reset 到底该用哪个？</h3><p>看这个提交有没有推送到远端。已经推送的，用 git revert 生成反向提交，历史保持完整可追溯；只存在于本地、还没推送的，可以用 git reset 调整提交历史。强推（push --force）到主分支是最危险的操作，个人项目也建议完全避免。</p><h3>提交信息写错，或者漏提交文件了怎么办？</h3><p>还没推送时都很好补救：漏了文件就补一次提交或用 git commit --amend 合进去；信息写错就 git commit --amend 改第一行。已经推送的，用一次新提交如实说明即可，不要在别人的历史里强行改写；个人项目即使只有你自己，乱改历史也会让后续排查变困难。</p><h3>分支合并后要不要保留？</h3><p>不保留。合并完立刻 git branch -d 删除，长期积累的分支会让你分不清哪些还有用。需要用历史版本时用 tag 或 git log --graph 查提交记录，分支名不是版本号。定期用 git branch --merged 扫一遍已合并但未删除的分支即可。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "个人开发者 Git 工作流与分支规范：单人也要有章法", "description": "单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/git-workflow-solo.html"}</script>
+</body>
+</html>

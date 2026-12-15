@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新服务器上线前必做的 Linux 安全加固清单 | 云选笔记</title>
+<meta name="description" content="面向个人开发者的 Linux 服务器上线前安全加固清单：SSH 加固、账号权限最小化、防火墙默认拒绝、自动安全更新与日志审计，附对比表格和上线前自查清单。">
+<meta name="keywords" content="Linux安全加固,服务器上线安全检查,SSH加固,防火墙配置,最小权限原则,服务器安全基线,自动安全更新">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/linux-security-hardening.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="新服务器上线前必做的 Linux 安全加固清单">
+<meta property="og:description" content="面向个人开发者的 Linux 服务器上线前安全加固清单：SSH 加固、账号权限最小化、防火墙默认拒绝、自动安全更新与日志审计，附对比表格和上线前自查清单。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>新服务器上线前的 Linux 安全加固清单</h1>
+<p class="meta">更新于 2026-12-15</p>
+<p>很多人第一次把项目部署到新服务器，装好环境、跑通服务就急着上线，SSH 默认端口、root 直接登录、防火墙全开、系统补丁没打——这些默认状态恰恰是风险最大的地方。本文给一份按顺序执行的加固清单，照着做，半小时内把攻击面降到合理水平。</p>
+
+<section>
+<h2>先说结论</h2>
+<p>加固顺序应当是：先保证自己能进去（留好退路），再关闭入口（SSH、防火墙），然后收紧身份（账号、sudo、密钥），最后建立可观测性（日志、告警、更新）。顺序反了，最直接的后果就是把自己锁在服务器外面。</p><p>不要追求一次到位的大而全脚本。个人开发者的服务器通常只有一个业务、几个账号，把下面几件事做到位，就能排除绝大多数真实事故：禁用密码登录、禁止 root 远程登录、防火墙默认拒绝、开启系统安全更新、日志留得住且有人看。</p>
+
+
+</section>
+
+<section>
+<h2>SSH 加固：最容易出事的第一道门</h2>
+
+<ul><li>sshd_config 设置 PermitRootLogin no，改用普通用户配合 sudo 提权，而不是 root 直接登录。</li><li>设置 PasswordAuthentication no，只允许密钥登录；部署前确认公钥已写入 ~/.ssh/authorized_keys，文件权限 600、.ssh 目录 700。</li><li>修改默认端口只能减少扫描噪音，不能当作安全手段；真正起作用的是密钥登录加防火墙白名单。</li><li>用 AllowUsers 或 AllowGroups 明确白名单，只放行需要登录的账号，别默认放开全部系统用户。</li><li>关掉 X11Forwarding、PermitEmptyPasswords，设置 MaxAuthTries 3-5、LoginGraceTime 30，压缩暴力尝试窗口。</li><li>改完先执行 sshd -t 校验语法，再 reload；改之前不要退出当前会话，另开一个终端验证新连接能登录，确认无误后再关闭旧会话。</li><li>可选加 fail2ban 或调整 MaxStartups 缓解暴力尝试，但先把自己的常用 IP 加入白名单，避免给自己封禁。</li></ul>
+
+</section>
+
+<section>
+<h2>账号、权限与 sudo：把最小权限做到位</h2>
+<p>个人环境最常见的问题是所有服务都跑在 root 下，或者给每个工具建一个 sudo 全权限用户。按角色分层、能不用登录用户就不用，是成本最低的一层防护。</p>
+
+<table><thead><tr><th>对象</th><th>默认状态的风险</th><th>建议设置</th></tr></thead><tbody><tr><td>root 账号</td><td>暴露在公网暴力尝试下，密码或密钥泄露即全盘失守</td><td>禁止远程登录，仅在需要时通过 sudo 或本地控制台提权</td></tr><tr><td>登录用户</td><td>多人共用账号无法追责，弱密码易被撞库</td><td>一人一账号，全部密钥登录，按需加入 sudo/wheel 组</td></tr><tr><td>服务运行用户</td><td>业务进程被入侵后直接拿到高权限</td><td>每个服务建独立系统用户，shell 设为 nologin，只给必要目录读写权</td></tr><tr><td>sudo 权限</td><td>NOPASSWD 配 ALL 等于人人都是 root</td><td>sudoers 里按命令授权，保留日志，一律用 visudo 编辑避免语法错误</td></tr><tr><td>文件权限</td><td>authorized_keys、.env、私钥被同机其他用户读取</td><td>私钥 600、.ssh 目录 700、敏感配置 600 并归属服务用户</td></tr><tr><td>默认与系统账户</td><td>自带账户未清理，存在无密码或可登录账户</td><td>检查 /etc/passwd 与 /etc/shadow，用 usermod -L 锁定无用系统账户</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>防火墙与端口暴露：默认拒绝，按需放行</h2>
+
+<ul><li>先把入站策略设为默认拒绝、出站允许，再逐条放行必要端口（SSH 端口、80/443、业务所需端口）。</li><li>ufw、firewalld 与实例侧安全组可能同时生效，实际放行的是交集；改完立刻从外部机器验证端口是否可达，不要只信本地 status 输出。</li><li>数据库、Redis、管理后台、管理面板和容器管理端口绝不暴露公网；只监听 127.0.0.1 或走内网/隧道访问。</li><li>注意 Docker 会自行插入 iptables 规则，映射到 0.0.0.0 的容器端口可能绕过 ufw；需要显式绑定 127.0.0.1，或在 DOCKER-USER 链上做限制。</li><li>上线前用外部视角扫一遍端口（如从另一台机器 nmap -p- 目标），确认只开放了预期端口。</li><li>如果服务器开了 IPv6，策略要与 IPv4 保持一致，否则防火墙等于只关了一半。</li></ul>
+
+</section>
+
+<section>
+<h2>补丁、日志与上线前自查表</h2>
+
+<ul><li>开启 unattended-upgrades 一类自动更新，只自动安装安全更新，重启窗口自己安排并确认已生效。</li><li>配置 chrony 或 systemd-timesyncd 做时间同步；时间不准会导致日志对不上、证书校验失败、审计失去意义。</li><li>保证 journald 日志持久化（Storage=persistent）并设置保留周期与磁盘上限，否则重启后现场全丢。</li><li>为 SSH 登录失败、SSH 新成功登录配置告警；用 journald 规则、fail2ban 邮件或简单脚本都行，关键是有人看。</li><li>备份要覆盖 /etc、数据库和密钥，并且定期做一次恢复演练；只备份不验证等于没备份。</li><li>上线前跑一遍自查命令：who、ss -tulpn、last、systemctl list-unit-files --state=enabled，确认识别出的监听端口和自启服务都是自己认识的。</li></ul>
+
+</section>
+
+
+<section>
+<h2>常见问题</h2>
+<h3>改 SSH 配置会不会把自己锁在服务器外面？</h3><p>会，而且这是最常见的翻车方式。做法是：保留当前已登录的会话不要断开，用 sshd -t 校验语法后再 reload，另开一个终端用新配置登录验证，确认成功再退出旧会话。同时确认实例提供本地控制台或救援方式，作为最坏情况下的退路；改配置前先备份 sshd_config。</p><h3>把 SSH 端口改成小众端口有必要吗？</h3><p>能减少扫描日志噪音，但它不是安全措施，扫描器照样能找到。真正起作用的是密钥登录、账号白名单和防火墙限制。如果确实要改，记得同步更新防火墙规则和所有依赖该端口的脚本、CI 配置，否则只会给自己制造故障。</p><h3>Debian 系和 RHEL 系发行版的加固命令不一样怎么办？</h3><p>思路完全一致，只是工具名不同：防火墙分别是 ufw 和 firewalld，自动更新分别是 unattended-upgrades 和 dnf-automatic，sudo 组分别是 sudo 和 wheel，登录失败封禁可用 fail2ban 统一处理。先把清单里的目标写清楚，再查本机对应工具即可，不用背两套方案。</p><h3>个人开发者的单机服务器有必要装 fail2ban 和审计工具吗？</h3><p>看暴露面。SSH 对公网开放、又没有 IP 白名单时，fail2ban 值得装；如果只允许固定 IP 或通过跳板机访问，收益有限，可以把精力放在日志保留和告警上。无论装不装，先确认已禁用密码登录，这一步的收益远大于后续任何附加工具。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "新服务器上线前必做的 Linux 安全加固清单", "description": "面向个人开发者的 Linux 服务器上线前安全加固清单：SSH 加固、账号权限最小化、防火墙默认拒绝、自动安全更新与日志审计，附对比表格和上线前自查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/linux-security-hardening.html"}</script>
+</body>
+</html>
