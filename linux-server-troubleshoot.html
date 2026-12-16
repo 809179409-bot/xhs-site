@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>服务器变慢磁盘满CPU高？Linux排查命令清单 | 云选笔记</title>
+<title>服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住 | 云选笔记</title>
 <meta name="description" content="服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。">
 <meta name="keywords" content="Linux 排查命令,服务器变慢排查,磁盘满 du lsof,CPU 占用高定位,Linux 性能诊断,负载高原因,Linux 运维命令">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_diagram.png">
 <meta property="og:type" content="article">
-<meta property="og:title" content="服务器变慢磁盘满CPU高？Linux排查命令清单">
+<meta property="og:title" content="服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住">
 <meta property="og:description" content="服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
@@ -48,10 +48,10 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="wrap">
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
-<h1>服务器卡、磁盘满、CPU高：Linux排查清单</h1>
+<h1>服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>服务器访问变慢、磁盘突然写满、CPU 一直跑满——这三种情况占了个人项目故障的大半。下面这份清单按“先看整体负载、再抓具体进程、最后查文件和磁盘”的顺序排好，每条命令后面写着该看哪个数字、什么算异常，照着执行一遍就能把范围缩小到一两个进程或几个文件。</p>
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_diagram.png" alt="服务器卡、磁盘满、CPU高：Linux排查清单 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_diagram.png" alt="服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论：三条命令就能缩小范围</h2>
@@ -99,12 +99,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目实战清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：用一份配置管理多容器项目</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书申请与自动续期全流程</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">MySQL 自动备份与恢复：个人项目最小可用方案</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：一份配置管理多容器项目（带实战示例）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "服务器变慢磁盘满CPU高？Linux排查命令清单", "description": "服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html", "image": "https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "top 里的 %CPU 加起来超过 100%，是不是说明 CPU 超载了？", "acceptedAnswer": {"@type": "Answer", "text": "不一定。top 默认按单个核来计算，一个线程跑满就是一个 100%，4 核全满会看到 400%。判断是否真的超载，要看 load 与 nproc 核数的比值，以及 vmstat 里 r 列（运行队列长度）是否长期大于核数，单看百分比容易误判。"}}, {"@type": "Question", "name": "磁盘满了，du 却找不到大文件，该怎么查？", "acceptedAnswer": {"@type": "Answer", "text": "按三步走：df -i 看是否 inode 耗尽（大量小文件、会话文件常见）；lsof +L1 或 lsof | grep deleted 看是否有进程持有已删除文件的句柄，有就重启该进程或清空句柄；最后确认挂载点没有被上层目录覆盖导致 du 统计口径不同，用 du -xh --max-depth=1 / 从根逐层下钻重新定位。"}}, {"@type": "Question", "name": "load average 很高，但 CPU 使用率很低，是什么原因？", "acceptedAnswer": {"@type": "Answer", "text": "典型原因是进程处于 D（不可中断睡眠）状态，卡在磁盘 IO、NFS、FUSE 或驱动层，这类任务会计入负载统计但不消耗 CPU。用 ps -eo pid,stat,wchan:30,cmd 找 D 状态进程，再结合 iostat、dmesg 确认是否有磁盘报错、挂载卡住或磁盘降级。"}}, {"@type": "Question", "name": "排查时可以直接 kill -9 掉异常进程吗？", "acceptedAnswer": {"@type": "Answer", "text": "不建议作为第一步。先保存 PID、命令行和当时的资源输出，再发 kill（SIGTERM）让其优雅退出；确认是卡死的无害任务再用 kill -9。数据库、消息队列类进程被强杀可能带来数据不一致或长时间恢复。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住", "description": "服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html", "image": "https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "top 里的 %CPU 加起来超过 100%，是不是说明 CPU 超载了？", "acceptedAnswer": {"@type": "Answer", "text": "不一定。top 默认按单个核来计算，一个线程跑满就是一个 100%，4 核全满会看到 400%。判断是否真的超载，要看 load 与 nproc 核数的比值，以及 vmstat 里 r 列（运行队列长度）是否长期大于核数，单看百分比容易误判。"}}, {"@type": "Question", "name": "磁盘满了，du 却找不到大文件，该怎么查？", "acceptedAnswer": {"@type": "Answer", "text": "按三步走：df -i 看是否 inode 耗尽（大量小文件、会话文件常见）；lsof +L1 或 lsof | grep deleted 看是否有进程持有已删除文件的句柄，有就重启该进程或清空句柄；最后确认挂载点没有被上层目录覆盖导致 du 统计口径不同，用 du -xh --max-depth=1 / 从根逐层下钻重新定位。"}}, {"@type": "Question", "name": "load average 很高，但 CPU 使用率很低，是什么原因？", "acceptedAnswer": {"@type": "Answer", "text": "典型原因是进程处于 D（不可中断睡眠）状态，卡在磁盘 IO、NFS、FUSE 或驱动层，这类任务会计入负载统计但不消耗 CPU。用 ps -eo pid,stat,wchan:30,cmd 找 D 状态进程，再结合 iostat、dmesg 确认是否有磁盘报错、挂载卡住或磁盘降级。"}}, {"@type": "Question", "name": "排查时可以直接 kill -9 掉异常进程吗？", "acceptedAnswer": {"@type": "Answer", "text": "不建议作为第一步。先保存 PID、命令行和当时的资源输出，再发 kill（SIGTERM）让其优雅退出；确认是卡死的无害任务再用 kill -9。数据库、消息队列类进程被强杀可能带来数据不一致或长时间恢复。"}}]}]}</script>
 </body>
 </html>

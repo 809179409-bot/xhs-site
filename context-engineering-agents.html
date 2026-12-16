@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>上下文工程入门：给 AI Agent 做好规则、记忆和检索 | 云选笔记</title>
+<title>上下文工程入门：给 AI Agent 设计规则、记忆与检索（2026 实战） | 云选笔记</title>
 <meta name="description" content="拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。">
 <meta name="keywords" content="上下文工程,AI Agent 开发,提示词工程,Agent 记忆设计,RAG 检索优化,上下文窗口管理,LLM 应用开发">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/context-engineering-agents.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_diagram.png">
 <meta property="og:type" content="article">
-<meta property="og:title" content="上下文工程入门：给 AI Agent 做好规则、记忆和检索">
+<meta property="og:title" content="上下文工程入门：给 AI Agent 设计规则、记忆与检索（2026 实战）">
 <meta property="og:description" content="拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
@@ -48,10 +48,10 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="wrap">
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
-<h1>给 AI Agent 做好规则、记忆与检索</h1>
+<h1>上下文工程入门：给 AI Agent 设计规则、记忆与检索（2026 实战）</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>Agent 能跑起来之后，问题往往出在上下文：规则散落在代码各处，记忆只存不取，检索召回一堆无关片段，窗口一满就崩。这篇把上下文工程拆成规则、记忆、检索三层，给你能直接照着改的结构和判断标准。</p>
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_diagram.png" alt="给 AI Agent 做好规则、记忆与检索 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_diagram.png" alt="上下文工程入门：给 AI Agent 设计规则、记忆与检索（2026 实战） 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -231,12 +231,12 @@ print(&#39;问「怎么发起申请」：①把「发起申请」切成两半，
 
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/ai-coding-agent-workflow.html">命令行 AI 编程助手真实项目 5 条工作流</a></li><li><a href="https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html">AI写完代码怎么上线：从生成到部署的工程闭环</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/ai-coding-agent-workflow.html">命令行 AI 编程助手实战：5 条真实项目工作流（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html">AI 写完代码怎么上线？从生成到部署的完整工程闭环（含检查清单）</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "上下文工程入门：给 AI Agent 做好规则、记忆和检索", "description": "拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/context-engineering-agents.html", "image": "https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "规则、记忆、检索都要做吗，个人项目先做哪个？", "acceptedAnswer": {"@type": "Answer", "text": "规则层先做，它是成本最低、收益最直接的一层：一份分块的 system prompt 加固定输出格式，通常能解决一大半不一致的问题。检索层第二，只在确实有外部资料要查时才做。记忆层最后，它最容易被过度设计，也最容易带来隐蔽缺陷。没有跨会话需求的项目，完全可以不做长期记忆，只保留会话摘要。"}}, {"@type": "Question", "name": "上下文填得越满，效果越好吗？", "acceptedAnswer": {"@type": "Answer", "text": "通常相反。窗口越大，噪声越多，模型对中段内容的注意力越弱。判断标准很直接：把某一段内容删掉，看任务成功率是否下降；不下降，就说明这段不该放进来。同时用固定比例分配预算，避免某次检索结果把窗口占满、挤掉规则。"}}, {"@type": "Question", "name": "怎么判断改对了没有？", "acceptedAnswer": {"@type": "Answer", "text": "建一个 20-50 条真实输入的小测评集，覆盖正常案例、边界案例和历史失败案例，每次改规则、切块或记忆逻辑都跑一遍，看任务完成率和人工抽检的格式合规率。有对比才有结论，凭感觉调提示词通常是在原地打转，而且改好一处、坏掉另一处。"}}, {"@type": "Question", "name": "记忆一定要用向量数据库吗？", "acceptedAnswer": {"@type": "Answer", "text": "不一定。几百条以内用 JSON 文件按类型分表、按时间排序、加简单关键词过滤就够，排查时能直接读内容。只有出现按语义召回的需求、条目上千、并且需要处理多来源冲突合并时，引入向量检索才划算。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "上下文工程入门：给 AI Agent 设计规则、记忆与检索（2026 实战）", "description": "拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/context-engineering-agents.html", "image": "https://809179409-bot.github.io/xhs-site/img/context-engineering-agents_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "规则、记忆、检索都要做吗，个人项目先做哪个？", "acceptedAnswer": {"@type": "Answer", "text": "规则层先做，它是成本最低、收益最直接的一层：一份分块的 system prompt 加固定输出格式，通常能解决一大半不一致的问题。检索层第二，只在确实有外部资料要查时才做。记忆层最后，它最容易被过度设计，也最容易带来隐蔽缺陷。没有跨会话需求的项目，完全可以不做长期记忆，只保留会话摘要。"}}, {"@type": "Question", "name": "上下文填得越满，效果越好吗？", "acceptedAnswer": {"@type": "Answer", "text": "通常相反。窗口越大，噪声越多，模型对中段内容的注意力越弱。判断标准很直接：把某一段内容删掉，看任务成功率是否下降；不下降，就说明这段不该放进来。同时用固定比例分配预算，避免某次检索结果把窗口占满、挤掉规则。"}}, {"@type": "Question", "name": "怎么判断改对了没有？", "acceptedAnswer": {"@type": "Answer", "text": "建一个 20-50 条真实输入的小测评集，覆盖正常案例、边界案例和历史失败案例，每次改规则、切块或记忆逻辑都跑一遍，看任务完成率和人工抽检的格式合规率。有对比才有结论，凭感觉调提示词通常是在原地打转，而且改好一处、坏掉另一处。"}}, {"@type": "Question", "name": "记忆一定要用向量数据库吗？", "acceptedAnswer": {"@type": "Answer", "text": "不一定。几百条以内用 JSON 文件按类型分表、按时间排序、加简单关键词过滤就够，排查时能直接读内容。只有出现按语义召回的需求、条目上千、并且需要处理多来源冲突合并时，引入向量检索才划算。"}}]}]}</script>
 </body>
 </html>

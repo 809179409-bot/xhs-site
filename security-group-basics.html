@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>云服务器安全组怎么配？个人开发者最小开放端口清单 | 云选笔记</title>
+<title>云服务器安全组怎么配？个人开发者最小开放端口清单（避坑） | 云选笔记</title>
 <meta name="description" content="面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、配置检查清单和连不上时的排查顺序。">
 <meta name="keywords" content="云服务器安全组,最小开放端口,安全组配置,22端口,443端口,防火墙规则,个人开发者">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/security-group-basics.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/security-group-basics_diagram.png">
 <meta property="og:type" content="article">
-<meta property="og:title" content="云服务器安全组怎么配？个人开发者最小开放端口清单">
+<meta property="og:title" content="云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）">
 <meta property="og:description" content="面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、配置检查清单和连不上时的排查顺序。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
@@ -48,10 +48,10 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="wrap">
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
-<h1>安全组最小开放端口清单</h1>
+<h1>云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）</h1>
 <p class="meta">更新于 2026-12-14</p>
 <p>买了云服务器，安全组里一堆规则看不懂，索性全放开；或者只留了个 22，结果网站打不开。这两种都常见。这篇只讲一件事：个人开发者的机器，入方向到底该放行哪些端口、源地址怎么写、改完怎么验证，以及连不上时按什么顺序排查。</p>
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/security-group-basics_diagram.png" alt="安全组最小开放端口清单 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/security-group-basics_diagram.png" alt="云服务器安全组怎么配？个人开发者最小开放端口清单（避坑） 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论：三个端口起步</h2>
@@ -101,12 +101,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问？日访问量估算公式与瓶颈分析（2026）</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器安全组怎么配？个人开发者最小开放端口清单", "description": "面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、配置检查清单和连不上时的排查顺序。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/security-group-basics.html", "image": "https://809179409-bot.github.io/xhs-site/img/security-group-basics_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "改安全组把自己锁在外面了，怎么救？", "acceptedAnswer": {"@type": "Answer", "text": "用云控制台提供的 VNC 或网页远程连接登录（这条路不走 SSH，不受安全组影响），进去把规则改回来；实在不行提交工单让厂商临时放行，部分厂商还有安全组回滚功能。预防方法只有一个：永远先加新规则、验证通过，再删旧规则。"}}, {"@type": "Question", "name": "只开 443、不开 80 行不行？", "acceptedAnswer": {"@type": "Answer", "text": "纯 HTTPS 站点可以。但要注意两点：一是 Let's Encrypt 的 HTTP-01 验证需要 80 可达，否则得改用 DNS-01；二是用户手输域名时浏览器会先访问 80，没开 80 的表现是连接超时，而不是自动跳转到 https。介意体验的话就把 80 开着，只做 301 跳转。"}}, {"@type": "Question", "name": "安全组放行了端口还是不通，最常见的原因是什么？", "acceptedAnswer": {"@type": "Answer", "text": "三个高频原因：系统防火墙没同步放行；服务只监听 127.0.0.1；规则里把源地址写成了固定 IP，而你的出口 IP 已经变了。按上面从外到内的顺序逐层排查，基本十分钟内能定位。"}}, {"@type": "Question", "name": "数据库端口开 0.0.0.0/0 但设了强密码，安全吗？", "acceptedAnswer": {"@type": "Answer", "text": "不安全。公网扫描是全端口常态，暴露几分钟就可能被撞库，Redis、MongoDB 这类默认无认证的服务更是直接失守。正确做法是数据库只监听内网或 127.0.0.1，本地通过 SSH 隧道访问；确有公网需求时，至少限制源地址为固定 IP，并开启 TLS。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）", "description": "面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、配置检查清单和连不上时的排查顺序。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/security-group-basics.html", "image": "https://809179409-bot.github.io/xhs-site/img/security-group-basics_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "改安全组把自己锁在外面了，怎么救？", "acceptedAnswer": {"@type": "Answer", "text": "用云控制台提供的 VNC 或网页远程连接登录（这条路不走 SSH，不受安全组影响），进去把规则改回来；实在不行提交工单让厂商临时放行，部分厂商还有安全组回滚功能。预防方法只有一个：永远先加新规则、验证通过，再删旧规则。"}}, {"@type": "Question", "name": "只开 443、不开 80 行不行？", "acceptedAnswer": {"@type": "Answer", "text": "纯 HTTPS 站点可以。但要注意两点：一是 Let's Encrypt 的 HTTP-01 验证需要 80 可达，否则得改用 DNS-01；二是用户手输域名时浏览器会先访问 80，没开 80 的表现是连接超时，而不是自动跳转到 https。介意体验的话就把 80 开着，只做 301 跳转。"}}, {"@type": "Question", "name": "安全组放行了端口还是不通，最常见的原因是什么？", "acceptedAnswer": {"@type": "Answer", "text": "三个高频原因：系统防火墙没同步放行；服务只监听 127.0.0.1；规则里把源地址写成了固定 IP，而你的出口 IP 已经变了。按上面从外到内的顺序逐层排查，基本十分钟内能定位。"}}, {"@type": "Question", "name": "数据库端口开 0.0.0.0/0 但设了强密码，安全吗？", "acceptedAnswer": {"@type": "Answer", "text": "不安全。公网扫描是全端口常态，暴露几分钟就可能被撞库，Redis、MongoDB 这类默认无认证的服务更是直接失守。正确做法是数据库只监听内网或 127.0.0.1，本地通过 SSH 隧道访问；确有公网需求时，至少限制源地址为固定 IP，并开启 TLS。"}}]}]}</script>
 </body>
 </html>

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>个人网站 HTTPS 证书申请与自动续期全流程 | 云选笔记</title>
+<title>个人网站 HTTPS 证书怎么申请？自动续期全流程（2026） | 云选笔记</title>
 <meta name="description" content="面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。">
 <meta name="keywords" content="HTTPS证书申请,证书自动续期,ACME客户端,DNS-01验证,证书到期监控,个人网站HTTPS,免费DV证书">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/https-certificate-guide_diagram.png">
 <meta property="og:type" content="article">
-<meta property="og:title" content="个人网站 HTTPS 证书申请与自动续期全流程">
+<meta property="og:title" content="个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）">
 <meta property="og:description" content="面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
@@ -48,10 +48,10 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="wrap">
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
-<h1>个人网站 HTTPS 证书申请与自动续期</h1>
+<h1>个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>个人网站最容易出问题的地方之一不是代码而是证书：申请时卡在验证不通过，续期时忘了跑脚本，某天浏览器突然报不安全。下面按“选择方式、获取证书、配置自动续期、上线检查”四步讲清楚，照着做就能长期免维护。</p>
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/https-certificate-guide_diagram.png" alt="个人网站 HTTPS 证书申请与自动续期 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/https-certificate-guide_diagram.png" alt="个人网站 HTTPS 证书怎么申请？自动续期全流程（2026） 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -99,12 +99,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目实战清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：用一份配置管理多容器项目</a></li><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢磁盘满CPU高？Linux排查命令清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">MySQL 自动备份与恢复：个人项目最小可用方案</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：一份配置管理多容器项目（带实战示例）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人网站 HTTPS 证书申请与自动续期全流程", "description": "面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/https-certificate-guide.html", "image": "https://809179409-bot.github.io/xhs-site/img/https-certificate-guide_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么 ACME 验证总是失败？", "acceptedAnswer": {"@type": "Answer", "text": "常见原因有三类：解析未生效或仍指向旧 IP；80 端口被安全组、防火墙或 CDN 拦截；重定向规则把 /.well-known/acme-challenge/ 也重定向到了其他路径。用另一台外网机器 curl 一下验证 URL，能很快定位是哪一层的问题。"}}, {"@type": "Question", "name": "直接申请泛域名证书是不是更省事？", "acceptedAnswer": {"@type": "Answer", "text": "泛域名能覆盖同一级的所有子域名，但只能用 DNS-01 验证，意味着要把 DNS 服务商的 API 凭证交给客户端，且泛域名不覆盖二级以下（例如 a.b.example.com）。子域名固定且不多时，逐个签发反而更安全、更好排查。"}}, {"@type": "Question", "name": "证书没过期，浏览器却提示不安全，是什么原因？", "acceptedAnswer": {"@type": "Answer", "text": "多数是四类问题：页面混合内容、证书链不完整、域名不匹配（只签了 example.com 却用 www.example.com 访问），或者服务器系统时间错误。先看浏览器开发者工具的 Security 面板报错信息，再对应排查。"}}, {"@type": "Question", "name": "需要每年手动重新申请一次吗？", "acceptedAnswer": {"@type": "Answer", "text": "不需要。把自动续期、服务重载和到期监控配好，有效期较短的证书会自动反复轮换。你真正需要人工介入的节点是：换服务器、换 DNS 服务商、新增域名这三类变更后复核一次。证书有效期与限流规则以 CA 官网为准。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）", "description": "面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/https-certificate-guide.html", "image": "https://809179409-bot.github.io/xhs-site/img/https-certificate-guide_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么 ACME 验证总是失败？", "acceptedAnswer": {"@type": "Answer", "text": "常见原因有三类：解析未生效或仍指向旧 IP；80 端口被安全组、防火墙或 CDN 拦截；重定向规则把 /.well-known/acme-challenge/ 也重定向到了其他路径。用另一台外网机器 curl 一下验证 URL，能很快定位是哪一层的问题。"}}, {"@type": "Question", "name": "直接申请泛域名证书是不是更省事？", "acceptedAnswer": {"@type": "Answer", "text": "泛域名能覆盖同一级的所有子域名，但只能用 DNS-01 验证，意味着要把 DNS 服务商的 API 凭证交给客户端，且泛域名不覆盖二级以下（例如 a.b.example.com）。子域名固定且不多时，逐个签发反而更安全、更好排查。"}}, {"@type": "Question", "name": "证书没过期，浏览器却提示不安全，是什么原因？", "acceptedAnswer": {"@type": "Answer", "text": "多数是四类问题：页面混合内容、证书链不完整、域名不匹配（只签了 example.com 却用 www.example.com 访问），或者服务器系统时间错误。先看浏览器开发者工具的 Security 面板报错信息，再对应排查。"}}, {"@type": "Question", "name": "需要每年手动重新申请一次吗？", "acceptedAnswer": {"@type": "Answer", "text": "不需要。把自动续期、服务重载和到期监控配好，有效期较短的证书会自动反复轮换。你真正需要人工介入的节点是：换服务器、换 DNS 服务商、新增域名这三类变更后复核一次。证书有效期与限流规则以 CA 官网为准。"}}]}]}</script>
 </body>
 </html>

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>用 journald 和 logrotate 管好服务器日志 | 云选笔记</title>
+<title>journald 与 logrotate：服务器日志管理实用清单 | 云选笔记</title>
 <meta name="description" content="讲清 journald 与 logrotate 的分工：journalctl 查询、持久化与容量限制、日志轮转策略和常见坑，给个人开发者一份可直接照做的服务器日志管理清单。">
 <meta name="keywords" content="journald,journalctl,logrotate,日志轮转,Linux 日志管理,服务器日志清理,日志切割">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/log-management-basics.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/log-management-basics_diagram.png">
 <meta property="og:type" content="article">
-<meta property="og:title" content="用 journald 和 logrotate 管好服务器日志">
+<meta property="og:title" content="journald 与 logrotate：服务器日志管理实用清单">
 <meta property="og:description" content="讲清 journald 与 logrotate 的分工：journalctl 查询、持久化与容量限制、日志轮转策略和常见坑，给个人开发者一份可直接照做的服务器日志管理清单。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
@@ -48,10 +48,10 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="wrap">
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
-<h1>journald 与 logrotate 日志管理</h1>
+<h1>journald 与 logrotate：服务器日志管理实用清单</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>服务器磁盘被日志撑满、journalctl 翻不到昨天的记录、日志文件涨到几个 G 却没人轮转，这些都是默认配置留下的坑。下面按 journald 和 logrotate 两条线，把配置项、判断标准和检查清单一次讲清，照着改就行。</p>
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/log-management-basics_diagram.png" alt="journald 与 logrotate 日志管理 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/log-management-basics_diagram.png" alt="journald 与 logrotate：服务器日志管理实用清单 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -99,12 +99,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目实战清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：用一份配置管理多容器项目</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书申请与自动续期全流程</a></li><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢磁盘满CPU高？Linux排查命令清单</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：一份配置管理多容器项目（带实战示例）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "用 journald 和 logrotate 管好服务器日志", "description": "讲清 journald 与 logrotate 的分工：journalctl 查询、持久化与容量限制、日志轮转策略和常见坑，给个人开发者一份可直接照做的服务器日志管理清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/log-management-basics.html", "image": "https://809179409-bot.github.io/xhs-site/img/log-management-basics_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "已经用了 journald，还需要 logrotate 吗？", "acceptedAnswer": {"@type": "Answer", "text": "看日志落在哪。系统服务日志被 journald 采集，由它自己按容量上限回收，这部分不需要 logrotate。但应用自己写的文件（如 Web 服务的 access.log、业务追加到 /var/log/app/ 的日志），以及通过 ForwardToSyslog 转发出来的文本日志，仍然要 logrotate 切分和删除。反过来，用 logrotate 去切 .journal 二进制文件没有意义。"}}, {"@type": "Question", "name": "直接用 rm 删除日志文件，为什么磁盘空间没释放？", "acceptedAnswer": {"@type": "Answer", "text": "进程还持有这个文件的描述符，rm 只删掉了目录项，inode 依然存在，进程继续往这个看不见的文件里写，df 看到的占用不会下降。要清空用 truncate -s 0 或 : > 文件；要轮转就交给 logrotate，并在 postrotate 里确认通知了进程重开文件。"}}, {"@type": "Question", "name": "改了 /etc/logrotate.d/ 的配置，为什么没有立刻生效？", "acceptedAnswer": {"@type": "Answer", "text": "按顺序查：触发方式是 cron.daily 还是 logrotate.timer，通常一天只跑一次；配置文件是否对组或其他用户可写（会被静默忽略）；时间条件与 size 条件是否冲突；state 文件是否已经记录了本周期已轮转。用 logrotate -d 看干跑决策，必要时 logrotate -f 强制验证一次。"}}, {"@type": "Question", "name": "journalctl 看不到某个服务的日志怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "先确认该服务的输出是不是走 stdout/stderr：如果配置了 StandardOutput=file 或应用自己重定向到了文件，就不会进 journal。再确认当前用户是否在 systemd-journal 组或用的是 root。最后检查容量上限，日志可能因为达到 SystemMaxUse 已被清理，用 journalctl --disk-usage 和 journald.conf 里的值对照，并把查询时间范围放宽再看。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "journald 与 logrotate：服务器日志管理实用清单", "description": "讲清 journald 与 logrotate 的分工：journalctl 查询、持久化与容量限制、日志轮转策略和常见坑，给个人开发者一份可直接照做的服务器日志管理清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/log-management-basics.html", "image": "https://809179409-bot.github.io/xhs-site/img/log-management-basics_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "已经用了 journald，还需要 logrotate 吗？", "acceptedAnswer": {"@type": "Answer", "text": "看日志落在哪。系统服务日志被 journald 采集，由它自己按容量上限回收，这部分不需要 logrotate。但应用自己写的文件（如 Web 服务的 access.log、业务追加到 /var/log/app/ 的日志），以及通过 ForwardToSyslog 转发出来的文本日志，仍然要 logrotate 切分和删除。反过来，用 logrotate 去切 .journal 二进制文件没有意义。"}}, {"@type": "Question", "name": "直接用 rm 删除日志文件，为什么磁盘空间没释放？", "acceptedAnswer": {"@type": "Answer", "text": "进程还持有这个文件的描述符，rm 只删掉了目录项，inode 依然存在，进程继续往这个看不见的文件里写，df 看到的占用不会下降。要清空用 truncate -s 0 或 : > 文件；要轮转就交给 logrotate，并在 postrotate 里确认通知了进程重开文件。"}}, {"@type": "Question", "name": "改了 /etc/logrotate.d/ 的配置，为什么没有立刻生效？", "acceptedAnswer": {"@type": "Answer", "text": "按顺序查：触发方式是 cron.daily 还是 logrotate.timer，通常一天只跑一次；配置文件是否对组或其他用户可写（会被静默忽略）；时间条件与 size 条件是否冲突；state 文件是否已经记录了本周期已轮转。用 logrotate -d 看干跑决策，必要时 logrotate -f 强制验证一次。"}}, {"@type": "Question", "name": "journalctl 看不到某个服务的日志怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "先确认该服务的输出是不是走 stdout/stderr：如果配置了 StandardOutput=file 或应用自己重定向到了文件，就不会进 journal。再确认当前用户是否在 systemd-journal 组或用的是 root。最后检查容量上限，日志可能因为达到 SystemMaxUse 已被清理，用 journalctl --disk-usage 和 journald.conf 里的值对照，并把查询时间范围放宽再看。"}}]}]}</script>
 </body>
 </html>

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent 应用的成本与延迟控制：重试、路由、缓存与兜底 | 云选笔记</title>
+<title>Agent 应用成本与延迟怎么控？重试、路由、缓存、兜底实战 | 云选笔记</title>
 <meta name="description" content="面向个人开发者的 Agent 成本与延迟控制指南：讲清重试、模型路由、缓存与兜底四件事的判断标准、落地检查清单和常见坑，附对比表格与常见问题，帮助你在不牺牲体验的前提下压住调用费用和响应时间。">
 <meta name="keywords" content="Agent成本控制,模型路由,LLM缓存,重试策略,延迟优化,兜底降级,个人开发者">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/agent-cost-latency-control.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_diagram.png">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Agent 应用的成本与延迟控制：重试、路由、缓存与兜底">
+<meta property="og:title" content="Agent 应用成本与延迟怎么控？重试、路由、缓存、兜底实战">
 <meta property="og:description" content="面向个人开发者的 Agent 成本与延迟控制指南：讲清重试、模型路由、缓存与兜底四件事的判断标准、落地检查清单和常见坑，附对比表格与常见问题，帮助你在不牺牲体验的前提下压住调用费用和响应时间。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
@@ -48,10 +48,10 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="wrap">
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
-<h1>Agent 成本与延迟控制实战</h1>
+<h1>Agent 应用成本与延迟怎么控？重试、路由、缓存、兜底实战</h1>
 <p class="meta">更新于 2026-12-15</p>
 <p>Agent 跑起来以后，账单和响应时间往往一起失控：一次任务里循环调用十几次模型，重试把失败请求放大成三倍费用，长尾请求拖慢整体体验。这篇按重试、路由、缓存、兜底四件事拆开讲，给判断标准和检查清单。</p>
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_diagram.png" alt="Agent 成本与延迟控制实战 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_diagram.png" alt="Agent 应用成本与延迟怎么控？重试、路由、缓存、兜底实战 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先说结论</h2>
@@ -253,12 +253,12 @@ print(f&#39;{len(QUERIES)} 个请求全部有可交付输出；来源分布：{d
 
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/ai-coding-agent-workflow.html">命令行 AI 编程助手真实项目 5 条工作流</a></li><li><a href="https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html">AI写完代码怎么上线：从生成到部署的工程闭环</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/ai-coding-agent-workflow.html">命令行 AI 编程助手实战：5 条真实项目工作流（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html">AI 写完代码怎么上线？从生成到部署的完整工程闭环（含检查清单）</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 应用的成本与延迟控制：重试、路由、缓存与兜底", "description": "面向个人开发者的 Agent 成本与延迟控制指南：讲清重试、模型路由、缓存与兜底四件事的判断标准、落地检查清单和常见坑，附对比表格与常见问题，帮助你在不牺牲体验的前提下压住调用费用和响应时间。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/agent-cost-latency-control.html", "image": "https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "重试次数设成多少次合适？", "acceptedAnswer": {"@type": "Answer", "text": "一般 2-3 次足够，且必须配套指数退避、总超时预算和错误白名单。判断标准是看重试率：如果重试率长期低于百分之几，说明链路健康，不必再加重试；如果重试大量集中在 4xx 等确定性错误上，说明问题不在重试次数，而应先修复参数、鉴权或上下文长度问题。"}}, {"@type": "Question", "name": "模型路由会不会让回答质量不稳定？", "acceptedAnswer": {"@type": "Answer", "text": "会，而且这是路由的主要风险。控制方法是：把路由决策写进日志，定期抽样对比不同档位的回答质量；同时用校验器或置信度决定是否升级到强档位，对高风险场景（如直接面向用户的最终答案）保留强档位兜底，只在中间步骤和低风险任务上做激进分流。"}}, {"@type": "Question", "name": "缓存命中率低是不是说明缓存没用？", "acceptedAnswer": {"@type": "Answer", "text": "不一定，要看缓存的是哪一类内容。工具返回和检索片段这类确定性内容的命中率本来就应明显高于整段对话。如果逐类统计后发现某类缓存命中率长期很低，就把它下掉，减少维护和排查成本。具体能省多少取决于你的重复请求比例和模型单价，以官网为准自行测算。"}}, {"@type": "Question", "name": "兜底会不会让用户拿到过期或错误的信息？", "acceptedAnswer": {"@type": "Answer", "text": "有可能，所以兜底结果必须显式标注来源和时间，比如“这是上次查询到的结果，时间为某日”。涉及实时数据、金额、库存这类字段，宁可不兜底也不要返回陈旧值。另外兜底触发率要监控，持续偏高说明主链路有结构性问题，需要修主链路而不是长期靠兜底。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 应用成本与延迟怎么控？重试、路由、缓存、兜底实战", "description": "面向个人开发者的 Agent 成本与延迟控制指南：讲清重试、模型路由、缓存与兜底四件事的判断标准、落地检查清单和常见坑，附对比表格与常见问题，帮助你在不牺牲体验的前提下压住调用费用和响应时间。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/agent-cost-latency-control.html", "image": "https://809179409-bot.github.io/xhs-site/img/agent-cost-latency-control_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "重试次数设成多少次合适？", "acceptedAnswer": {"@type": "Answer", "text": "一般 2-3 次足够，且必须配套指数退避、总超时预算和错误白名单。判断标准是看重试率：如果重试率长期低于百分之几，说明链路健康，不必再加重试；如果重试大量集中在 4xx 等确定性错误上，说明问题不在重试次数，而应先修复参数、鉴权或上下文长度问题。"}}, {"@type": "Question", "name": "模型路由会不会让回答质量不稳定？", "acceptedAnswer": {"@type": "Answer", "text": "会，而且这是路由的主要风险。控制方法是：把路由决策写进日志，定期抽样对比不同档位的回答质量；同时用校验器或置信度决定是否升级到强档位，对高风险场景（如直接面向用户的最终答案）保留强档位兜底，只在中间步骤和低风险任务上做激进分流。"}}, {"@type": "Question", "name": "缓存命中率低是不是说明缓存没用？", "acceptedAnswer": {"@type": "Answer", "text": "不一定，要看缓存的是哪一类内容。工具返回和检索片段这类确定性内容的命中率本来就应明显高于整段对话。如果逐类统计后发现某类缓存命中率长期很低，就把它下掉，减少维护和排查成本。具体能省多少取决于你的重复请求比例和模型单价，以官网为准自行测算。"}}, {"@type": "Question", "name": "兜底会不会让用户拿到过期或错误的信息？", "acceptedAnswer": {"@type": "Answer", "text": "有可能，所以兜底结果必须显式标注来源和时间，比如“这是上次查询到的结果，时间为某日”。涉及实时数据、金额、库存这类字段，宁可不兜底也不要返回陈旧值。另外兜底触发率要监控，持续偏高说明主链路有结构性问题，需要修主链路而不是长期靠兜底。"}}]}]}</script>
 </body>
 </html>
