@@ -123,51 +123,51 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 </div>
 
 <div class="card">
-<a href="https://809179409-bot.github.io/xhs-site/ai-coding-agent-workflow.html">命令行 AI 编程助手实战：5 条真实项目工作流（2026）</a>
-<p>命令行 AI 编程助手在真实项目里怎么用：5 条可照抄的工作流，覆盖上下文预热、小步 diff 审查、测试先行、报错排查与批量改动，附对比表和落地检查清单。</p>
-<p class="meta">更新于 2026-12-15</p>
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">我手搓了一个桌面 AI Agent：Electron 三窗口架构与 IPC 安全设计</a>
+<p>拆解桌面 AI Agent「星璃」的 Electron 三窗口架构：三个 preload 白名单、67 个 ipcMain 通道、contextIsolation 下 IPC 安全边界的取舍与踩坑。</p>
+<p class="meta">更新于 2026-12-16</p>
 </div>
 
 <div class="card">
-<a href="https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html">AI 写完代码怎么上线？从生成到部署的完整工程闭环（含检查清单）</a>
-<p>AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。</p>
-<p class="meta">更新于 2026-12-15</p>
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环怎么做稳？20 轮上限与 4 类收口护栏</a>
+<p>拆解 agent/loop.js 的工具调用循环：MAX_ITER 为何定在 20 轮，无据断言、虚假完成、改完自证、Todo 收口四类护栏如何设次数上限，以及单条结果 12000 字符与预算短桩的处理。</p>
+<p class="meta">更新于 2026-12-16</p>
 </div>
 
 <div class="card">
-<a href="https://809179409-bot.github.io/xhs-site/context-engineering-agents.html">上下文工程入门：给 AI Agent 设计规则、记忆与检索（2026 实战）</a>
-<p>拆解 AI Agent 上下文工程的规则层、记忆层与检索层，给出可照做的规则写法、记忆结构和 Token 预算分配，附上线前检查清单，帮个人开发者把 Agent 从能跑调到稳定。</p>
-<p class="meta">更新于 2026-12-15</p>
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">别让 AI 乱执行命令：桌面 Agent 的权限沙箱与审批卡设计</a>
+<p>桌面 Agent 里怎么让权限检查和审批卡真正管用：规则优先级、命令切段、路径归一化、密钥脱敏，以及四档审批粒度的取舍。</p>
+<p class="meta">更新于 2026-12-16</p>
 </div>
 
 <div class="card">
-<a href="https://809179409-bot.github.io/xhs-site/local-llm-deploy.html">本地大模型部署怎么选？Ollama、llama.cpp、vLLM 对比</a>
-<p>本地跑大模型，Ollama、llama.cpp、vLLM 该怎么选？本文给出显存与上下文内存的估算方法、主流框架对比表、Ollama 实例参数检查清单与压测步骤，帮个人开发者少走弯路。</p>
-<p class="meta">更新于 2026-12-15</p>
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与缓存：1175 次请求、82% 前缀缓存命中是怎么做到的</a>
+<p>拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 天 1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。</p>
+<p class="meta">更新于 2026-12-16</p>
 </div>
 
 <div class="card">
-<a href="https://809179409-bot.github.io/xhs-site/llm-api-cost-optimize.html">大模型 API 成本怎么降？缓存、批处理、提示词压缩 3 步优化</a>
-<p>从缓存命中、批处理接口到提示词压缩，讲清三类成本优化手段的适用场景、判断标准和检查清单，帮个人开发者在不牺牲效果的前提下把大模型 API 的账单压下来。</p>
-<p class="meta">更新于 2026-12-15</p>
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html">本地 RAG 不一定要向量数据库：500 字切块 + 经验卡 + FSRS 复习</a>
+<p>拆解本地桌面 AI Agent 的知识召回链路：500 字切块、int8 量化存 JSON、MIN_SCORE 从 0.35 提到 0.45、经验卡配合 FSRS-5 复习，以及三库召回融合与规模上的取舍。</p>
+<p class="meta">更新于 2026-12-16</p>
 </div>
 
 <div class="card">
-<a href="https://809179409-bot.github.io/xhs-site/rag-minimal-stack.html">个人项目最小 RAG 方案：文档切分、向量库与效果评测（实战）</a>
-<p>面向个人项目的最小 RAG 落地路径：文档怎么切分、向量库怎么选、效果怎么评测。给出判断标准、方案对比表和上线检查清单，不堆概念，能直接照着做。</p>
-<p class="meta">更新于 2026-12-15</p>
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Skills 渐进披露 + 零依赖 MCP 客户端：桌面 Agent 怎么接外部能力</a>
+<p>拆解桌面 AI Agent 如何用零依赖方式实现 Agent Skills 三层渐进披露、MCP stdio 与 HTTP 双传输，以及内置服务端的只读根与密钥过滤边界。</p>
+<p class="meta">更新于 2026-12-16</p>
 </div>
 
 <div class="card">
-<a href="https://809179409-bot.github.io/xhs-site/agent-cost-latency-control.html">Agent 应用成本与延迟怎么控？重试、路由、缓存、兜底实战</a>
-<p>面向个人开发者的 Agent 成本与延迟控制指南：讲清重试、模型路由、缓存与兜底四件事的判断标准、落地检查清单和常见坑，附对比表格与常见问题，帮助你在不牺牲体验的前提下压住调用费用和响应时间。</p>
-<p class="meta">更新于 2026-12-15</p>
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌宠怎么开口说话、怎么生成 PPT？语音三级回退与 18 种版式渲染管线</a>
+<p>拆解桌宠的语音与 PPT 两条管线：语音合成三级回退、朗读序号作废旧音频，PPT 用内容契约加 18 种版式固定坐标，缺字段回退并带 warning。</p>
+<p class="meta">更新于 2026-12-16</p>
 </div>
 
 <div class="card">
-<a href="https://809179409-bot.github.io/xhs-site/self-host-model-vs-api.html">自己部署模型还是调 API？成本、延迟、隐私决策指南（2026）</a>
-<p>个人开发者在自部署开源模型与调用 API 之间怎么选：从硬件与运维成本、延迟与吞吐、数据隐私三个维度给出判断标准、检查清单与常见误区，按项目阶段做决定。</p>
-<p class="meta">更新于 2026-12-15</p>
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">一个人的 Agent 怎么保证不越改越崩：877 个测试、黄金轨迹门禁和三平台 CI</a>
+<p>一个人维护桌面 AI Agent，靠 877 个测试用例、黄金轨迹离线门禁和三平台 CI 兜底。拆解脚本分层、门禁设计取舍，以及改提示词和工具名时踩过的坑。</p>
+<p class="meta">更新于 2026-12-16</p>
 </div>
 
 <div class="card">

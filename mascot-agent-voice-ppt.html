@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>桌宠怎么开口说话、怎么生成 PPT？语音三级回退与 18 种版式渲染管线 | 云选笔记</title>
+<meta name="description" content="拆解桌宠的语音与 PPT 两条管线：语音合成三级回退、朗读序号作废旧音频，PPT 用内容契约加 18 种版式固定坐标，缺字段回退并带 warning。">
+<meta name="keywords" content="桌面AI Agent,桌宠,语音合成回退,GPT-SoVITS,Whisper ONNX,PPT自动生成,PptxGenJS">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-voice-ppt_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="桌宠怎么开口说话、怎么生成 PPT？语音三级回退与 18 种版式渲染管线">
+<meta property="og:description" content="拆解桌宠的语音与 PPT 两条管线：语音合成三级回退、朗读序号作废旧音频，PPT 用内容契约加 18 种版式固定坐标，缺字段回退并带 warning。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>桌宠怎么开口说话、怎么生成 PPT？语音三级回退与 18 种版式渲染管线</h1>
+<p class="meta">更新于 2026-12-16</p>
+<p>桌宠要真能用，难点不在模型，而在模型之后的两条管线：怎么稳定开口，怎么稳定出文件。这篇拆我自己的实现：语音走三级回退，PPT 走内容契约加固定版式。重点写设计取舍和踩过的坑。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-voice-ppt_diagram.png" alt="桌宠怎么开口说话、怎么生成 PPT？语音三级回退与 18 种版式渲染管线 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>语音合成：三级回退比追求单一完美方案更稳</h2>
+<p>voice/index.js 大约 128 行，干的事很单一：清洗回复文本、合成音频、交给渲染层播放，失败就逐级回退。它不关心模型怎么想，只关心这一句能不能出声。</p><p>第一条通道 engine=local，走本机 GPT-SoVITS 的角色音，音色是我想要的，但依赖本机环境配置。没配好或者合成失败，就退到 edge 神经音色；两条都不通时，渲染层再用系统语音顶上。</p><p>我一开始想只做一条完美通道，结果本机环境稍微动一下，桌宠就哑了。拆成三级之后，每一级只负责“能不能出声”，失败语义很干净：上面挂了就往下走，不会卡在中间。</p>
+
+<table><thead><tr><th>层级</th><th>通道</th><th>触发条件</th><th>结果</th></tr></thead><tbody><tr><td>第一级</td><td>engine=local，本机 GPT-SoVITS 角色音</td><td>本机环境配好且合成成功</td><td>使用角色音播放</td></tr><tr><td>第二级</td><td>edge 神经音色</td><td>local 没配好或合成失败</td><td>退到神经音色</td></tr><tr><td>第三级</td><td>系统语音</td><td>两条合一通道都不通</td><td>由渲染层顶上</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>播放端为什么放在渲染层</h2>
+<p>主进程没有音频输出能力，音频统一由桌宠窗口播出。这个约束看着别扭，但它逼着我把“合成”和“播放”分开：合成在 voice 里，播放归渲染层。</p><p>分开之后出现了另一个问题：模型回复出得快，合成慢，上一句音频迟到，就会插到新回复前面。我用朗读序号 seq 解决——新回复一到，seq 递增，旧的合成结果直接作废，迟到的旧音频不会播。</p><p>长度也要兜底：DEFAULT_MAX_CHARS = 300，超长只读开头。这不是偷懒，是避免一次回复把桌宠占住太久，用户已经看到全文了，语音只需要起到提示作用。</p>
+<ul><li>主进程不碰音频输出，音频统一由桌宠窗口播出</li><li>合成与播放分层：voice 负责产出，渲染层负责播放</li><li>朗读序号 seq 递增，新回复作废旧合成</li><li>迟到的旧音频不会播，避免音画错位</li><li>DEFAULT_MAX_CHARS = 300，超长只读开头</li></ul>
+
+</section>
+
+<section>
+<h2>语音输入链路：asr.js 与 wake.js</h2>
+<p>输出有了，输入这条链路是 asr.js（Whisper ONNX 本地识别）和 wake.js（唤醒词）组成的。唤醒词先判断要不要理，本地识别再决定听清了什么。</p><p>这条链路和语音输出是两套东西，不要把“合成回退”的思路直接套上去。输出端多级回退，是因为播放失败用户立刻能感知；输入端我更关心的是别乱触发，所以唤醒词单独放一层。</p>
+
+
+</section>
+
+<section>
+<h2>PPT 内容契约：模型只产出内容和版式 id</h2>
+<p>ppt/schema.js 大约 289 行，是整个 PPT 管线里最值得写的部分。它定的契约只有一条：模型只产出“内容 + 版式 id”，坐标一律由 layouts.js 决定。</p><p>为什么要这么死板？因为渲染库不会替你缩字。文字一多就出框，出框了没人兜底。所以校验必须放在渲染之前，作为防超框的第一道防线。</p><p>缺必要字段时回退到 bullets，并且带 warning。这里带 warning 是关键：如果静默回退，模型会以为自己成功了，下次还这么写；带上 warning，它才知道要重写。</p>
+<ul><li>模型只产出内容 + 版式 id，不产出坐标</li><li>坐标由 layouts.js 统一决定，保证风格一致</li><li>校验放在渲染之前，防超框第一道防线</li><li>渲染库不会帮你缩字，出框就是出框</li><li>缺必要字段回退到 bullets，并带 warning 提示重写</li></ul>
+
+</section>
+
+<section>
+<h2>18 种版式与渲染自检</h2>
+<p>版式目前覆盖 cover、section、closing、agenda、bullets、image-left、image-right、image-full、two-col、timeline、metrics、quote、table，以及流程图、漏斗、组织架构、大数字主视觉、非对称分栏这类信息图版式，一共 18 种；另有 6 种图表、4 套主题、20 页上限。</p><p>渲染这端用 PptxGenJS 生成，再用 JSZip 改包加转场。生成完不能只信代码，所以有 preview_deck：用 LibreOffice/COM 转成图看一眼，做自检。</p><p>这两步的分工很清楚：契约和版式负责“不出框、风格一致”，自检负责“生成出来真的是这样”。少了任何一边，问题都会漏到用户手里。</p>
+
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么不只用 GPT-SoVITS 一条通道，非要做三级回退？</h3><p>本机环境依赖，没配好或者合成失败就完全没声音。三级回退让每一级只回答“能不能出声”，上面挂了就往下走，桌宠不会哑掉。</p><h3>朗读序号 seq 解决的是什么问题？</h3><p>模型回复出得快、合成慢，旧音频会迟到并插到新回复前面。seq 递增让新回复作废旧合成，迟到的旧音频不会再播。</p><h3>为什么不让模型直接给坐标，非要版式 id？</h3><p>渲染库不会替缩字，坐标交给模型就必然超框，风格也没法统一。让模型只产出内容和版式 id，坐标由 layouts.js 决定，校验才能作为防超框的第一道防线。</p><h3>缺字段回退到 bullets，为什么要带 warning？</h3><p>静默回退的话模型会以为成功了，下次继续这么写。带 warning 它才知道要重写，而不是把回退当成正常结果。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">我手搓了一个桌面 AI Agent：Electron 三窗口架构与 IPC 安全设计</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环怎么做稳？20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌宠怎么开口说话、怎么生成 PPT？语音三级回退与 18 种版式渲染管线", "description": "拆解桌宠的语音与 PPT 两条管线：语音合成三级回退、朗读序号作废旧音频，PPT 用内容契约加 18 种版式固定坐标，缺字段回退并带 warning。", "dateModified": "2026-12-16", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-voice-ppt_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不只用 GPT-SoVITS 一条通道，非要做三级回退？", "acceptedAnswer": {"@type": "Answer", "text": "本机环境依赖，没配好或者合成失败就完全没声音。三级回退让每一级只回答“能不能出声”，上面挂了就往下走，桌宠不会哑掉。"}}, {"@type": "Question", "name": "朗读序号 seq 解决的是什么问题？", "acceptedAnswer": {"@type": "Answer", "text": "模型回复出得快、合成慢，旧音频会迟到并插到新回复前面。seq 递增让新回复作废旧合成，迟到的旧音频不会再播。"}}, {"@type": "Question", "name": "为什么不让模型直接给坐标，非要版式 id？", "acceptedAnswer": {"@type": "Answer", "text": "渲染库不会替缩字，坐标交给模型就必然超框，风格也没法统一。让模型只产出内容和版式 id，坐标由 layouts.js 决定，校验才能作为防超框的第一道防线。"}}, {"@type": "Question", "name": "缺字段回退到 bullets，为什么要带 warning？", "acceptedAnswer": {"@type": "Answer", "text": "静默回退的话模型会以为成功了，下次继续这么写。带 warning 它才知道要重写，而不是把回退当成正常结果。"}}]}]}</script>
+</body>
+</html>

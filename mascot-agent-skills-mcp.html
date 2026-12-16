@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skills 渐进披露 + 零依赖 MCP 客户端：桌面 Agent 怎么接外部能力 | 云选笔记</title>
+<meta name="description" content="拆解桌面 AI Agent 如何用零依赖方式实现 Agent Skills 三层渐进披露、MCP stdio 与 HTTP 双传输，以及内置服务端的只读根与密钥过滤边界。">
+<meta name="keywords" content="桌面AI Agent,Agent Skills,渐进披露,MCP客户端,stdio,Streamable HTTP,零依赖">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills-mcp_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Skills 渐进披露 + 零依赖 MCP 客户端：桌面 Agent 怎么接外部能力">
+<meta property="og:description" content="拆解桌面 AI Agent 如何用零依赖方式实现 Agent Skills 三层渐进披露、MCP stdio 与 HTTP 双传输，以及内置服务端的只读根与密钥过滤边界。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>Skills 渐进披露 + 零依赖 MCP 客户端：桌面 Agent 怎么接外部能力</h1>
+<p class="meta">更新于 2026-12-16</p>
+<p>桌面 Agent 接外部能力，难点不在“能接”，而在“接得省、管得住”。这篇拆我自己的实现：用约 330 行零依赖代码做 Skills 三层渐进披露，用零依赖 MCP 客户端同时支持 stdio 与 HTTP，并在内置服务端上设置文件与密钥的访问边界。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills-mcp_diagram.png" alt="Skills 渐进披露 + 零依赖 MCP 客户端：桌面 Agent 怎么接外部能力 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>为什么技能正文不能一次性放进 system prompt</h2>
+<p>把所有技能正文一次放进 system prompt 是最省事的做法，但两处成本会立刻出现：token 成本随技能数量线性增长，技能正文越多，模型注意力被稀释得越厉害。</p><p>所以我做渐进披露：启动时只暴露索引，命中后才取正文，资源再按需读。代价是多一次工具调用，换来的是 system prompt 稳定维持在索引量级，而不是随技能数量膨胀。</p>
+
+<table><thead><tr><th>维度</th><th>全量注入</th><th>三层渐进披露</th></tr></thead><tbody><tr><td>system prompt 体积</td><td>随技能数量线性增长</td><td>只含每个技能的 name/description 索引</td></tr><tr><td>注意力影响</td><td>正文混杂，注意力被稀释</td><td>只在命中技能时引入对应正文</td></tr><tr><td>单次调用成本</td><td>少一次工具调用</td><td>命中后多一次 load_skill 调用</td></tr><tr><td>资源类文件</td><td>难以预置进提示</td><td>由文件工具按需读取 references/</td></tr><tr><td>实现复杂度</td><td>低</td><td>需要扫描 frontmatter 与加载工具</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>三层渐进披露的具体实现</h2>
+<p>skills/index.js 约 330 行，按 Agent Skills 开放标准自实现，零依赖。第 1 层在启动时扫描每个 SKILL.md 的 YAML frontmatter，取 name/description 注入 system prompt 当索引。</p><p>第 2 层是模型判定命中后调用 load_skill 工具拉取正文，拿到完整执行指令；第 3 层是正文里引用的 references/ 等资源，由模型复用已有的文件工具按需读取，我没有为它额外造一套工具。</p>
+
+
+</section>
+
+<section>
+<h2>停用名单，以及更轻量的规则与指令</h2>
+<p>停用名单放在 .disabled.json，而不是往 SKILL.md 里加字段。这样既不污染原始技能文件，也不影响三层披露的扫描逻辑，启停只是一个外部清单。</p><p>这套机制旁边还有 rules/、commands/ 和 context.js 的 #File 引用，用来放更轻量的规则与快捷指令。不是每件事都值得写成一个技能目录，分层放置比都放进 Skills 更清晰。</p>
+
+
+</section>
+
+<section>
+<h2>零依赖 MCP 客户端：双传输与内置服务端边界</h2>
+<p>mcp/client.js 同样是零依赖实现，支持 stdio 以及 Streamable HTTP / HTTP+SSE。本地进程型服务走 stdio 最直接，常驻或远程服务则要用 HTTP；两种形态我都遇到过，所以一起做了。</p><p>内置的 mcp/builtin-server.js 负责边界：allowedRoots 限制为只读根，READ_DENY 让 config.json / .env 不可读，safeEnv() 过滤密钥类环境变量，避免这些内容被带出去。</p><p>通道也分开：skills 与 mcp 各有独立 IPC 通道文件（ipc/skills-ipc.js、ipc/mcp-ipc.js），控制台有专属安全通道，权限不混用。</p>
+
+
+</section>
+
+<section>
+<h2>可复用的几条经验</h2>
+<p>回头看，真正让我少踩坑的不是某个功能，而是几条约束：索引与正文分离、权限按通道隔离、技能文件保持原样。下面是我认为最值得照搬的部分。</p>
+<ul><li>索引只放 name/description，正文用工具按需拉取，别预设模型会读完全部。</li><li>技能目录里的 references/ 等资源交给已有文件工具读，减少工具数量。</li><li>停用状态外置到 .disabled.json，技能文件本身不改，扫描逻辑也不用改。</li><li>MCP 传输不要只做一种：本地进程用 stdio，常驻服务用 HTTP。</li><li>内置服务端先划只读根、再列不可读文件、最后过滤环境变量，顺序别反。</li><li>skills 与 mcp 各自独立 IPC 通道，控制台单独通道，避免权限串用。</li></ul>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么不把所有技能正文一次性塞进 system prompt？</h3><p>有两处成本：一是 token 成本随技能数量线性增长，二是技能正文越多，模型注意力被稀释得越厉害。渐进披露把 system prompt 稳定在索引量级，只在命中时才引入完整执行指令。</p><h3>MCP 客户端为什么要同时支持 stdio 和 HTTP？</h3><p>两种形态都存在：本地进程型服务走 stdio 最直接，常驻或远程服务需要 Streamable HTTP / HTTP+SSE。只支持一种就会有一类服务接不进来，所以 mcp/client.js 零依赖地把两者都实现了。</p><h3>停用技能为什么要用 .disabled.json，而不是在 SKILL.md 里加开关？</h3><p>为了让技能文件保持原样。停用是运行期状态，写在外部清单里既不污染 SKILL.md，也不影响三层披露的扫描逻辑，启停只改一个清单文件。</p><h3>内置服务端的安全边界靠什么兜底？</h3><p>三件事：allowedRoots 限制为只读根，READ_DENY 让 config.json / .env 不可读，safeEnv() 过滤密钥类环境变量。再加上 skills、mcp 与控制台各自独立的 IPC 通道，权限不混用。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">我手搓了一个桌面 AI Agent：Electron 三窗口架构与 IPC 安全设计</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环怎么做稳？20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Skills 渐进披露 + 零依赖 MCP 客户端：桌面 Agent 怎么接外部能力", "description": "拆解桌面 AI Agent 如何用零依赖方式实现 Agent Skills 三层渐进披露、MCP stdio 与 HTTP 双传输，以及内置服务端的只读根与密钥过滤边界。", "dateModified": "2026-12-16", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills-mcp_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不把所有技能正文一次性塞进 system prompt？", "acceptedAnswer": {"@type": "Answer", "text": "有两处成本：一是 token 成本随技能数量线性增长，二是技能正文越多，模型注意力被稀释得越厉害。渐进披露把 system prompt 稳定在索引量级，只在命中时才引入完整执行指令。"}}, {"@type": "Question", "name": "MCP 客户端为什么要同时支持 stdio 和 HTTP？", "acceptedAnswer": {"@type": "Answer", "text": "两种形态都存在：本地进程型服务走 stdio 最直接，常驻或远程服务需要 Streamable HTTP / HTTP+SSE。只支持一种就会有一类服务接不进来，所以 mcp/client.js 零依赖地把两者都实现了。"}}, {"@type": "Question", "name": "停用技能为什么要用 .disabled.json，而不是在 SKILL.md 里加开关？", "acceptedAnswer": {"@type": "Answer", "text": "为了让技能文件保持原样。停用是运行期状态，写在外部清单里既不污染 SKILL.md，也不影响三层披露的扫描逻辑，启停只改一个清单文件。"}}, {"@type": "Question", "name": "内置服务端的安全边界靠什么兜底？", "acceptedAnswer": {"@type": "Answer", "text": "三件事：allowedRoots 限制为只读根，READ_DENY 让 config.json / .env 不可读，safeEnv() 过滤密钥类环境变量。再加上 skills、mcp 与控制台各自独立的 IPC 通道，权限不混用。"}}]}]}</script>
+</body>
+</html>

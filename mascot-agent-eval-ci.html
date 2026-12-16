@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一个人的 Agent 怎么保证不越改越崩：877 个测试、黄金轨迹门禁和三平台 CI | 云选笔记</title>
+<meta name="description" content="一个人维护桌面 AI Agent，靠 877 个测试用例、黄金轨迹离线门禁和三平台 CI 兜底。拆解脚本分层、门禁设计取舍，以及改提示词和工具名时踩过的坑。">
+<meta name="keywords" content="AI Agent,测试门禁,黄金轨迹,CI,回归测试,可维护性,个人开发者">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-eval-ci_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="一个人的 Agent 怎么保证不越改越崩：877 个测试、黄金轨迹门禁和三平台 CI">
+<meta property="og:description" content="一个人维护桌面 AI Agent，靠 877 个测试用例、黄金轨迹离线门禁和三平台 CI 兜底。拆解脚本分层、门禁设计取舍，以及改提示词和工具名时踩过的坑。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>一个人的 Agent 怎么保证不越改越崩：877 个测试、黄金轨迹门禁和三平台 CI</h1>
+<p class="meta">更新于 2026-12-16</p>
+<p>一个人改 Agent，最怕的不是改错，而是改完不知道错在哪。这篇拆解我的三层防线：877 个用例的测试套件、拿黄金轨迹跑离线评测并以退出码 1 失败的门禁脚本，以及在三个平台跑 check、test 和 eval:local --dry 的 CI。重点讲清每种检查挡的是什么情况，以及为什么要把“评测没问题”变成改完就会被检查。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-eval-ci_diagram.png" alt="一个人的 Agent 怎么保证不越改越崩：877 个测试、黄金轨迹门禁和三平台 CI 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>先分清脚本的分工：测试管行为，门禁管评测标准</h2>
+<p>package.json 里我把脚本拆成 check、test、verify、eval、eval:gate、eval:local、bench、e2e。名字多不代表都要天天跑，真正的价值在于分工清楚：哪些检查“代码还能不能跑”，哪些检查“评测标准还是不是原来那套”。</p><p>其中 test 这条线最重，77 个测试文件、877 个用例，在 Node 22 下跑 npm test。它是唯一覆盖全部用例的入口，所以我把它当成改代码后的第一道检查。</p><p>eval:gate 是另一类东西：它不判断某个函数写得对不对，而是拿标好答案的黄金轨迹跑离线评测，只要任一条不达标，就以退出码 1 结束。这一步的作用是把“评测说没问题”从一句主观判断，变成随时可以复跑、而且会被执行流程拦住的结果。</p><p>eval/local 有 22/10/12 条用例，另外提供 --dry 模式做离线快速检查。bench 有 33 个任务。这两个更偏向离线快速核验，不会把全部用例都跑一遍。</p>
+<ul><li>test：77 个测试文件、877 个用例，Node 22 下 npm test，覆盖全部用例</li><li>eval:gate：按离线评测黄金轨迹，任一不达标就以退出码 1 失败</li><li>eval:local：22/10/12 条用例，支持 --dry 离线快速检查</li><li>bench：33 个任务</li><li>check / verify / e2e：与上面几条并列的独立入口，按需触发</li></ul>
+
+</section>
+
+<section>
+<h2>黄金轨迹门禁：改提示词和工具名时，标准最容易悄悄失效</h2>
+<p>守卫规则、提示词、工具名这三样一改，评测标准就很容易悄悄失效。一个具体例子是：工具名加了前缀，但判定逻辑还按没有前缀的名字比较，评测就会给出错误信号，看起来全绿，实际上已经没有在对的东西上做判断。</p><p>这种错最难发现，因为它不报错。因此我做了 eval/gate.js：把标好答案的黄金轨迹固定下来，每次离线跑一遍，任一条不达标就以退出码 1 结束。它的定位不是提高上限，而是保证下限不下降。</p><p>经验是：AI Agent 的迭代不是改提示词越多越好，关键是先有能复现的回归集。没有回归集，每次改提示词都只能靠记忆判断“好像比之前好”。</p>
+
+
+</section>
+
+<section>
+<h2>评测标准也要有测试：tests/eval-gate.test.js</h2>
+<p>门禁本身也是代码，也会被改坏。如果判定逻辑写错，门禁可能永远通过，而你会以为一切正常。所以我加了 tests/eval-gate.test.js，它会再跑一遍门禁。</p><p>这样做的效果是：改坏判定标准会直接失败。工具名前后缀不一致、比对字段写错、黄金轨迹读取路径改错，这些原本要等很久才会在真实运行里暴露的问题，现在在 npm test 阶段就会失败。</p><p>这是整个项目里我觉得最有用的一个设计：检查器必须被检查，否则它会变成最危险的环节。</p>
+
+<table><thead><tr><th>层次</th><th>覆盖什么</th><th>失败时的表现</th><th>什么时候跑</th></tr></thead><tbody><tr><td>test（877 用例）</td><td>行为与判定逻辑本身</td><td>npm test 失败</td><td>本地改完代码后</td></tr><tr><td>eval/gate.js 门禁</td><td>黄金轨迹上的离线评测是否达标</td><td>退出码 1</td><td>本地改提示词、工具名后</td></tr><tr><td>tests/eval-gate.test.js</td><td>门禁判定标准有没有被改坏</td><td>npm test 阶段直接失败</td><td>随 test 一起</td></tr><tr><td>eval:local --dry</td><td>离线快速核验</td><td>按脚本结果反馈</td><td>CI 三平台都跑</td></tr><tr><td>三平台 CI</td><td>check、test、eval:local --dry 在 ubuntu / macos / windows 是否一致</td><td>相应 job 失败</td><td>提交后自动</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>三平台 CI：不指望本地自觉，让检查自动发生</h2>
+<p>.github/workflows/ci.yml 在 ubuntu、macos、windows 三个平台跑 check、test、eval:local --dry。桌面 Agent 的载体是桌面环境，差异不能只靠一台机器验证。</p><p>这三个平台只跑这三个脚本，没有把最重的门禁和 bench 都塞进 CI。我的取舍是：CI 负责验证“跨平台还能装、能跑、基础用例不挂”，本地负责更重的门禁确认。这样 CI 反馈快，不至于让每次提交都等很久。</p><p>整体上，离线门禁加多平台 CI 比人工点一遍更可靠：人工点一遍不会告诉你有没有漏掉某条黄金轨迹，也不会告诉你 Windows 上是不是同样通过。</p>
+
+
+</section>
+
+<section>
+<h2>可复用的经验：一个人维护 Agent 的几个原则</h2>
+<p>一个人做项目，最缺的不是技术，而是复核。所以把“复核”这一动作尽量写成脚本，让它在你不想跑的时候也能跑。</p><p>另一方面，不要让检查项无限膨胀。脚本多了以后，容易变成“跑得慢、懒得跑、最后不跑”。分工清楚、各管一类问题，比全塞在一个 verify 里更容易长期坚持。</p>
+<ul><li>先建能复现的回归集，再谈调整提示词</li><li>门禁必须用退出码表达失败，这样它才能自动拦住流程</li><li>任何判断标准都要有对应测试，尤其是门禁本身</li><li>判定用的字段和命名规则要固定下来（比如工具名是否带前缀），否则改名就会悄悄失效</li><li>CI 只跑最快的那几条，把重的检查留在本地，保证长期能跑下去</li></ul>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么不跑一遍 eval 就算，还要单独做 eval:gate？</h3><p>eval 可以看结果，但没法拦住流程。eval:gate 拿标好答案的黄金轨迹跑离线评测，任一条不达标就以退出码 1 结束，所以一旦有检查没通过就一定会失败，不需要靠人看输出再决定要不要改。</p><h3>为什么 tests/eval-gate.test.js 要再跑一遍门禁？不会拖慢测试吗？</h3><p>门禁本身是代码，判定标准写错的话门禁可能永远通过，这比没有门禁更危险。再跑一遍门禁，能保证改坏判定标准时在 npm test 阶段直接失败。它和 877 个用例放在一起，属于我认为必要的成本。</p><h3>三平台 CI 为什么只跑 check、test、eval:local --dry？</h3><p>这是取舍。CI 的职责是验证在 ubuntu、macos、windows 上基础检查、行为测试和离线快速核验都能跑通，反馈要快；把全部检查都放上去会让每次提交都等很久。更重的确认放在本地。</p><h3>eval:local 的 --dry 模式有什么用？</h3><p>它做离线快速检查。不依赖完整运行就能确认流程和评测标准没有明显异常，所以我把它放进了三平台 CI，日常不想跑完整检查时也先用它看一眼。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">我手搓了一个桌面 AI Agent：Electron 三窗口架构与 IPC 安全设计</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环怎么做稳？20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "一个人的 Agent 怎么保证不越改越崩：877 个测试、黄金轨迹门禁和三平台 CI", "description": "一个人维护桌面 AI Agent，靠 877 个测试用例、黄金轨迹离线门禁和三平台 CI 兜底。拆解脚本分层、门禁设计取舍，以及改提示词和工具名时踩过的坑。", "dateModified": "2026-12-16", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-eval-ci_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不跑一遍 eval 就算，还要单独做 eval:gate？", "acceptedAnswer": {"@type": "Answer", "text": "eval 可以看结果，但没法拦住流程。eval:gate 拿标好答案的黄金轨迹跑离线评测，任一条不达标就以退出码 1 结束，所以一旦有检查没通过就一定会失败，不需要靠人看输出再决定要不要改。"}}, {"@type": "Question", "name": "为什么 tests/eval-gate.test.js 要再跑一遍门禁？不会拖慢测试吗？", "acceptedAnswer": {"@type": "Answer", "text": "门禁本身是代码，判定标准写错的话门禁可能永远通过，这比没有门禁更危险。再跑一遍门禁，能保证改坏判定标准时在 npm test 阶段直接失败。它和 877 个用例放在一起，属于我认为必要的成本。"}}, {"@type": "Question", "name": "三平台 CI 为什么只跑 check、test、eval:local --dry？", "acceptedAnswer": {"@type": "Answer", "text": "这是取舍。CI 的职责是验证在 ubuntu、macos、windows 上基础检查、行为测试和离线快速核验都能跑通，反馈要快；把全部检查都放上去会让每次提交都等很久。更重的确认放在本地。"}}, {"@type": "Question", "name": "eval:local 的 --dry 模式有什么用？", "acceptedAnswer": {"@type": "Answer", "text": "它做离线快速检查。不依赖完整运行就能确认流程和评测标准没有明显异常，所以我把它放进了三平台 CI，日常不想跑完整检查时也先用它看一眼。"}}]}]}</script>
+</body>
+</html>
