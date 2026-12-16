@@ -96,7 +96,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
-<div class="cta">想了解阿里云建站与云产品组合方案，可以看这个专区： <a href="https://www.aliyun.com/benefit/scene/meoo?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">查看阿里云场景专区</a></div>
+<div class="cta">需要云服务器的话，可以先看阿里云当前的活动机型： <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">查看阿里云活动机型</a></div>
 
 
 <div class="more">
@@ -107,6 +107,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器系统盘买多大？40G 与 100G 怎么选", "description": "系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文给个人开发者一套照着就能判断的标准和下单前检查清单，含对比表格与扩容注意事项，价格以官网为准。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/server-disk-size.html", "image": "https://809179409-bot.github.io/xhs-site/img/server-disk-size_diagram.png"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器系统盘买多大？40G 与 100G 怎么选", "description": "系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文给个人开发者一套照着就能判断的标准和下单前检查清单，含对比表格与扩容注意事项，价格以官网为准。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/server-disk-size.html", "image": "https://809179409-bot.github.io/xhs-site/img/server-disk-size_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "系统盘 40G 以后能扩到 100G 吗？", "acceptedAnswer": {"@type": "Answer", "text": "多数云厂商支持在线扩容系统盘，但一般只能扩不能缩。扩容后还需要在系统内扩展分区和文件系统，新空间才真正可用。是否支持、是否需要重启、有无容量上限，以官网文档为准。"}}, {"@type": "Question", "name": "系统盘和数据盘性能有区别吗？", "acceptedAnswer": {"@type": "Answer", "text": "同一种云盘类型下，性能规格通常一致，差别在用途和管理方式：数据盘可以独立挂载、卸载、做快照和单独计费，系统盘跟着实例走。部分厂商对系统盘的类型或容量有额外限制，以官网为准。"}}, {"@type": "Question", "name": "买了 100G 系统盘是不是就不用数据盘了？", "acceptedAnswer": {"@type": "Answer", "text": "单机小项目可以这么用，但代价是数据与系统绑死：重装系统、实例故障或误操作时会一起受影响。只要数据有价值，就建议系统盘放环境、数据盘放数据。"}}, {"@type": "Question", "name": "装 Docker 的话 40G 够吗？", "acceptedAnswer": {"@type": "Answer", "text": "取决于镜像数量和构建频率。只跑两三个官方镜像、并且限制了容器日志大小，40G 通常够；如果频繁构建、保留多版本镜像、日志不设上限，很快会占满。这种情况更推荐加数据盘，并把 Docker 数据目录迁到数据盘上。"}}]}]}</script>
 </body>
 </html>

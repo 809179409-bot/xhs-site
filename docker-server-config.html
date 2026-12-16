@@ -96,7 +96,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
-<div class="cta">想了解阿里云 AI 相关产品，可以看产品页： <a href="https://www.aliyun.com/product/aidge?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">查看阿里云 AIDGE</a></div>
+<div class="cta">学生用户可以看阿里云学生专属算力包，按需选配： <a href="https://www.aliyun.com/activity/ecs/student-compute-package?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">查看学生专属算力包</a></div>
 
 
 <div class="more">
@@ -107,6 +107,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "学 Docker 和 Linux 买什么配置的云服务器？入门配置与避坑", "description": "面向个人开发者的云服务器选型指南：学 Docker 和 Linux 该买几核几G、系统盘留多大、选哪种实例，附配置对比表、开机器后的检查清单与常见避坑点。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-server-config.html", "image": "https://809179409-bot.github.io/xhs-site/img/docker-server-config_diagram.png"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "学 Docker 和 Linux 买什么配置的云服务器？入门配置与避坑", "description": "面向个人开发者的云服务器选型指南：学 Docker 和 Linux 该买几核几G、系统盘留多大、选哪种实例，附配置对比表、开机器后的检查清单与常见避坑点。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-server-config.html", "image": "https://809179409-bot.github.io/xhs-site/img/docker-server-config_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "1 核 1G 真的学不了 Docker 吗？", "acceptedAnswer": {"@type": "Answer", "text": "能装也能跑，但只限于起一两个轻量容器。一旦构建镜像或同时起多个服务，就容易触发 OOM，容器被直接杀掉，你会花大量时间怀疑自己写错了 Dockerfile。短期按量付费试用可以，长期练习建议至少 2 核 2G，确实现有机器有限时，加 swap 并给容器限内存能缓解。"}}, {"@type": "Question", "name": "轻量应用服务器能用来学 Docker 吗？", "acceptedAnswer": {"@type": "Answer", "text": "完全可以，Docker 本身对机器形态没有要求，很多人用轻量就能把 Compose 练熟。要看的是系统盘是否够装镜像、流量包是否够拉镜像、网络和端口策略是否符合你的用法，这些在配置说明里通常写得清楚，以官网为准。练习足够，但不建议用来模拟生产环境。"}}, {"@type": "Question", "name": "需要一步到位买 4 核 8G 吗？", "acceptedAnswer": {"@type": "Answer", "text": "纯学习阶段不需要，最容易浪费钱。真正需要加内存的场景是：同时跑数据库 + 前后端 + 缓存，或要反复做前端/Java 大项目的镜像构建，这时升到 2 核 4G 通常就够了。等到确实要跑 K8s 或多服务压测，再临时按需开机器，比长期养着一台高配省钱。"}}, {"@type": "Question", "name": "系统镜像选 Ubuntu、Debian 还是 CentOS 系？", "acceptedAnswer": {"@type": "Answer", "text": "优先选 Ubuntu LTS 或 Debian 稳定版：社区教程最多，Docker 官方文档和安装步骤覆盖最好，遇到问题好搜。想练企业环境再考虑 Rocky Linux 一类的兼容发行版。要记住很多老教程里 CentOS 的 yum 命令已经过时，照抄会报错；具体版本选型以官网现售镜像为准。"}}]}]}</script>
 </body>
 </html>

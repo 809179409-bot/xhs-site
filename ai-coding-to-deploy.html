@@ -253,12 +253,12 @@ print(&#39;当前线上版本:&#39;, live)</code></pre>
 
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">阿里云2核2G服务器够用吗？不同场景的真实判断标准</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问量？带宽与流量估算方法</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/ai-coding-agent-workflow.html">命令行 AI 编程助手真实项目 5 条工作流</a></li><li><a href="https://809179409-bot.github.io/xhs-site/context-engineering-agents.html">上下文工程入门：给 AI Agent 做好规则、记忆和检索</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "AI写完代码怎么上线：从生成到部署的工程闭环", "description": "AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html", "image": "https://809179409-bot.github.io/xhs-site/img/ai-coding-to-deploy_diagram.png"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "AI写完代码怎么上线：从生成到部署的工程闭环", "description": "AI能写完代码，但上线要靠工程闭环：提交前的代码审查与测试、依赖锁定、密钥与配置管理、部署形态选择、日志告警与回滚预案，本文给出判断标准和可照做的检查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/ai-coding-to-deploy.html", "image": "https://809179409-bot.github.io/xhs-site/img/ai-coding-to-deploy_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "AI写的代码要不要全部重写一遍才敢上线？", "acceptedAnswer": {"@type": "Answer", "text": "不必，但核心链路必须读懂。判断标准是：线上报错时，你能在两小时内定位到具体文件或依赖，就可以上线；做不到就先补测试，或者把关键链路读一遍再发。"}}, {"@type": "Question", "name": "没有自动化测试，能不能先上线？", "acceptedAnswer": {"@type": "Answer", "text": "可以，但要有补偿措施：小流量发布、保留上一个版本、准备好回滚步骤，并把最核心的一条流程做成可以重复执行的初步检查。这只是临时办法，下次迭代前应把主流程测试自动化。"}}, {"@type": "Question", "name": "容器和 Serverless 到底怎么选？", "acceptedAnswer": {"@type": "Answer", "text": "看三个条件：有长驻连接或后台任务就选容器；流量忽高忽低且能容忍冷启动就选 Serverless；不愿意自己管理服务器和证书就用托管形态。拿不准时，选最容易在本地一致运行的那个方案，可复现性比省事更重要。"}}, {"@type": "Question", "name": "发现密钥被写进代码并推到了远程仓库怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "第一步是轮换密钥，第二步才是清理仓库历史。因为历史中的密钥可能已经被扫描到，仅删除文件或加忽略规则不能撤销已泄露的那份。之后再改为从环境变量注入，并在提交前加一次本地密钥扫描。"}}]}]}</script>
 </body>
 </html>

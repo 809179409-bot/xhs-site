@@ -96,7 +96,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
-<div class="cta">阿里云 AI 与云产品活动汇总在这里： <a href="https://dashi.aliyun.com/activity/aigc?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">查看阿里云 AIGC 活动</a></div>
+<div class="cta">需要云服务器的话，可以先看阿里云当前的活动机型： <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">查看阿里云活动机型</a></div>
 
 
 <div class="more">
@@ -107,6 +107,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 页面中的部分链接为推广链接，通过链接购买不会增加你的费用。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器1M带宽能撑多少访问量？带宽与流量估算方法", "description": "把 1M 带宽换算成能直接感知的并发数和日均 PV，给出带宽、流量与页面大小的估算公式和场景对比表，附上线前检查清单，帮个人开发者判断 1M 带宽够不够、该选固定带宽还是按流量计费。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html", "image": "https://809179409-bot.github.io/xhs-site/img/cloud-server-bandwidth_diagram.png"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器1M带宽能撑多少访问量？带宽与流量估算方法", "description": "把 1M 带宽换算成能直接感知的并发数和日均 PV，给出带宽、流量与页面大小的估算公式和场景对比表，附上线前检查清单，帮个人开发者判断 1M 带宽够不够、该选固定带宽还是按流量计费。", "dateModified": "2026-12-14", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html", "image": "https://809179409-bot.github.io/xhs-site/img/cloud-server-bandwidth_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "1M 带宽能同时多少人访问？", "acceptedAnswer": {"@type": "Answer", "text": "没有固定答案，要看页面大小。按单人访问 100KB、响应时间 2 秒算，1M 带宽大约只能同时支撑 1–2 个首次访问的请求。如果静态资源已被浏览器缓存命中，回源请求很小，同时在线几十人也不会卡，所以关键在缓存和页面体积。"}}, {"@type": "Question", "name": "1M 带宽为什么实测只有 100 多 KB/s？", "acceptedAnswer": {"@type": "Answer", "text": "这是正常现象。1M 指的是 Mbps，换算成字节要除以 8，理论峰值 128 KB/s，加上协议头和网络损耗，实际 100 KB/s 上下就是满速。下载软件里显示的是 KB/s，两个单位不同，不是被限速了。"}}, {"@type": "Question", "name": "用了 CDN 后服务器还需要多大带宽？", "acceptedAnswer": {"@type": "Answer", "text": "CDN 把静态资源承接走后，回源请求只剩 HTML 和接口，流量会大幅下降，很多小站在 CDN 加持下 1M 带宽够用。但要确认 CDN 回源和缓存策略，动态接口、登录态请求仍会打到源站，这部分带宽要单独估算。"}}, {"@type": "Question", "name": "按流量计费会不会突然欠费？", "acceptedAnswer": {"@type": "Answer", "text": "有可能，尤其是链接被转发、遇到爬虫或被人恶意刷量。建议同时设置带宽峰值上限、流量包和费用告警，并给接口加频率限制。具体计费规则、流量包抵扣方式和单价以云厂商官网为准。"}}]}]}</script>
 </body>
 </html>
