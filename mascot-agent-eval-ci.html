@@ -89,6 +89,30 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-eval.png" alt="控制台评测页：最近一次子集评测 100% 通过、平均 85 分、耗时 66.4 秒，以及 30 次历史趋势" loading="lazy"><figcaption>控制台评测页：最近一次子集评测 100% 通过、平均 85 分、耗时 66.4 秒，以及 30 次历史趋势</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>黄金轨迹门禁（eval/gate.js）</h3>
+<pre><code class="language-js">// 评测门禁：拿标好答案的黄金轨迹跑一遍离线评测，任一条不达标就以退出码 1 收场。
+//   node eval/gate.js       跑门禁（CI 用）
+//   npm test                其中的 tests/eval-gate.test.js 会再跑一遍，改坏判定口径直接红
+// 为什么要有它：护栏 / 提示词 / 工具名一改，&#34;评测口径&#34;很容易悄悄失效
+// 门禁把「评测说没问题」变成&#34;改完就被检查&#34;，而不是凭感觉说感觉稳了。
+const { analyzeTrace } = require(&#39;./index&#39;);
+const CASES = require(&#39;./fixtures&#39;);</code></pre>
+<p>有黄金轨迹兜底，才敢持续改 Agent 的护栏和提示词。</p>
+
+</section>
+
+
 
 <section>
 <h2>常见问题</h2>

@@ -89,6 +89,30 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-tool-loop-chat.png" alt="一次真实的多步工具调用：问完 permissions.js 后，星璃先搜文件、看结构，再分片读取源码，9.5 秒完成 5 步并给出三点总结" loading="lazy"><figcaption>一次真实的多步工具调用：问完 permissions.js 后，星璃先搜文件、看结构，再分片读取源码，9.5 秒完成 5 步并给出三点总结</figcaption></figure>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-overview.png" alt="控制台总览：一次真实会话后的运行统计——14 次请求、可用工具 14 个、MCP 1/1 运行中，以及工具调用排行" loading="lazy"><figcaption>控制台总览：一次真实会话后的运行统计——14 次请求、可用工具 14 个、MCP 1/1 运行中，以及工具调用排行</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>工具循环的轮数与护栏状态（agent/loop.js）</h3>
+<pre><code class="language-js">const MAX_ITER = 20;
+let groundRetried = false; // 「无据断言」只退回一次，避免来回复读
+let claimRetried = false; // 「声称完成但工具失败」也只退回一次
+let failedTool = null; // 最近一轮工具的失败原因；本轮工具全部成功则清空
+const pendingVerify = new Map(); // 改过但还没自证的文件：path -&gt; &#39;code&#39; | &#39;text&#39;</code></pre>
+<p>把护栏做成一次性、可追踪的状态，而不是反复口头提醒模型。</p>
+
+</section>
+
+
 
 <section>
 <h2>常见问题</h2>

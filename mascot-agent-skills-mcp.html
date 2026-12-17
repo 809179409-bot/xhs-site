@@ -89,6 +89,29 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills.png" alt="技能管理页：每个技能都有名称、一句话描述、触发时机与开关，按需加载不占上下文" loading="lazy"><figcaption>技能管理页：每个技能都有名称、一句话描述、触发时机与开关，按需加载不占上下文</figcaption></figure>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-mcp.png" alt="MCP 工具拼装页：内置 files 服务映射出的 14 个 files_* 工具，受 allowedRoots 与保护文件规则约束" loading="lazy"><figcaption>MCP 工具拼装页：内置 files 服务映射出的 14 个 files_* 工具，受 allowedRoots 与保护文件规则约束</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>三层渐进披露（skills/index.js）</h3>
+<pre><code class="language-js">// 技能系统：对齐 Agent Skills 开放标准的三层渐进披露（自实现，零依赖）
+// 第 1 层：启动扫描 SKILL.md 的 YAML frontmatter（name/description），注入 system prompt 当索引
+// 第 2 层：模型判定命中后调用 load_skill 工具拉取正文（完整执行指令）
+// 第 3 层：技能正文里引用的 references/ 等资源，由模型用已有文件工具按需读取</code></pre>
+<p>按需加载既省 token，也让技能可以写得很长而不拖慢日常对话。</p>
+
+</section>
+
+
 
 <section>
 <h2>常见问题</h2>

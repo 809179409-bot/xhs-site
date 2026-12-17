@@ -89,6 +89,59 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-chat-1.png" alt="与星璃的真实多轮对话：先聊「今天写文章有点卡」，她先接住情绪再追问细节" loading="lazy"><figcaption>与星璃的真实多轮对话：先聊「今天写文章有点卡」，她先接住情绪再追问细节</figcaption></figure>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-chat-2.png" alt="继续追问三窗口架构，回复直接引用 main.js、new BrowserWindow 与三份 preload 的实现细节" loading="lazy"><figcaption>继续追问三窗口架构，回复直接引用 main.js、new BrowserWindow 与三份 preload 的实现细节</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>三个窗口的 BrowserWindow 配置（main.js）</h3>
+<pre><code class="language-js">// app/main.js（有删节，只保留三窗口的窗口配置与聊天窗关闭清理）
+// 1) 桌宠窗：透明、无边框、置顶，挂受限 preload（不含 MCP 配置 / 技能删除等特权通道）
+win = new BrowserWindow({
+  transparent: true, frame: false, skipTaskbar: true, alwaysOnTop: true,
+  webPreferences: {
+    preload: path.join(__dirname, &#39;preload-pet.js&#39;),
+    contextIsolation: true,
+    nodeIntegration: false,
+  },
+});
+
+// 2) 聊天窗：渲染模型输出，挂按需裁剪过的 preload-chat.js
+chatWin = new BrowserWindow({
+  width: 960, height: 760, title: &#39;星璃 · 工作台&#39;,
+  webPreferences: {
+    preload: path.join(__dirname, &#39;preload-chat.js&#39;),
+    contextIsolation: true,
+    nodeIntegration: false,
+  },
+});
+chatWin.on(&#39;closed&#39;, () =&gt; {
+  abortActiveLLM();   // 窗口关了就中止在途请求，别让后台继续烧 token
+  denyAllConfirms();  // 未处理的确认随窗口一起失效（视为拒绝）
+});
+
+// 3) 控制台窗：只读仪表盘，挂完整 preload.js
+consoleWin = new BrowserWindow({
+  width: 1180, height: 800, title: &#39;星璃 · 控制台&#39;,
+  webPreferences: {
+    preload: path.join(__dirname, &#39;preload.js&#39;),
+    contextIsolation: true,
+    nodeIntegration: false,
+  },
+});</code></pre>
+<p>摘自 app/main.js 的 createWindow / createChatWindow / createConsoleWindow：三扇窗各自只挂需要的 preload，全部开启 contextIsolation 并关闭 nodeIntegration；聊天窗关闭时主动中止在途请求并把未处理确认视为拒绝。</p>
+
+</section>
+
+
 
 <section>
 <h2>常见问题</h2>

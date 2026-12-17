@@ -89,6 +89,60 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-permission.png" alt="触发 dir 命令时弹出的审批卡：展示工具名 files_run_command、工作目录与完整命令，点「拒绝」后命令不会执行" loading="lazy"><figcaption>触发 dir 命令时弹出的审批卡：展示工具名 files_run_command、工作目录与完整命令，点「拒绝」后命令不会执行</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>deny 优先的规则匹配与命令切段（permissions.js）</h3>
+<pre><code class="language-js">// app/permissions.js（有删节）
+// 返回 &#39;allow&#39; | &#39;deny&#39; | null：deny 永远先于 allow，都没命中就交给上层弹审批卡
+function match(tool, args = {}) {
+  const t = normTool(tool);
+  if (!t) return null;
+  const rules = load().rules;
+  const deny = rules.find((r) =&gt; r.action === &#39;deny&#39; &amp;&amp; ruleMatches(r, t, args));
+  if (deny) return &#39;deny&#39;;
+  // 空 pattern 的 allow 规则不算数，避免误放行整个工具
+  const allow = rules.find((r) =&gt; r.action === &#39;allow&#39; &amp;&amp; r.pattern &amp;&amp; ruleMatches(r, t, args));
+  if (allow) return &#39;allow&#39;;
+  return null;
+}
+
+// allow 走「切段 + 逐段前缀」，同时拒绝无法静态判断真实执行内容的写法
+function commandMatches(pattern, command, action = &#39;allow&#39;) {
+  const cmd = String(command || &#39;&#39;);
+  if (!pattern) return action === &#39;deny&#39;;
+  if (action === &#39;deny&#39;) return normalizeForDeny(cmd).includes(normalizeForDeny(pattern));
+  const { segments, unsafe } = splitCommand(cmd);
+  if (unsafe) return false; // 含 $()、反引号、重定向、未闭合引号 → 不进 allow
+  return segments.length &gt; 0 &amp;&amp;
+    segments.every((seg) =&gt; isSafeSegment(seg) || segmentMatches(pattern, seg));
+}
+
+// splitCommand：按 ; &amp;&amp; || | &amp; 与换行切段，引号内不切；$() / 反引号 / 重定向 / %VAR% 标记 unsafe
+function splitCommand(cmd) {
+  // ...（省略引号与转义处理）
+  if (c === &#39;`&#39; || (c === &#39;$&#39; &amp;&amp; s[i + 1] === &#39;(&#39;)) { unsafe = true; cur += c; continue; }
+  if (c === &#39;&gt;&#39; || c === &#39;&lt;&#39;) { unsafe = true; cur += c; continue; }
+  if (c === &#39;;&#39; || c === &#39;&amp;&#39; || c === &#39;|&#39; || c === &#39;\n&#39; || c === &#39;\r&#39;) {
+    if ((c === &#39;&amp;&#39; || c === &#39;|&#39;) &amp;&amp; s[i + 1] === c) i++;
+    segments.push(cur);
+    cur = &#39;&#39;;
+    continue;
+  }
+}</code></pre>
+<p>摘自 app/permissions.js：match() 先查 deny 再查 allow；命令类 allow 要求复合命令每一段都命中，且命令里不能有 $()、反引号、重定向、未闭合引号或 %VAR% 这类无法静态判断的结构；deny 走整串归一化包含匹配，方向只收紧不放宽。</p>
+
+</section>
+
+
 
 <section>
 <h2>常见问题</h2>

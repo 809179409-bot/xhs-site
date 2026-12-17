@@ -89,6 +89,28 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-memory.png" alt="控制台「记忆 · 知识」页：本地知识库 184 个切块、54 个文档，以及长期记忆、锚点知识卡与 FSRS 待复习队列" loading="lazy"><figcaption>控制台「记忆 · 知识」页：本地知识库 184 个切块、54 个文档，以及长期记忆、锚点知识卡与 FSRS 待复习队列</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>RAG 参数（rag/index.js）</h3>
+<pre><code class="language-js">const MODEL_ID = &#39;Xenova/bge-small-zh-v1.5&#39;; // 中文优化，384 维，首次运行自动下载约 100MB
+const CHUNK_SIZE = 500;
+const CHUNK_OVERLAP = 80;
+const TOP_K = 3;
+const MIN_SCORE = 0.45; // 归一化内积（cosine）阈值，低于视为不相关（0.35→0.45：只注入高相关片段，省 token）</code></pre>
+<p>先用最小可行参数跑通，再按真实召回效果调阈值。</p>
+
+</section>
+
+
 
 <section>
 <h2>常见问题</h2>

@@ -90,6 +90,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+
+
 <section>
 <h2>常见问题</h2>
 <h3>已经用了 journald，还需要 logrotate 吗？</h3><p>看日志落在哪。系统服务日志被 journald 采集，由它自己按容量上限回收，这部分不需要 logrotate。但应用自己写的文件（如 Web 服务的 access.log、业务追加到 /var/log/app/ 的日志），以及通过 ForwardToSyslog 转发出来的文本日志，仍然要 logrotate 切分和删除。反过来，用 logrotate 去切 .journal 二进制文件没有意义。</p><h3>直接用 rm 删除日志文件，为什么磁盘空间没释放？</h3><p>进程还持有这个文件的描述符，rm 只删掉了目录项，inode 依然存在，进程继续往这个看不见的文件里写，df 看到的占用不会下降。要清空用 truncate -s 0 或 : &gt; 文件；要轮转就交给 logrotate，并在 postrotate 里确认通知了进程重开文件。</p><h3>改了 /etc/logrotate.d/ 的配置，为什么没有立刻生效？</h3><p>按顺序查：触发方式是 cron.daily 还是 logrotate.timer，通常一天只跑一次；配置文件是否对组或其他用户可写（会被静默忽略）；时间条件与 size 条件是否冲突；state 文件是否已经记录了本周期已轮转。用 logrotate -d 看干跑决策，必要时 logrotate -f 强制验证一次。</p><h3>journalctl 看不到某个服务的日志怎么办？</h3><p>先确认该服务的输出是不是走 stdout/stderr：如果配置了 StandardOutput=file 或应用自己重定向到了文件，就不会进 journal。再确认当前用户是否在 systemd-journal 组或用的是 root。最后检查容量上限，日志可能因为达到 SystemMaxUse 已被清理，用 journalctl --disk-usage 和 journald.conf 里的值对照，并把查询时间范围放宽再看。</p>

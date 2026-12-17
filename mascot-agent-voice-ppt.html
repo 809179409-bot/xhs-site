@@ -89,6 +89,31 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-ppt-slide1.png" alt="本地 PPT 管线实际导出的示例幻灯片（封面页）" loading="lazy"><figcaption>本地 PPT 管线实际导出的示例幻灯片（封面页）</figcaption></figure>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-ppt-slide2.png" alt="本地 PPT 管线实际导出的示例幻灯片（要点页）" loading="lazy"><figcaption>本地 PPT 管线实际导出的示例幻灯片（要点页）</figcaption></figure>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-ppt-slide3.png" alt="本地 PPT 管线实际导出的示例幻灯片（内容页）" loading="lazy"><figcaption>本地 PPT 管线实际导出的示例幻灯片（内容页）</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>语音逐级回退（voice/index.js）</h3>
+<pre><code class="language-js">// 语音朗读调度：清洗回复文本 → 合成音频 → 交渲染层播放；逐级回退
+// 两条合成通道：engine=local 走本机 GPT-SoVITS 角色音，没配好或失败就退回 edge 神经音色；
+// 两条都不通，渲染层再用系统语音顶上
+const DEFAULT_MAX_CHARS = 300; // 朗读文本上限</code></pre>
+<p>本地模型缺环境或启动失败是常态，回退链让功能始终可用。</p>
+
+</section>
+
+
 
 <section>
 <h2>常见问题</h2>

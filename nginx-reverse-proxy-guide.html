@@ -90,6 +90,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+
+
 <section>
 <h2>常见问题</h2>
 <h3>后端自己也能监听 443，还需要 Nginx 吗？</h3><p>看是否需要它提供的那几件事：统一 80 到 443 的跳转、按域名或路径把请求分给多个后端、托管静态资源、做限流与访问日志。这些都不需要、只跑一个服务时，让应用直接对外是更省心的选择，少一个组件就少一处故障点。需要其中任何一项，就值得加上这一层。</p><h3>502 和 504 到底怎么区分？</h3><p>502 表示 Nginx 没从上游拿到有效响应，通常是上游没启动、端口或绑定地址不对、进程崩了；504 表示已经连上但等待超时，通常是接口本身慢，或 proxy_read_timeout 设得太小。它们的 error_log 关键词也不同：前者常见 connect() failed、upstream prematurely closed，后者是 timed out。先看日志关键词再动手，能省很多试错。</p><h3>后端怎么知道自己是被 HTTPS 访问的？重定向一直跳到 http 怎么办？</h3><p>在 Nginx 里传 X-Forwarded-Proto $scheme，让后端据此判断原始协议并生成绝对地址。注意很多框架默认不信任来自代理的转发头，必须先在配置里显式开启“信任代理”，否则它仍按 http 拼接重定向地址，形成来回跳的循环。</p><h3>同一台机器上跑多个服务，用一个 server 块还是多个？</h3><p>域名不同就用多个 server 块，各自写 server_name；同一个域名下按路径分给不同后端，就在一个 server 块里写多个 location。路径较多时，把公共的 proxy_set_header 提到 server 层级，location 里只留 proxy_pass，既少写也更不容易漏配。如果确实需要大量重复配置，再用 include 拆分子配置文件，别把所有东西堆在一处。</p>

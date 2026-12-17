@@ -89,6 +89,29 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-usage.png" alt="控制台「用量 · 模型」页（隔离演示环境数据）：14 次请求、输入 15.1 万 tokens、缓存命中率 80%" loading="lazy"><figcaption>控制台「用量 · 模型」页（隔离演示环境数据）：14 次请求、输入 15.1 万 tokens、缓存命中率 80%</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>历史预算与整批前移（agent/compaction.js）</h3>
+<pre><code class="language-js">const HISTORY_TOKENS = 240000; // 发给模型的历史 token 预算
+const HISTORY_MSGS_MAX = 60;  // 条数硬上限
+const MAX_TOOL_RESULT = 12000; // 单条工具结果回喂上限（字符）
+// 历史窗口：从最新往回累积，装进 HISTORY_TOKENS 预算为止，再按批整批前移。
+// 整批前移是为了前缀缓存：原来 slice(-N) 每聊一句窗口就滑一格，
+// 对齐到 8 的整数倍后，cut 连续 8 轮不动。</code></pre>
+<p>省 token 的关键往往不是少发，而是让发出去的前缀尽量保持不变。</p>
+
+</section>
+
+
 
 <section>
 <h2>常见问题</h2>
