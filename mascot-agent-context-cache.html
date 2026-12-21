@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent 上下文压缩与缓存：1175 次请求、82% 前缀缓存命中是怎么做到的 | 云选笔记</title>
-<meta name="description" content="拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 天 1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。">
+<title>Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘 | 云选笔记</title>
+<meta name="description" content="拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。">
 <meta name="keywords" content="AI Agent,上下文压缩,前缀缓存,命中率,滑动窗口,工具结果压缩,token 统计">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-context-cache_diagram.png">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Agent 上下文压缩与缓存：1175 次请求、82% 前缀缓存命中是怎么做到的">
-<meta property="og:description" content="拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 天 1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。">
+<meta property="og:title" content="Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘">
+<meta property="og:description" content="拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
 @media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
@@ -48,10 +48,10 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="wrap">
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
-<h1>Agent 上下文压缩与缓存：1175 次请求、82% 前缀缓存命中是怎么做到的</h1>
-<p class="meta">更新于 2026-12-16</p>
-<p>做本地 Agent 的时候，最先撞上的不是模型能力，而是上下文窗口和账单。我先后踩了两种坑：窗口一滑，缓存全废；工具结果一多，上下文就爆。这篇把 compaction.js 的改动、工具结果的回取式压缩，以及 30 天的真实 token 数据摊开讲清楚。</p>
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-context-cache_diagram.png" alt="Agent 上下文压缩与缓存：1175 次请求、82% 前缀缓存命中是怎么做到的 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+<h1>Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</h1>
+<p class="meta">更新于 2026-12-21</p>
+<p>上下文窗口和 token 账单是本地 Agent 绕不开的约束。我先后踩了两个坑：窗口一滑，缓存全废；工具结果一多，上下文就爆。本文把 compaction.js 的改动、工具结果的回取式压缩，以及 30 个有记录日的真实 token 数据摊开讲清楚。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-context-cache_diagram.png" alt="Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
 <h2>先踩的坑：滑动窗口让前缀缓存整段失效</h2>
@@ -75,9 +75,9 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 <section>
-<h2>30 天真实数据：82.47% 命中率</h2>
-<p>数据来自 token_stats.json，统计区间 2026-09-29 至 2026-12-16，共 30 天。</p><p>这 30 天里一共 1175 次请求，prompt 10,719,034 tokens，completion 466,777 tokens。其中 cacheHit 8,840,320，cacheMiss 1,878,714，命中率 82.47%。</p><p>对比改造前一度的 49%，差别几乎全部来自“cut 别乱动”这一件事。没有引入新模型，也没有换供应商。</p><p>需要说明的是，这个数字是自用场景下的结果：会话长度、工具调用密度都带有我自己的使用习惯，换一种任务分布不一定复现。</p><p>顺带一提，prompt 总量远大于 completion，说明这类本地 Agent 的成本结构基本压在前缀上，缓存命中率就是最值得优化的指标。</p>
-<ul><li>统计口径：1175 次请求、30 天，来自 token_stats.json</li><li>cacheHit 8,840,320 / cacheMiss 1,878,714</li><li>命中率 82.47%，与改造前的 49% 对比</li><li>优化点是窗口起点稳定性，不是窗口长度</li></ul>
+<h2>30 个有记录日：82.47% 命中率</h2>
+<p>数据来自 token_stats.json：自然日跨度 2026-09-29 至 2026-12-16，其中共有 30 个有记录日。</p><p>这 30 个有记录日里一共 1175 次请求，prompt 10,719,034 tokens，completion 466,777 tokens。其中 cacheHit 8,840,320，cacheMiss 1,878,714，命中率 82.47%。</p><p>对比改造前一度的 49%，命中率提升与“cut 不乱动”的稳定前缀设计有关；但同期还改过预算和模型，没有做严格对照，不能把全部差异归因到某一个常量。</p><p>需要说明的是，这个数字是自用场景下的结果：会话长度、工具调用密度都带有我自己的使用习惯，换一种任务分布不一定复现。</p><p>另外，prompt 总量远大于 completion，说明这类本地 Agent 的成本主要压在前缀上，前缀命中率是一个值得持续关注的指标。</p>
+<ul><li>统计口径：30 个有记录日、1175 次请求，来自 token_stats.json</li><li>cacheHit 8,840,320 / cacheMiss 1,878,714</li><li>命中率 82.47%，与改造前的 49% 对比</li><li>优化点是窗口起点稳定性，不是窗口长度</li><li>同期还改过模型与预算，提升不能全部归因到单一常量</li></ul>
 
 </section>
 
@@ -92,7 +92,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <section>
 <h2>实机截图</h2>
 
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-usage.png" alt="控制台「用量 · 模型」页（隔离演示环境数据，和正文 30 天累计口径不同）：本次演示会话 14 次请求、输入 15.1 万 tokens、缓存命中率 80%" loading="lazy"><figcaption>控制台「用量 · 模型」页（隔离演示环境数据，和正文 30 天累计口径不同）：本次演示会话 14 次请求、输入 15.1 万 tokens、缓存命中率 80%</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-usage.png" alt="控制台「用量 · 模型」页（隔离演示环境数据，和正文 30 个有记录日的累计口径不同）：本次演示会话 14 次请求、输入 15.1 万 tokens、缓存命中率 80%" loading="lazy"><figcaption>控制台「用量 · 模型」页（隔离演示环境数据，和正文 30 个有记录日的累计口径不同）：本次演示会话 14 次请求、输入 15.1 万 tokens、缓存命中率 80%</figcaption></figure>
 
 </section>
 
@@ -115,19 +115,19 @@ const MAX_TOOL_RESULT = 12000; // 单条工具结果回喂上限（字符）
 
 <section>
 <h2>常见问题</h2>
-<h3>为什么整批前移比滑动窗口好？</h3><p>滑动窗口的起点每轮都变，而前缀缓存从第 0 个 token 逐位比对，第一格一变后面全失效。整批前移让 cut 在对齐 8 的整数倍后连续 8 轮不动，这 8 轮里每轮只有新追加的一句未命中。</p><h3>为什么 cut 要对齐到 8 的整数倍？</h3><p>对齐是为了让前移的粒度成批出现，而不是每轮都挪一点。对齐之后 cut 在连续 8 轮里保持不变，前缀也就连续 8 轮稳定，缓存命中才有意义。</p><h3>把旧工具结果压成短桩，不会丢信息吗？</h3><p>短桩里留的是可回取的引用，不是直接丢弃。原来的内容还在，需要时再取回来，所以既不爆上下文也不丢关键信息。另外旧轮次的结果通常只是备查，当前轮的还不压缩。</p><h3>82.47% 这个数字能直接套到别的项目吗？</h3><p>不能。这 30 天的数据来自我自己的使用习惯，会话长度和工具调用密度都带着个人特征。可以借鉴的是“让窗口起点稳定”这个思路，命中率本身不是通用结论。</p>
+<h3>为什么整批前移比滑动窗口好？</h3><p>滑动窗口的起点每轮都变，而前缀缓存从第 0 个 token 逐位比对，第一格一变后面全失效。整批前移让 cut 在对齐 8 的整数倍后连续 8 轮不动，这 8 轮里每轮只有新追加的一句未命中。</p><h3>为什么 cut 要对齐到 8 的整数倍？</h3><p>对齐是为了让前移的粒度成批出现，而不是每轮都挪一点。对齐之后 cut 在连续 8 轮里保持不变，前缀也就连续 8 轮稳定，缓存命中才有意义。</p><h3>把旧工具结果压成短桩，不会丢信息吗？</h3><p>短桩里留的是可回取的引用，不是直接丢弃。原来的内容还在，需要时再取回来，所以既不爆上下文也不丢关键信息。另外旧轮次的结果通常只是备查，当前轮的还不压缩。</p><h3>82.47% 这个数字能直接套到别的项目吗？</h3><p>不能。这组 30 个有记录日的数据来自我自己的使用习惯，会话长度和工具调用密度都带着个人特征。可以借鉴的是“让窗口起点稳定”这个思路，命中率本身不是通用结论。</p>
 </section>
 
 
 
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">我手搓了一个桌面 AI Agent：Electron 三窗口架构与 IPC 安全设计</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环怎么做稳？20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 上下文压缩与缓存：1175 次请求、82% 前缀缓存命中是怎么做到的", "description": "拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 天 1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。", "dateModified": "2026-12-16", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-context-cache_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么整批前移比滑动窗口好？", "acceptedAnswer": {"@type": "Answer", "text": "滑动窗口的起点每轮都变，而前缀缓存从第 0 个 token 逐位比对，第一格一变后面全失效。整批前移让 cut 在对齐 8 的整数倍后连续 8 轮不动，这 8 轮里每轮只有新追加的一句未命中。"}}, {"@type": "Question", "name": "为什么 cut 要对齐到 8 的整数倍？", "acceptedAnswer": {"@type": "Answer", "text": "对齐是为了让前移的粒度成批出现，而不是每轮都挪一点。对齐之后 cut 在连续 8 轮里保持不变，前缀也就连续 8 轮稳定，缓存命中才有意义。"}}, {"@type": "Question", "name": "把旧工具结果压成短桩，不会丢信息吗？", "acceptedAnswer": {"@type": "Answer", "text": "短桩里留的是可回取的引用，不是直接丢弃。原来的内容还在，需要时再取回来，所以既不爆上下文也不丢关键信息。另外旧轮次的结果通常只是备查，当前轮的还不压缩。"}}, {"@type": "Question", "name": "82.47% 这个数字能直接套到别的项目吗？", "acceptedAnswer": {"@type": "Answer", "text": "不能。这 30 天的数据来自我自己的使用习惯，会话长度和工具调用密度都带着个人特征。可以借鉴的是“让窗口起点稳定”这个思路，命中率本身不是通用结论。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘", "description": "拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-context-cache_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么整批前移比滑动窗口好？", "acceptedAnswer": {"@type": "Answer", "text": "滑动窗口的起点每轮都变，而前缀缓存从第 0 个 token 逐位比对，第一格一变后面全失效。整批前移让 cut 在对齐 8 的整数倍后连续 8 轮不动，这 8 轮里每轮只有新追加的一句未命中。"}}, {"@type": "Question", "name": "为什么 cut 要对齐到 8 的整数倍？", "acceptedAnswer": {"@type": "Answer", "text": "对齐是为了让前移的粒度成批出现，而不是每轮都挪一点。对齐之后 cut 在连续 8 轮里保持不变，前缀也就连续 8 轮稳定，缓存命中才有意义。"}}, {"@type": "Question", "name": "把旧工具结果压成短桩，不会丢信息吗？", "acceptedAnswer": {"@type": "Answer", "text": "短桩里留的是可回取的引用，不是直接丢弃。原来的内容还在，需要时再取回来，所以既不爆上下文也不丢关键信息。另外旧轮次的结果通常只是备查，当前轮的还不压缩。"}}, {"@type": "Question", "name": "82.47% 这个数字能直接套到别的项目吗？", "acceptedAnswer": {"@type": "Answer", "text": "不能。这组 30 个有记录日的数据来自我自己的使用习惯，会话长度和工具调用密度都带着个人特征。可以借鉴的是“让窗口起点稳定”这个思路，命中率本身不是通用结论。"}}]}]}</script>
 </body>
 </html>
