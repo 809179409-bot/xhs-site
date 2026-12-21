@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MySQL 自动备份与恢复：个人项目最小可用方案（附脚本） | 云选笔记</title>
-<meta name="description" content="面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。">
+<meta name="description" content="面向个人开发者的 MySQL 备份落地指南：从恢复目标倒推备份策略，讲清备什么、多久备一次、脚本怎么写、定时任务与自检怎么配、恢复演练怎么验证，附备份方式对比表、容量估算表与演练记录表。">
 <meta name="keywords" content="MySQL 自动备份,MySQL 数据恢复,mysqldump 定时备份,binlog 时间点恢复,个人项目备份方案,数据库恢复演练">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mysql-backup-restore_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）">
-<meta property="og:description" content="面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。">
+<meta property="og:description" content="面向个人开发者的 MySQL 备份落地指南：从恢复目标倒推备份策略，讲清备什么、多久备一次、脚本怎么写、定时任务与自检怎么配、恢复演练怎么验证，附备份方式对比表、容量估算表与演练记录表。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
 @media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
@@ -49,42 +49,63 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）</h1>
-<p class="meta">更新于 2026-12-15</p>
-<p>多数个人项目都卡在同一处：知道该备份，但不确定备什么、多久备一次、备份存在哪、出事时怎么恢复。下面这套方案只覆盖最小可用范围，能照着做，也能在十分钟内自查完。</p>
+<p class="meta">更新于 2026-12-21</p>
+<p>多数个人项目卡在同一处：知道该备份，但不确定备什么、多久备一次、文件存在哪、出事时怎么恢复。下面这套方案只覆盖最小可用范围，从恢复目标倒推，配脚本模板与演练步骤，照着做能在一次演练里把真实恢复时间量出来。</p>
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mysql-backup-restore_diagram.png" alt="MySQL 自动备份与恢复：个人项目最小可用方案（附脚本） 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section>
-<h2>先说结论：最小可用方案长什么样</h2>
-<p>最小可用 = 每日一次逻辑全量备份 + 开启 binlog 并保留至少 7 天 + 备份文件落到数据库主机之外 + 每季度做一次真实恢复演练。</p><p>如果你的数据量在几 GB 以内、并发不高、对丢数据最多能接受一天，这四件事就够了。判断标准很简单：任何一条缺失，都不算有备份。数据量超过几十 GB 或要求秒级时间点恢复时再考虑物理热备工具，个人项目通常落不到这个区间。</p>
+<h2>先回答三个问题：你拥有的是备份文件，还是恢复能力</h2>
+<p>很多个人项目的备份状态是一样的：服务器上挂着一条 mysqldump 定时任务，目录里有几个 .sql.gz，这件事就算办完了。真出事的时候才会暴露三个没人回答过的问题——最近一次成功备份是哪一天，这份文件在另一台机器上有没有副本，把它还原回来需要多长时间。三个问题只要有一个答不上来，手里的东西就只能算一份不知道能不能用的文件。</p><p>所以这套方案不从“怎么写脚本”开始，而是从“恢复需要什么”倒推：先确定能接受丢多少数据、能接受停多久，再决定备份频率、保留时长、校验方式和演练节奏。后面的脚本模板与演练步骤，都是围绕这两个指标能否成立来设计的，备份动作本身只是其中一环。</p>
 
 
 </section>
 
 <section>
-<h2>备份方式怎么选：一张表看清</h2>
-<p>个人项目默认选逻辑全量 + binlog 增量这套组合，落地成本最低，恢复路径也最容易验证。</p>
+<h2>从 RPO 与 RTO 倒推：四个必要条件与判据</h2>
+<p>最小可用 = 每日一次逻辑全量备份 + 开启 binlog 并保留至少 7 天 + 备份文件至少一份落在数据库主机之外 + 每季度做一次真实恢复演练。四条分别对应四类失效：误删单表、逻辑写坏数据、主机磁盘或整机不可用、以及备份链路自己早就断掉却没人发现。缺任何一条，都不算有备份。</p><p>用数字表达判据更清楚：RPO 目标 24 小时以内，由每日全量兜底，binlog 负责把恢复点往前推到误操作发生前一刻；RTO 由数据量和导入速度决定，几 GB 的库大致落在十几分钟到几十分钟这个量级，但必须自己实测一次才能对外承诺。数据量在几 GB 以内、并发不高、能接受一天的数据损失和半小时级停机窗口，这套方案就够用；要求秒级时间点恢复，或数据量到几十 GB 以上，再考虑物理热备与快照。</p><p>边界也要写清楚：MyISAM 表不享受一致性快照，跨库事务需要单独评估，超大单表会让导出与导入时间线性放大。这些情况出现时，先在演练里量出数字，再决定要不要加工具，不要提前上复杂度。</p>
+
+
+</section>
+
+<section>
+<h2>备份方式怎么选：一张表看清适用边界</h2>
+<p>个人项目默认选逻辑全量加 binlog 的组合，落实成本低，恢复路径也便于验证。物理热备和磁盘快照恢复更快，但引入版本、存储引擎与写入一致性的约束，在没人专门值守的情况下，更容易出现“以为备过、其实不可用”的情况。下面这张表给的是选择依据，不是工具排名。</p><p>读表时有两个容易被忽略的前提：一是逻辑备份文件是明文，里面是整个业务库，传输和存放都要加密；二是 binlog 必须与全量配对使用，单独留日志没有恢复起点，只留全量则只能回到备份那一刻。快照类方案的关键不在快照动作，而在快照前能否确保写入一致，做不到就只适合当辅助副本。</p>
 
 <table><thead><tr><th>方式</th><th>适用数据量</th><th>恢复粒度</th><th>恢复速度</th><th>注意事项</th></tr></thead><tbody><tr><td>逻辑全量（mysqldump）</td><td>几 GB 以内</td><td>库级/表级</td><td>较慢，需重新灌入建表语句</td><td>需加一致性参数避免锁表，备份文件是明文，要加密</td></tr><tr><td>物理热备（文件级拷贝或 Percona XtraBackup）</td><td>几十 GB 以上</td><td>实例级</td><td>快，接近拷贝速度</td><td>要求同大版本、同存储引擎与页大小，操作复杂度高</td></tr><tr><td>binlog 增量</td><td>任意，需配合全量</td><td>秒级时间点</td><td>中等，需重放日志</td><td>必须开启 log_bin 并保留足够时长，日志别只留在数据盘</td></tr><tr><td>磁盘快照</td><td>任意</td><td>卷级</td><td>快</td><td>快照前需保证写入一致性，否则可能得到损坏的数据文件</td></tr></tbody></table>
 </section>
 
 <section>
-<h2>自动备份脚本与定时任务落地清单</h2>
-
-<ul><li>mysqldump 加 --single-transaction --quick --routines --triggers --events，保证 InnoDB 一致性且不长时间锁表；MyISAM 表无法享受该特性，需单独评估。</li><li>账号密码写进单独的 --defaults-extra-file，文件权限设为 600；不要把密码写在命令行参数里，会出现在进程列表和 shell 历史中。</li><li>备份文件名带时间戳，保留最近 N 份；用 find 按天清理，并在备份前检查磁盘余量，避免写满目录导致数据库故障。</li><li>备份结束后顺手校验：文件非空、gzip -t 通过、体积与前一天波动在合理范围；失败或体积异常就告警，不能只看退出码。</li><li>定时任务里显式写好 PATH 和输出日志重定向，否则脚本可能因环境变量缺失静默失败，也没有任何痕迹。</li><li>本地留一份、异地放一份；同一台机器上的备份在主机失联时等于没有，异地可以是另一台服务器或对象存储。</li><li>备份文件压缩后再加密，数据库备份里包含全部业务数据，明文存放与其他人的项目没有区别。</li><li>把最近一次备份成功的时间写进一张记录表或本地文件，超过预期周期未更新就触发提醒，用来发现自己忘记配置的情况。</li></ul>
-
-</section>
-
-<section>
-<h2>恢复演练：证明备份真的能用</h2>
-<p>没做过恢复验证的备份只能算心理安慰。演练的目标不是走流程，而是量出两件事：恢复耗时和实际恢复出的数据完整性。</p><p>演练在临时实例或临时目录上进行，不要直接操作生产库；至少覆盖三种场景——误删单表、整库损坏、恢复到某个时间点。</p>
-
+<h2>备份账号：权限给到刚好够，凭据不落在代码里</h2>
+<p>备份账号常见的两种错误，一是图省事直接用 root，二是把密码写进脚本或命令行参数。命令行参数会出现在 ps 输出里，脚本进了仓库就等于密码进了仓库。正确做法是建一个只读账号，凭据放进单独的选项文件，由 --defaults-extra-file 读取，这个文件不要和脚本放在一起。</p><p>另一个细节是导出侧与导入侧要分开看：演练导入通常由更高权限账号在临时实例上执行，但导出必须始终用备份账号，这样生产脚本和演练脚本才不会因为权限差异跑出两种结果。</p>
+<ul><li>权限只给导出所需的几项：SELECT、SHOW VIEW、TRIGGER、EVENT、LOCK TABLES、REPLICATION CLIENT（读 binlog 位点用）、PROCESS；不给 INSERT/UPDATE/DELETE/DROP。</li><li>凭据文件放在 /etc/mysql/backup.cnf 一类的位置，权限 chmod 600，属主为执行备份的系统用户，不要落在 Web 根目录或代码仓库内。</li><li>用 --source-data=2（8.0.26 起；旧版为 --master-data=2）把 binlog 位点以注释形式写进 dump，恢复时才有起点可依。</li><li>备份文件加密后存放，密钥与备份文件分开放，否则加密和备份会一起丢失。</li><li>每次调整账号或迁移实例后，用该账号手动导出一遍，确认没有 Access denied 且体积正常。</li></ul>
 
 </section>
 
 <section>
-<h2>常见误区与边界</h2>
+<h2>脚本模板：一次导出、压缩、校验、清理</h2>
+<p>下面是一份可以直接改造的单文件脚本，只做一件事：导出带时间戳的全量备份，压缩并校验，清理过期文件，把过程写进日志。库名、目录和凭据路径按自己环境替换，数值只是起始值。</p><p>几个参数值得单独说明：--single-transaction 让 InnoDB 走一致性快照导出而不长时间锁表；--quick 逐行流式读取，避免把整张大表缓存在内存里；--routines --triggers --events 保证存储过程、触发器、定时事件不丢；--hex-blob 保证二进制列能正确还原。脚本先写 .tmp 再 mv，避免磁盘写满或中途失败留下一个看起来完整的半截文件。若库里还有 MyISAM 表，一致性快照不生效，需要单独评估备份窗口。</p>
+<ul><li>#!/bin/bash</li><li>set -u; export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li><li>DB=appdb; BACKUP_DIR=/data/backup/mysql; CNF=/etc/mysql/backup.cnf; KEEP_DAYS=7</li><li>exec 9&gt;/tmp/mysql-backup.lock; flock -n 9 || exit 0   # 上一次还没跑完就跳过</li><li>mkdir -p $BACKUP_DIR; df 检查剩余空间，低于当日数据量 2 倍则写失败标记并退出</li><li>FILE=$BACKUP_DIR/${DB}_$(date +%Y%m%d_%H%M%S).sql.gz; TMP=$FILE.tmp</li><li>mysqldump --defaults-extra-file=$CNF --single-transaction --quick --routines --triggers --events --source-data=2 --default-character-set=utf8mb4 --hex-blob $DB | gzip -c &gt; $TMP</li><li>gzip -t $TMP 通过且体积大于 1MB 才继续，否则改名 .failed 并退出非 0</li><li>mv $TMP $FILE; find $BACKUP_DIR -type f -mtime +$KEEP_DAYS -delete   # 只清理本目录旧备份</li><li>把文件名、体积、耗时追加到 backup.log，更新 last_success 时间戳；失败分支写 failed 标记供外部检查</li></ul>
 
-<ul><li>只在数据库主机上做快照，主机挂掉时快照一起不可用。</li><li>开启了 binlog 却只保留一天，误删发生在两天前时无法回滚。</li><li>脚本写了但从未检查日志，直到需要恢复时才发现半年没有成功执行过。</li><li>为了备份开了一个高权限账号，密码写死在仓库里的脚本中。</li><li>把恢复演练理解成导入一次备份文件，而没有验证关键表的行数和自增值是否正确。</li></ul>
+</section>
+
+<section>
+<h2>定时任务与自检：退出码为 0 不等于备份可用</h2>
+<p>cron 的执行环境和交互式 shell 不同，PATH 往往更短，脚本里显式写好 PATH，并把标准输出和错误一并重定向到日志，否则任务会因为找不到命令而静默失败。再用 flock 防止上一次没结束时重入，用时间戳命名文件，用 find 按 mtime 清理超过保留天数的旧文件。</p><p>自检比备份本身更常被忽略。至少要检查四件事：文件非空、gzip -t 能通过、体积与前一天相比没有数量级跳变、最近成功时间戳在预期周期内被更新。这四项任一异常就写失败标记并触发提醒，只盯退出码会漏掉压缩写满磁盘、导出空库这类情况。</p><p>表中数字是估算方法而非结论：压缩比大致按 4:1 估，文本与数值列压得动，库里已压缩过的二进制内容压不动；恢复耗时按单线程导入估，SSD 与机械盘、单库多表与单张大表差别很大。先按这个量级规划磁盘，再用一次演练把真实数字替换进去。</p>
+
+<table><thead><tr><th>数据量</th><th>压缩后估算（按 4:1）</th><th>保留 7 份占用</th><th>恢复耗时量级（需实测）</th></tr></thead><tbody><tr><td>200MB</td><td>约 50MB</td><td>约 350MB</td><td>1-3 分钟</td></tr><tr><td>2GB</td><td>约 500MB</td><td>约 3.5GB</td><td>10-30 分钟</td></tr><tr><td>10GB</td><td>约 2.5GB</td><td>约 17GB</td><td>1 小时以上，按单线程导入估</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>恢复演练：三种场景逐个走一遍</h2>
+<p>没做过恢复验证的备份只能算心理安慰。演练的目标不是走完流程，而是量出两件事：恢复要花多久，以及恢复出来的数据是否真的完整。演练一律在临时实例或临时目录上进行，不直接操作生产库，实例版本与生产保持同一大版本。</p><p>至少覆盖三种场景：误删单表（从全量中提取该表，或在临时库还原后单表导出）；整库损坏（全量导入再重放 binlog 到故障前）；时间点恢复（用 mysqlbinlog 的起止位点或 --stop-datetime 控制边界）。三种场景的校验方法一样，区别只在于你能否准确说出故障发生在哪个时间点。</p>
+<ul><li>准备临时实例，确认字符集与 sql_mode 与生产一致，否则导入时可能出现截断或建表失败。</li><li>导入全量：用 time 计时，记录从开始到 mysql 客户端退出的总耗时。</li><li>需要时间点恢复时，用 mysqlbinlog --start-position=1948 --stop-datetime=&#39;2026-06-12 10:20:00&#39; 重放，位点必须来自同一次全量的记录。</li><li>核对关键表的 COUNT(*)、AUTO_INCREMENT 当前值、索引是否完整，再抽查几条真实业务行。</li><li>把备份文件名、位点、耗时、校验差异写进演练记录，作为下一次的对比基线。</li></ul>
+<table><thead><tr><th>演练日期</th><th>场景</th><th>使用的备份/位点</th><th>恢复耗时</th><th>校验结果</th><th>结论与整改</th></tr></thead><tbody><tr><td>2026-06-12</td><td>误删单表</td><td>appdb_20260611_0300.sql.gz</td><td>8 分 40 秒</td><td>行数一致，自增值落后 3</td><td>补一份单表提取步骤进笔记</td></tr><tr><td>2026-06-12</td><td>时间点恢复</td><td>全量 + binlog 位点 1948</td><td>14 分 05 秒</td><td>故障前 1 秒数据可还原</td><td>RTO 按 15 分钟记，作为对外口径</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>五种让备份失效的写法，以及各自的改法</h2>
+<p>备份失效通常不是因为工具选错，而是几个看似无关的小决定叠在一起：副本只有一份、日志留得太短、日志没人看、权限给得太大、校验只看有没有报错。下面每一条都能在半小时内自查完，也能在半小时内补上。</p>
+<ul><li>只在本机磁盘留副本：主机磁盘坏、目录被误删、账户被入侵时，备份和数据库一起没。改法：至少一份同步到另一台主机或对象存储，并检查同步任务的成功时间。</li><li>开了 binlog 却只留一两天：误删发生两天后才被发现时已无法回滚。改法：按写入量设保留天数，个人项目 7 天起步，每天把日志归档一份到异地。</li><li>脚本写了但从不看日志：半年没成功执行也无人知晓。改法：把最近成功时间写成时间戳，用一条简单的检查命令判断是否超期。</li><li>为省事开高权限账号并把密码写进仓库：备份目录被读走等于整个库泄露。改法：最小权限账号 + 600 权限的凭据文件 + 备份文件加密。</li><li>把演练理解成导入一次文件：只看有没有报错，不看行数、自增值和索引。改法：把校验项固化成 SQL 清单，让每次演练有可比对的基线。</li></ul>
 
 </section>
 
@@ -94,7 +115,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <section>
 <h2>常见问题</h2>
-<h3>个人项目数据量很小，有必要开 binlog 吗？</h3><p>有。逻辑全量只能恢复到备份那一刻，误删或写坏数据发生在白天时，最多会丢一天数据。开销主要是少量磁盘和写入放大，保留 7 天即可。以实际磁盘占用为准，先观察一周再决定保留天数。</p><h3>mysqldump 备份时会不会锁表影响线上？</h3><p>使用 --single-transaction 时，InnoDB 表通过一致性快照导出，不会长时间阻塞写入；如果库中有 MyISAM 表，则会出现读锁。建议先确认各表存储引擎，业务低峰执行，并观察备份期间请求延迟是否有波动。</p><h3>备份放在同一台服务器上可以吗？</h3><p>只能作为临时快速恢复的副本，不能作为唯一备份。主机磁盘故障、误删目录或账号被入侵时，这台机器上的所有副本会一起丢失。最低要求是至少有一份放到不同的机器或不同的存储介质上。</p><h3>怎么确认备份真的能恢复？</h3><p>把备份恢复到临时实例，记录总耗时，核对关键表的行数、主键自增值和索引是否正常，再抽查几条业务数据。这个动作每季度做一次，并写进笔记：恢复一共花多长时间。只有量出恢复时间，你才知道真出事时能不能接受。</p>
+<h3>个人项目数据量很小，有必要开 binlog 吗？</h3><p>有。逻辑全量只能回到备份那一刻，白天误删或写坏数据时最多会丢一天。binlog 的开销主要是磁盘占用和少量写入放大，保留 7 天起步，先观察一周实际产生多少日志再定天数。注意 8.0 的 binlog_expire_logs_seconds 默认 30 天会自动清理，5.7 的 expire_logs_days 默认为 0 不自动清理，需要手动设置。</p><h3>mysqldump 备份时会不会锁表影响线上？</h3><p>用 --single-transaction 时，InnoDB 走一致性快照导出，不会长时间阻塞写入；如果库里有 MyISAM 表，导出它们时会出现读锁。建议先确认各表存储引擎，安排在业务低峰，观察备份窗口内的请求延迟与 iowait 有没有明显波动，有就改成从库备份或调整窗口。</p><h3>备份放在同一台服务器上可以吗？</h3><p>只能当作快速回滚的临时副本，不能是唯一副本。磁盘故障、误删目录或主机被入侵时，这台机器上的所有副本会同时消失。最低要求是至少有一份放到另一台机器或对象存储，并确认同步任务本身也有成功时间记录。</p><h3>怎么确认备份真的能恢复？</h3><p>把备份导进临时实例，用 time 记录总耗时，核对关键表行数、AUTO_INCREMENT、索引是否正常，再抽查几条业务数据。每季度做一次，并把恢复耗时写进笔记。只有量出这个时间，你才知道真出事时能不能接受。</p><h3>binlog 保留多久合适，要不要单独归档？</h3><p>天数下限取决于你多久能发现误操作：个人项目从 7 天起步。占用按写入量估，一个日志文件通常 1GB 左右，写入频繁的库一天能产生多个，先观察一周再决定。日志不能只留在数据盘，建议每天用 mysqlbinlog 或文件拷贝同步一份到异地，否则数据盘损坏时全量和日志会一起丢。</p><h3>备份期间 CPU 和磁盘压力怎么控制？</h3><p>先安排在低峰，再用 --quick 避免整表缓存、用管道压缩减少落盘量。备份主要是读 IO 与网络开销，若观察到延迟抖动，可把窗口挪到更低峰的时段，或改在一台从库上备份，但要从库延迟和位点记录一并确认。压缩与加密步骤也吃 CPU，别把它们和在线高峰叠在一起。</p><h3>升级 MySQL 大版本后，备份脚本要改什么？</h3><p>低版本导出的全量一般能导入高版本，反过来不行，恢复时尽量用与导出环境接近的客户端版本。8.0.26 起 --master-data 改名为 --source-data（旧名仍可用但会提示）；开了 GTID 的环境要处理 --set-gtid-purged 选项并记录 gtid_executed；binlog 重放要求 mysqlbinlog 版本与生成日志的实例匹配。升级后先做一次演练，再改生产定时任务。</p>
 </section>
 
 
@@ -107,6 +128,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）", "description": "面向个人开发者的 MySQL 备份落地指南：备什么、多久备一次、脚本怎么写、定时任务怎么配、恢复演练怎么验证，附备份方式对比表与检查清单，给出判断标准而不是空话。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html", "image": "https://809179409-bot.github.io/xhs-site/img/mysql-backup-restore_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "个人项目数据量很小，有必要开 binlog 吗？", "acceptedAnswer": {"@type": "Answer", "text": "有。逻辑全量只能恢复到备份那一刻，误删或写坏数据发生在白天时，最多会丢一天数据。开销主要是少量磁盘和写入放大，保留 7 天即可。以实际磁盘占用为准，先观察一周再决定保留天数。"}}, {"@type": "Question", "name": "mysqldump 备份时会不会锁表影响线上？", "acceptedAnswer": {"@type": "Answer", "text": "使用 --single-transaction 时，InnoDB 表通过一致性快照导出，不会长时间阻塞写入；如果库中有 MyISAM 表，则会出现读锁。建议先确认各表存储引擎，业务低峰执行，并观察备份期间请求延迟是否有波动。"}}, {"@type": "Question", "name": "备份放在同一台服务器上可以吗？", "acceptedAnswer": {"@type": "Answer", "text": "只能作为临时快速恢复的副本，不能作为唯一备份。主机磁盘故障、误删目录或账号被入侵时，这台机器上的所有副本会一起丢失。最低要求是至少有一份放到不同的机器或不同的存储介质上。"}}, {"@type": "Question", "name": "怎么确认备份真的能恢复？", "acceptedAnswer": {"@type": "Answer", "text": "把备份恢复到临时实例，记录总耗时，核对关键表的行数、主键自增值和索引是否正常，再抽查几条业务数据。这个动作每季度做一次，并写进笔记：恢复一共花多长时间。只有量出恢复时间，你才知道真出事时能不能接受。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）", "description": "面向个人开发者的 MySQL 备份落地指南：从恢复目标倒推备份策略，讲清备什么、多久备一次、脚本怎么写、定时任务与自检怎么配、恢复演练怎么验证，附备份方式对比表、容量估算表与演练记录表。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html", "image": "https://809179409-bot.github.io/xhs-site/img/mysql-backup-restore_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "个人项目数据量很小，有必要开 binlog 吗？", "acceptedAnswer": {"@type": "Answer", "text": "有。逻辑全量只能回到备份那一刻，白天误删或写坏数据时最多会丢一天。binlog 的开销主要是磁盘占用和少量写入放大，保留 7 天起步，先观察一周实际产生多少日志再定天数。注意 8.0 的 binlog_expire_logs_seconds 默认 30 天会自动清理，5.7 的 expire_logs_days 默认为 0 不自动清理，需要手动设置。"}}, {"@type": "Question", "name": "mysqldump 备份时会不会锁表影响线上？", "acceptedAnswer": {"@type": "Answer", "text": "用 --single-transaction 时，InnoDB 走一致性快照导出，不会长时间阻塞写入；如果库里有 MyISAM 表，导出它们时会出现读锁。建议先确认各表存储引擎，安排在业务低峰，观察备份窗口内的请求延迟与 iowait 有没有明显波动，有就改成从库备份或调整窗口。"}}, {"@type": "Question", "name": "备份放在同一台服务器上可以吗？", "acceptedAnswer": {"@type": "Answer", "text": "只能当作快速回滚的临时副本，不能是唯一副本。磁盘故障、误删目录或主机被入侵时，这台机器上的所有副本会同时消失。最低要求是至少有一份放到另一台机器或对象存储，并确认同步任务本身也有成功时间记录。"}}, {"@type": "Question", "name": "怎么确认备份真的能恢复？", "acceptedAnswer": {"@type": "Answer", "text": "把备份导进临时实例，用 time 记录总耗时，核对关键表行数、AUTO_INCREMENT、索引是否正常，再抽查几条业务数据。每季度做一次，并把恢复耗时写进笔记。只有量出这个时间，你才知道真出事时能不能接受。"}}, {"@type": "Question", "name": "binlog 保留多久合适，要不要单独归档？", "acceptedAnswer": {"@type": "Answer", "text": "天数下限取决于你多久能发现误操作：个人项目从 7 天起步。占用按写入量估，一个日志文件通常 1GB 左右，写入频繁的库一天能产生多个，先观察一周再决定。日志不能只留在数据盘，建议每天用 mysqlbinlog 或文件拷贝同步一份到异地，否则数据盘损坏时全量和日志会一起丢。"}}, {"@type": "Question", "name": "备份期间 CPU 和磁盘压力怎么控制？", "acceptedAnswer": {"@type": "Answer", "text": "先安排在低峰，再用 --quick 避免整表缓存、用管道压缩减少落盘量。备份主要是读 IO 与网络开销，若观察到延迟抖动，可把窗口挪到更低峰的时段，或改在一台从库上备份，但要从库延迟和位点记录一并确认。压缩与加密步骤也吃 CPU，别把它们和在线高峰叠在一起。"}}, {"@type": "Question", "name": "升级 MySQL 大版本后，备份脚本要改什么？", "acceptedAnswer": {"@type": "Answer", "text": "低版本导出的全量一般能导入高版本，反过来不行，恢复时尽量用与导出环境接近的客户端版本。8.0.26 起 --master-data 改名为 --source-data（旧名仍可用但会提示）；开了 GTID 的环境要处理 --set-gtid-purged 选项并记录 gtid_executed；binlog 重放要求 mysqlbinlog 版本与生成日志的实例匹配。升级后先做一次演练，再改生产定时任务。"}}]}]}</script>
 </body>
 </html>

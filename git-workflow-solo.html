@@ -69,8 +69,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <section>
 <h2>分支命名与提交信息规范</h2>
-<p>规范的目的不是好看，而是三个月后你翻历史能一眼看懂哪次改动做了什么、能不能只撤它。</p>
-<ul><li>分支命名统一为 &lt;type&gt;/&lt;简短描述&gt;，例如 feat/rate-limit、fix/order-timeout，别用 test、new1、临时 这种名字</li><li>分支活不过三天；一个功能做不完就拆成能独立合并的小步，长期分支迟早会和你自己的 main 冲突</li><li>提交信息第一行写 &lt;type&gt;(&lt;scope&gt;): &lt;做了什么&gt;，例如 fix(api): 超时后重试未生效；正文写「为什么改」，不要复述改了哪几行</li><li>type 固定用 feat、fix、refactor、docs、test、chore 几种，不要自创，否则以后没法按类型筛选</li><li>一次提交只做一件事：格式化代码和改逻辑分两次提交，否则回滚时你只能整块撤</li><li>密钥、.env、本地配置一律进 .gitignore；提交前用 git diff 亲自看一遍，不要只看 git status</li></ul>
+<p>规范的目的不是好看，而是 3 个月后你翻历史能一眼看懂哪次改动做了什么、能不能只撤它。建议提交标题不超过 50 字，正文每行不超过 72 个字符，一条提交只做 1 件事。</p>
+<ul><li>分支命名统一为 &lt;type&gt;/&lt;简短描述&gt;，例如 feat/rate-limit、fix/order-timeout，别用 test、new1、临时 这种名字</li><li>分支活不过 3 天；一个功能做不完就拆成能独立合并的小步，长期分支迟早会和你自己的 main 冲突</li><li>提交信息第一行控制在 50 个字符内，写 &lt;type&gt;(&lt;scope&gt;): &lt;做了什么&gt;，例如 fix(api): 超时后重试未生效；正文写「为什么改」，不要复述改了哪几行</li><li>type 固定用 feat、fix、refactor、docs、test、chore 几种，不要自创，否则以后没法按类型筛选</li><li>一次提交只做一件事：格式化代码和改逻辑分两次提交，否则回滚时你只能整块撤</li><li>密钥、.env、本地配置一律进 .gitignore；提交前用 git diff 亲自看一遍，不要只看 git status</li></ul>
 
 </section>
 
