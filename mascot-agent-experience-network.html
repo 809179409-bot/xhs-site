@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>236 张经验卡怎么管：三份备份、原子写与 3D 星图的工程取舍 | 云选笔记</title>
+<meta name="description" content="拆解本地桌面 Agent 的经验网络：236 张经验卡的原子写与三份轮转备份、损坏只读保护、DUE_PER_DAY=3 的复习上限，以及 3D 星图与纯列表双视图的取舍。">
+<meta name="keywords" content="经验库设计,本地知识管理,JSON原子写,FSRS复习,3D可视化,Electron,Agent记忆">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-experience-network.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-experience-network_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="236 张经验卡怎么管：三份备份、原子写与 3D 星图的工程取舍">
+<meta property="og:description" content="拆解本地桌面 Agent 的经验网络：236 张经验卡的原子写与三份轮转备份、损坏只读保护、DUE_PER_DAY=3 的复习上限，以及 3D 星图与纯列表双视图的取舍。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>236 张经验卡怎么管：三份备份、原子写与 3D 星图的工程取舍</h1>
+<p class="meta">更新于 2026-12-22</p>
+<p>给 AI 做经验库最难的不是存，而是别丢、别乱、别一次塞太多。星璃的经验网络现在有 236 张卡、8 个领域和 36 条语义向量，这一篇拆它怎么在本地 JSON 上做出可靠性，又为什么同时保留 3D 星图和纯列表两种视图。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-experience-network_diagram.png" alt="236 张经验卡怎么管：三份备份、原子写与 3D 星图的工程取舍 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>先解决丢数据：三份轮转备份与原子替换</h2>
+<p>星璃的经验卡全部放在一个 cards.json 里，目前 236 张卡、文件约 229KB。这种“整库一个文件”的做法读写简单，但最怕写到一半进程退出：正式文件只剩半截 JSON，下次启动解析失败，如果程序顺手把空数组写回去，整库就没了。</p><p>写入路径做了两层保护。第一层是临时文件加原子替换：临时文件名带上 pid、毫秒时间戳和自增序号，内容写完之后 rename 覆盖正式文件，同一分区上的 rename 要么保留旧文件，要么切换到完整新文件。第二层是写前滚动三份备份 cards.json.bak.1、.bak.2、.bak.3，任何一次成功写盘前先把上一版推入备份链。</p>
+
+
+</section>
+
+<section>
+<h2>读失败就只读：绝不把空库写回磁盘</h2>
+<p>很多本地应用的隐藏事故来自“降级即覆盖”：解析异常后返回空结构，下一个保存动作把空结构落盘。经验库在解析失败时会置一个损坏标志并进入只读保护，所有 save 调用直接抛错，日志明确提示从 cards.json.bak.1 恢复。</p><p>只有解析成功才解除保护，也就是说手工修好文件后不需要重启就能恢复写入。这个设计把“程序能启动”与“数据可继续写”分开，宁可让功能暂时不可用，也不牺牲已有数据。</p>
+<ul><li>解析失败：拒绝一切写入，并打印备份恢复路径</li><li>解析恢复成合法结构：自动解除只读，无需重启进程</li><li>损坏文件不自动重置，是否回滚交给用户决定</li><li>三份备份与主文件同步滚动，避免旧备份残留已替换内容</li></ul>
+
+</section>
+
+<section>
+<h2>高频读取靠缓存：mtime 与 size 双键判断</h2>
+<p>经验库会被到期复习、检索、控制台统计频繁读取，每次都重读 200 多 KB 并重新解析并不划算。索引层按文件的 mtime 和 size 做缓存键，两者都没变就直接返回上一次解析结果；文件被外部改动时缓存自然失效。</p><p>卡片检索还用到 WeakMap 缓存：同一张卡的症状、根因、检查项会被拼成 2-gram 与单字集合，以卡片对象身份为键缓存。整库重读后旧对象被回收，缓存跟着释放，不会越积越多。</p>
+
+
+</section>
+
+<section>
+<h2>从 3D 星图到列表：两种视图各自解决什么问题</h2>
+<p>控制台的“经验网络”页默认是 3D 星图：按领域聚成不同颜色的星团，节点之间的连线表示锚点关联，可以旋转缩放、单击选中、双击飞过去。截图来自隔离演示库，里面是 17 张卡、5 个领域、9 张待复习；真实库则是 236 张卡、8 个领域。</p><p>3D 并不是所有机器都跑得顺。页面左侧随时能切到纯列表视图，不渲染 3D，按领域分组列卡片，低配设备也能用。同一批卡片在列表视图下会显示领域计数、今天该复习条数，以及“新存的 / 已掌握”等筛选，信息密度比星图高得多。</p>
+
+
+</section>
+
+<section>
+<h2>复习与维护：DUE_PER_DAY=3 和领域管家</h2>
+<p>卡片多起来之后，复习队列本身就是压力。经验库把每日到期上限设为 3 张，避免一次翻出几十张卡把用户吓退；调度沿用 FSRS-5，每张卡有等级、到期日和复习历史，历史只保留最近 20 条，防止文件随复习次数无限膨胀。</p><p>领域管家负责把新卡挂到合适的领域：可以自动聚堆并预选领域，也能把一个领域并入另一个领域——合并只改锚点的归属并删除空领域，卡片正文不动。锚点重命名同样只迁移归属，不重写卡片，出错时还能靠备份回滚。</p>
+
+<table><thead><tr><th>视图 / 操作</th><th>适合场景</th><th>代价</th></tr></thead><tbody><tr><td>3D 星图</td><td>看全局结构、领域分布与演示回顾</td><td>依赖 WebGL，节点多时信息密度低</td></tr><tr><td>纯列表</td><td>日常检索、按领域筛选、低配机器</td><td>看不出网络聚类和跨域连线</td></tr><tr><td>领域管家</td><td>整理归类、合并领域、重命名锚点</td><td>操作步骤多，误操作需要备份兜底</td></tr><tr><td>时间回放</td><td>复盘经验库是怎么长起来的</td><td>只记录日期级摘要，不还原卡片全文</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>向量是附件，不是真相：换卡必须换向量</h2>
+<p>经验卡另有语义向量，存在 vectors.json 里，目前 36 条，模型是 bge-small-zh-v1.5，384 维，用 int8 量化后以 base64 存入 JSON。向量缓存带模型名和池化方式，模型名不匹配时整体作废；加载后发现缺卡，只补算缺失的 id，不整库重算。</p><p>一个容易忽略的坑是改卡内容却不删旧向量。我们在把 16 张卡替换成新的技术卡时，先移除旧 id 的向量再补算新向量，否则会出现按旧语义召回新卡片的错配。向量落盘同样走临时文件加 rename，落盘失败只影响下次启动，不阻塞本次检索。</p>
+
+
+</section>
+
+<section>
+<h2>这套设计的适用边界</h2>
+<p>它适合单人、本地、几百到一两千张卡的规模，换来的是零外部依赖和可以直接用文本编辑器修数据。超过这个量级，整库重写和全量词面检索都会变慢，应当换成 SQLite 之类的本地数据库。</p>
+<ul><li>没有多端同步与并发写合并，适合单机单用户</li><li>备份都在同一块磁盘，防不了硬盘损坏，需要另行异地备份</li><li>3D 视图需要 WebGL，低配环境建议固定在列表视图</li><li>向量模型首次运行需要下载约 100MB，离线环境要提前缓存</li></ul>
+
+</section>
+
+
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-network-list.png" alt="经验网络列表视图：17 张演示卡按 5 个领域分组，左侧显示今日待复习与领域计数" loading="lazy"><figcaption>经验网络列表视图：17 张演示卡按 5 个领域分组，左侧显示今日待复习与领域计数</figcaption></figure>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-network-3d.png" alt="同一批卡片的 3D 星图视图：领域聚成星团，节点代表经验卡" loading="lazy"><figcaption>同一批卡片的 3D 星图视图：领域聚成星团，节点代表经验卡</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>原子写与备份轮转（app/anchor/index.js）</h3>
+<pre><code class="language-js">// 临时文件名带 pid + 时间戳 + 自增序号，多进程同时写也不会互相覆盖半成品
+const tmp = DATA_FILE + &#39;.&#39; + process.pid + &#39;.&#39; + Date.now() + &#39;.&#39; + (++saveSeq) + &#39;.tmp&#39;;
+fs.writeFileSync(tmp, JSON.stringify(arch, null, 2), &#39;utf8&#39;);
+fs.renameSync(tmp, DATA_FILE);
+
+// 写盘前滚动三份备份：.bak.3 最旧，.bak.1 最新
+await copy(DATA_FILE + &#39;.bak.2&#39;, DATA_FILE + &#39;.bak.3&#39;);
+await copy(DATA_FILE + &#39;.bak.1&#39;, DATA_FILE + &#39;.bak.2&#39;);
+await copy(DATA_FILE, DATA_FILE + &#39;.bak.1&#39;);</code></pre>
+<p>整库 JSON 的写入安全不靠“小心别写坏”，而靠原子替换与可回退的备份链。</p>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么整库用一个 JSON，而不是直接上 SQLite？</h3><p>当前规模只有 236 张卡、约 229KB，JSON 便于文本编辑、备份和排查，也零原生依赖。真正上到几千张卡或需要多进程并发写时，再迁移到 SQLite 更划算。</p><h3>程序异常退出会不会把经验库写坏？</h3><p>写入先写带 pid 和序号的临时文件再 rename，正式文件要么是旧版要么是完整新版；写前还会滚动三份备份。读失败则进入只读保护，不会用空库覆盖。</p><h3>3D 星图卡顿怎么办？</h3><p>控制台经验网络页提供纯列表视图，不渲染 3D。对低配机器这个切换是显式的，不需要改配置，也不会影响检索与复习功能。</p><h3>为什么每天只安排 3 张到期卡？</h3><p>DUE_PER_DAY=3 是为了控制单日复习负荷。卡片积压时优先保住“每天都能完成”的节奏，而不是一次把几十张卡推到用户面前。</p><h3>替换卡片内容后需要手动重建向量吗？</h3><p>改内容时最稳妥的做法是删掉对应 id 的旧向量，启动时会按缺失 id 补算。如果只改内容不删向量，检索仍会按旧语义匹配，结果会失真。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "236 张经验卡怎么管：三份备份、原子写与 3D 星图的工程取舍", "description": "拆解本地桌面 Agent 的经验网络：236 张经验卡的原子写与三份轮转备份、损坏只读保护、DUE_PER_DAY=3 的复习上限，以及 3D 星图与纯列表双视图的取舍。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-experience-network.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-experience-network_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么整库用一个 JSON，而不是直接上 SQLite？", "acceptedAnswer": {"@type": "Answer", "text": "当前规模只有 236 张卡、约 229KB，JSON 便于文本编辑、备份和排查，也零原生依赖。真正上到几千张卡或需要多进程并发写时，再迁移到 SQLite 更划算。"}}, {"@type": "Question", "name": "程序异常退出会不会把经验库写坏？", "acceptedAnswer": {"@type": "Answer", "text": "写入先写带 pid 和序号的临时文件再 rename，正式文件要么是旧版要么是完整新版；写前还会滚动三份备份。读失败则进入只读保护，不会用空库覆盖。"}}, {"@type": "Question", "name": "3D 星图卡顿怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "控制台经验网络页提供纯列表视图，不渲染 3D。对低配机器这个切换是显式的，不需要改配置，也不会影响检索与复习功能。"}}, {"@type": "Question", "name": "为什么每天只安排 3 张到期卡？", "acceptedAnswer": {"@type": "Answer", "text": "DUE_PER_DAY=3 是为了控制单日复习负荷。卡片积压时优先保住“每天都能完成”的节奏，而不是一次把几十张卡推到用户面前。"}}, {"@type": "Question", "name": "替换卡片内容后需要手动重建向量吗？", "acceptedAnswer": {"@type": "Answer", "text": "改内容时最稳妥的做法是删掉对应 id 的旧向量，启动时会按缺失 id 补算。如果只改内容不删向量，检索仍会按旧语义匹配，结果会失真。"}}]}]}</script>
+</body>
+</html>

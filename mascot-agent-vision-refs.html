@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用 | 云选笔记</title>
+<meta name="description" content="桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。">
+<meta name="keywords" content="桌面Agent,截图识别,视觉理解,上下文引用,多模态,PNG存档,快捷键">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-vision-refs_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用">
+<meta property="og:description" content="桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</h1>
+<p class="meta">更新于 2026-12-22</p>
+<p>屏幕上的报错，复制文字往往找不到重点，截一张图最直接；对话里想直接点名某个文件、网页或历史消息，也不好每次靠描述。星璃用框选截图加视觉模型解决前者，用 9 种 # 引用语法解决后者。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-vision-refs_diagram.png" alt="桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>从快捷键到气泡：框选后的一次完整链路</h2>
+<p>默认全局快捷键里，框选识别是 Alt+S，剪贴板问答是 Alt+Q，语音输入是 Alt+W，都可以在设置页查看和改键。按下框选识别后，主进程截取屏幕并让用户拖一个矩形，裁剪结果交给视觉模型，结论显示在桌宠气泡里，详细解读写进当前会话。</p><p>设置页同时能看到审批模式档位：手动审批、自动审批（项目内）、不审批（本次）、不审批（永久），与托盘右键菜单是同一份配置。</p>
+
+
+</section>
+
+<section>
+<h2>截图存文件，不把 base64 塞进会话</h2>
+<p>裁剪图不存 base64 进 sessions.json。一张 4K 裁剪图的 base64 就有几百 KB，会话文件会指数级膨胀。裁剪后的 PNG 写到数据目录的 captures 子目录，会话里只保存 captures/xxx.png 这样的相对路径，打开会话时再转成 file:// 地址渲染缩略图。</p><p>聊天窗没有读取数据目录的权限，它只认 file:// 引用，写盘只发生在主进程。保存时先写临时文件再 rename，避免重启断电留下半张图；文件名由时间戳、自增序号和随机尾组成，同毫秒连续框选也不会撞名。</p>
+<ul><li>只留最近 100 张截图，同时清理超过 7 天的旧图</li><li>相对路径转 URL 前会去掉开头斜杠，防止手改数据混入绝对路径</li><li>保存失败返回空，调用方降级为只在气泡里显示结论</li><li>图片名以 cap- 开头，按 mtime 判断新旧</li></ul>
+
+</section>
+
+<section>
+<h2>一次模型调用：60 字结论加详细解读</h2>
+<p>视觉识别只请求模型一次，提示词要求它先给一行不超过 60 字的结论，再空一行，然后分点写详细解读，总长不超过 600 字。这样省掉了“先摘要再展开”的第二次请求，气泡拿前半句，会话留后半段。</p><p>模型偶尔不按格式回答，解析侧做了兜底：以第一个空行为界拆成结论与详情；没有空行时第一行当结论，其余当详情；详情为空就落回全文；结论超过 60 字截断并加省略号，详情最多留 1200 字。无论模型怎么答，解析函数都不抛错、不返回空详情。</p>
+
+
+</section>
+
+<section>
+<h2>九种 # 引用：在消息里直接点名</h2>
+<p># 引用让用户在消息里直接指定要带上的内容，省掉“先搜再读”那一轮。支持九种类型：File 读文件、Folder 列目录、Doc 搜个人知识库、Codebase 按自然语言检索项目源码、Web 抓网页正文、Chat 翻历史对话、Msg 定位当前会话某条消息前后文、Rule 手动引用规则、Skill 手动加载技能。</p><p>语法不区分大小写，类型和值之间用冒号、点或中文冒号都认。解析时保持出现顺序并按“类型加值”去重，同一个引用写两遍只处理一次；另有纯函数去掉引用标记，用来判断这条消息除了引用还有没有正文。</p><p>解析只是第一步，真正取内容由主进程按类型分发：File 读文件、Folder 列目录、Doc 与 Codebase 分别查知识库和代码索引、Web 抓正文、Chat 与 Msg 翻会话历史、Rule 与 Skill 加载规则或技能正文。取到的内容会随用户消息一起送进模型，原话里的引用标记保留在正文里，模型能看出某段内容来自哪里。</p>
+
+
+</section>
+
+<section>
+<h2>路径提取：别把版本号当成文件</h2>
+<p>规则里的 globs 需要知道本轮提到了哪些文件，所以 context 模块还会从正文里抠出像路径的片段：既收集 #File 和 #Folder 后面的值，也匹配含斜杠或常见后缀的 token。</p><p>一个常见误判是版本号。1.5、3.8、v1.2.3 都长得像带后缀的文件名，代码里专门用正则跳过这类纯数字点分形式，避免把“升级到 1.5”里的 1.5 当成文件路径去匹配规则。</p>
+
+
+</section>
+
+<section>
+<h2>限制与安全边界</h2>
+
+<ul><li>截图保留是缓存式策略：只留最近 100 张、最多 7 天，旧图被清理后历史消息里的缩略图会失效</li><li>视觉解析只做格式兜底，结论准确性仍取决于模型</li><li>Web 与 Codebase 引用取不到内容时会返回空，不会伪造结果</li><li>引用值不允许包含空格或 # 号，复杂路径需改用对应工具</li></ul>
+
+</section>
+
+
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-settings.png" alt="控制台设置页：剪贴板问答 Alt+Q、框选识别 Alt+S、语音输入 Alt+W 的全局快捷键与审批模式" loading="lazy"><figcaption>控制台设置页：剪贴板问答 Alt+Q、框选识别 Alt+S、语音输入 Alt+W 的全局快捷键与审批模式</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>视觉回复拆分（app/vision.js）</h3>
+<pre><code class="language-js">const SUMMARY_MAX = 60;  // 气泡只有这么大，超了截断
+const DETAIL_MAX = 1200; // 写进 sessions.json 的上限
+
+function splitVisionReply(text) {
+  const raw = String(text == null ? &#39;&#39; : text).trim();
+  if (!raw) return { summary: &#39;&#39;, detail: &#39;&#39; };
+  const gap = /\r?\n\s*\r?\n/.exec(raw);
+  let summary = gap ? raw.slice(0, gap.index) : raw.split(/\r?\n/)[0];
+  let detail = gap ? raw.slice(gap.index + gap[0].length) : raw.split(/\r?\n/).slice(1).join(&#39;\n&#39;);
+  summary = summary.trim().split(/\r?\n/)[0].trim();
+  if (summary.length &gt; SUMMARY_MAX) summary = summary.slice(0, SUMMARY_MAX).trim() + &#39;…&#39;;
+  detail = detail.trim() || raw;
+  if (detail.length &gt; DETAIL_MAX) detail = detail.slice(0, DETAIL_MAX).trim() + &#39;…&#39;;
+  return { summary, detail };
+}</code></pre>
+<p>格式约定交给提示词，兜底拆解放在纯函数里，方便单测覆盖异常输出。</p>
+
+<h3># 引用解析（app/context.js）</h3>
+<pre><code class="language-js">const REF_RE = /#(File|Folder|Doc|Codebase|Web|Chat|Msg|Rule|Skill)(?:[:.：])([^\s#]+)/gi;
+const TYPES = [&#39;File&#39;, &#39;Folder&#39;, &#39;Doc&#39;, &#39;Codebase&#39;, &#39;Web&#39;, &#39;Chat&#39;, &#39;Msg&#39;, &#39;Rule&#39;, &#39;Skill&#39;];
+
+function parseRefs(text) {
+  const seen = new Set();
+  const out = [];
+  for (const m of String(text || &#39;&#39;).matchAll(REF_RE)) {
+    const type = normType(m[1]);
+    const value = String(m[2]).trim();
+    if (!type || !value) continue;
+    const key = type.toLowerCase() + &#39;:&#39; + value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ type, value, raw: m[0] });
+  }
+  return out;
+}</code></pre>
+<p>解析只负责把引用拆出来，真正取内容由主进程按类型调用对应模块。</p>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么截图不直接以 base64 存进会话？</h3><p>一张 4K 裁剪图的 base64 可能有几百 KB，会把 sessions.json 撑得很大。现在只存相对路径，图片文件单独放在 captures 目录，打开会话时转 file:// 地址渲染。</p><h3>视觉模型回答格式不对会怎样？</h3><p>解析函数会按第一个空行拆分；没有空行就取第一行当结论，剩余当详情；结论最多 60 字、详情最多 1200 字，超长截断并加省略号，不会抛错或返回空详情。</p><h3># 引用支持哪些类型？</h3><p>共九种：File、Folder、Doc、Codebase、Web、Chat、Msg、Rule、Skill。类型与值之间用冒号、点或中文冒号都行，大小写不敏感，重复引用只处理一次。</p><h3>旧截图会被清理吗？</h3><p>会。captures 目录只保留最近 100 张，并同时清理超过 7 天的文件；清理后历史会话里的缩略图可能无法显示，但会话文本不受影响。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用", "description": "桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-vision-refs_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么截图不直接以 base64 存进会话？", "acceptedAnswer": {"@type": "Answer", "text": "一张 4K 裁剪图的 base64 可能有几百 KB，会把 sessions.json 撑得很大。现在只存相对路径，图片文件单独放在 captures 目录，打开会话时转 file:// 地址渲染。"}}, {"@type": "Question", "name": "视觉模型回答格式不对会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "解析函数会按第一个空行拆分；没有空行就取第一行当结论，剩余当详情；结论最多 60 字、详情最多 1200 字，超长截断并加省略号，不会抛错或返回空详情。"}}, {"@type": "Question", "name": "# 引用支持哪些类型？", "acceptedAnswer": {"@type": "Answer", "text": "共九种：File、Folder、Doc、Codebase、Web、Chat、Msg、Rule、Skill。类型与值之间用冒号、点或中文冒号都行，大小写不敏感，重复引用只处理一次。"}}, {"@type": "Question", "name": "旧截图会被清理吗？", "acceptedAnswer": {"@type": "Answer", "text": "会。captures 目录只保留最近 100 张，并同时清理超过 7 天的文件；清理后历史会话里的缩略图可能无法显示，但会话文本不受影响。"}}]}]}</script>
+</body>
+</html>

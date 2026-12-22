@@ -230,6 +230,90 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <p class="meta">更新于 2026-12-15</p>
 </div>
 
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-experience-network.html">236 张经验卡怎么管：三份备份、原子写与 3D 星图的工程取舍</a>
+<p>拆解本地桌面 Agent 的经验网络：236 张经验卡的原子写与三份轮转备份、损坏只读保护、DUE_PER_DAY=3 的复习上限，以及 3D 星图与纯列表双视图的取舍。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-memory-tiers.html">长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期</a>
+<p>桌面 Agent 的长期记忆怎么不变成垃圾场：按会话分片、事实/状态/推测三层分级、查询相关的 2200 字注入预算、相似合并与过期归档。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html">三库融合检索：为什么经验卡不参加 RRF 混排</a>
+<p>经验卡、知识库、代码库三路召回怎么合并：RRF 按名次融合、单库最多占七成配额、跨库去重与失败隔离，以及经验卡为何单独成一节。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html">任务看板不串条目：稳定 ID、整份替换认领与只读降级</a>
+<p>Agent 任务看板的数据层设计：稳定 ID、模型整份替换时的认领规则、条目级操作、12 条未完成上限、验收条件与读取失败时的只读降级。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a>
+<p>多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html">子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</a>
+<p>Agent 子代理并发的工程约束：3 个并发、6 个任务、单任务 8 轮，以及 token、费用、墙钟、工具调用四维共享预算与 60% 降级串行。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a>
+<p>Agent 写文件的撤销机制：写前基线、逐块撤销要求文件未被改动、整份回滚跳过外部修改、按会话分账与内存上限淘汰。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a>
+<p>AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html">后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted</a>
+<p>桌面 Agent 的后台任务队列设计：六种状态、FIFO 串行约束、幂等收尾、队列与终态裁剪，以及进程重启后把运行中任务如实标成 interrupted。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-proactive.html">主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限</a>
+<p>桌面桌宠的主动提醒调度：四类触发按优先级判定、静默时段与冷却闸门、每日 8 次上限、定时档位跨天重置与重启状态恢复。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html">二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</a>
+<p>桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html">桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</a>
+<p>桌宠动作素材生产管线：960 母版画布、固定打包框对齐、循环动作接缝处理、脚底阴影清理，以及 VP9 带透明通道 WebM 的编码参数与缺帧校验。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html">规则、提示词与自定义智能体：把 AI 行为当代码来管</a>
+<p>把提示词、项目规则和子代理角色文件化：规则四种生效方式、提示词版本与 SHA-1 指纹校验、自定义智能体 frontmatter 与权限收窄。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html">桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</a>
+<p>桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>并行写不打架：写租约、文件快照与 git worktree 的合并边界 | 云选笔记</title>
+<meta name="description" content="多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。">
+<meta name="keywords" content="并行写,写租约,git worktree,文件锁,冲突合并,Agent协作,原子操作">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-write-lease_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="并行写不打架：写租约、文件快照与 git worktree 的合并边界">
+<meta property="og:description" content="多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>并行写不打架：写租约、文件快照与 git worktree 的合并边界</h1>
+<p class="meta">更新于 2026-12-22</p>
+<p>让几个子代理同时改代码很诱人，但两个任务写同一个文件、或者 A 任务还没写完 B 任务就基于旧内容修改，结果就是静默覆盖。星璃先做了写租约，后来又补上 git worktree 隔离，这一篇讲清两者的边界和合并规则。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-write-lease_diagram.png" alt="并行写不打架：写租约、文件快照与 git worktree 的合并边界 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>并行写的两种冲突</h2>
+<p>第一种冲突是文件归属不清：两个子代理都声明要改 utils.js，谁后写谁覆盖前者。第二种更隐蔽——子代理在工具循环里可能临时改道，声明只改 A 文件，实际却调用了写 B 文件的工具。</p><p>传统的做法是让所有写任务串行，或者只让子代理产出补丁、主代理统一应用。前者浪费了并行度，后者把大量合并工作压回主代理。星璃的选择是：先声明文件、原子占租，能隔离时再上 git worktree。</p>
+
+
+</section>
+
+<section>
+<h2>写租约：全有或全无的原子占租</h2>
+<p>写任务在开始前必须声明要改的 files 列表，寄存器一次性检查所有文件是否被别人持有，有冲突就把冲突清单整个返回，任务直接拒绝启动，而不是改到一半才发现冲突。</p><p>单任务最多声明 20 个文件，超过就说明该拆任务；单个文件超过 2MB 不接，因为要读进内存做快照，不拿内存换一个不确定的回滚。路径会先相对项目根解析并拒绝越界；Windows 下路径大小写不敏感，统一转小写后再判重。</p>
+
+
+</section>
+
+<section>
+<h2>守住租约：每次写之前校验，失败只回滚自己的文件</h2>
+<p>占租成功不代表子代理会一直守规矩。每次写类工具执行前都会调用 holds 校验目标文件是否在任务名下，防止模型临时改道去写别人的文件。</p><p>任务失败或被停止时，restore 只回滚这个任务名下的文件：原来不存在的文件删除，原来存在的文件用快照原子写回。别的任务租约与改动完全不受影响。任务成功后再逐字节对比快照，把真正改过的文件清单交给主代理汇总，没改的文件不算数。</p>
+<ul><li>targetsOf：只从 write_file、edit_file、apply_patch 等写类工具提取目标文件</li><li>resolveInside：拒绝 .. 跑出项目根的路径</li><li>holds：执行前逐次校验，模型改道也会被拦下</li><li>restore：只回滚当前 owner，不影响其他并行任务</li><li>changed：成功后用快照逐字节比对，区分真正改动</li></ul>
+
+</section>
+
+<section>
+<h2>租约的局限，以及为什么还要 worktree</h2>
+<p>租约是原地写：直接改真实工作区，靠内存快照兜底。它解决了“谁改哪些文件”，但挡不住中途崩溃、快照 2MB 上限，以及子代理在真实目录里误读别人的半成品。</p><p>git worktree 把每个写任务关进独立目录：主工作区在任务成功前一个字节都不动，失败直接丢弃副本。一个任务一个工作树与分支，文件系统层面彻底隔离。</p>
+
+
+</section>
+
+<section>
+<h2>worktree 的基线不是 HEAD，而是当前工作区</h2>
+<p>直接 git worktree add 出来的目录停在 HEAD，但真实项目里通常有大量未提交或已暂存的改动，子代理若基于 HEAD 工作，等于看不到用户刚写的内容。星璃用 --no-checkout 建空工作树，再把主工作区的索引内容和未被忽略的未跟踪文件复制进去，保证基线和工作区一致。</p><p>复制而不是硬链接，是因为硬链接下任何非原子写都会直接改到主工作区；工作区总量不大，用一点复制时间换“主工作区绝对不受影响”。任务仍然只能写声明过的文件，其他文件只读共享，越权写会被租约拦下。</p>
+
+
+</section>
+
+<section>
+<h2>合并：逐文件对基线，主工作区被改过就报冲突</h2>
+<p>任务结束后逐文件与创建时的基线比较，只写回真正改过的声明文件。写回前会读取主工作区当前内容，如果对应文件在任务期间被外部修改过，不覆盖，直接报冲突交回主代理决定。</p><p>非 git 工作区或者环境里没有 git 命令时返回 ok:false，调用方自动回退到写租约的原地模式。两种模式对外接口一致，上层不需要关心底层用了哪种隔离。</p>
+
+<table><thead><tr><th>模式</th><th>是否真能写</th><th>隔离手段</th><th>适用场景</th></tr></thead><tbody><tr><td>read</td><td>否，只读调查</td><td>无</td><td>查代码、查资料、给结论</td></tr><tr><td>propose</td><td>否，产出补丁</td><td>主代理确认后串行应用</td><td>改动小、需要人把关的提案</td></tr><tr><td>write + 租约</td><td>是，改真实工作区</td><td>按文件占租 + 内存快照</td><td>非 git 项目或轻量并行</td></tr><tr><td>write + worktree</td><td>是，先改独立副本</td><td>独立目录与分支，成功后合并</td><td>多任务并行改不同模块</td></tr></tbody></table>
+</section>
+
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>原子占租与快照先行（app/agent/writelease.js）</h3>
+<pre><code class="language-js">const MAX_FILES = 20;                 // 单任务最多声明 20 个文件
+const MAX_SNAPSHOT = 2 * 1024 * 1024; // 单文件快照上限 2MB
+
+// 先全量检查冲突；有冲突就整体拒绝，不做部分占租
+for (const p of uniq) {
+  const k = keyOf(p); // win32 下转小写
+  const held = byFile.get(k);
+  if (held &amp;&amp; held !== owner) conflicts.push({ path: p, owner: held });
+}
+if (conflicts.length) return { ok: false, conflicts, error: &#39;文件已被其他并行任务占用&#39; };
+
+// 先做快照再登记：快照失败就不占租，避免“占了却回滚不了”
+for (const p of uniq) {
+  const st = fs.statSync(p);
+  if (st.size &gt; MAX_SNAPSHOT) return { ok: false, error: `文件过大：${p}` };
+  snaps.set(keyOf(p), { exists: true, buf: fs.readFileSync(p) });
+}</code></pre>
+<p>占租快照必须原子完成，失败就整体不进入写阶段。</p>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>两个子代理能不能同时改同一个文件？</h3><p>不能。写租约按文件粒度持有，冲突会在任务启动前整体拒绝并返回冲突清单，不会让两个任务带病开跑。需要改同一文件时应拆成串行任务或改走提案模式。</p><h3>worktree 的基线为什么不用 HEAD？</h3><p>因为真实工作区通常有未提交改动。星璃用 --no-checkout 建空工作树，再把当前索引和未忽略的未跟踪文件复制进去，让子代理看到的是工作区现状而不是旧提交。</p><h3>任务失败后主工作区会留下半截改动吗？</h3><p>worktree 模式下主工作区完全没被动过，失败只需丢弃副本；租约模式下会按进入前的快照回滚该任务名下的文件，最大支持 2MB 单文件。</p><h3>主工作区在任务期间被人改了，合并会覆盖吗？</h3><p>不会。合并前会读主工作区当前文件与基线比对，若被外部改动则记为冲突，不写入并交回主代理处理。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "并行写不打架：写租约、文件快照与 git worktree 的合并边界", "description": "多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-write-lease_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "两个子代理能不能同时改同一个文件？", "acceptedAnswer": {"@type": "Answer", "text": "不能。写租约按文件粒度持有，冲突会在任务启动前整体拒绝并返回冲突清单，不会让两个任务带病开跑。需要改同一文件时应拆成串行任务或改走提案模式。"}}, {"@type": "Question", "name": "worktree 的基线为什么不用 HEAD？", "acceptedAnswer": {"@type": "Answer", "text": "因为真实工作区通常有未提交改动。星璃用 --no-checkout 建空工作树，再把当前索引和未忽略的未跟踪文件复制进去，让子代理看到的是工作区现状而不是旧提交。"}}, {"@type": "Question", "name": "任务失败后主工作区会留下半截改动吗？", "acceptedAnswer": {"@type": "Answer", "text": "worktree 模式下主工作区完全没被动过，失败只需丢弃副本；租约模式下会按进入前的快照回滚该任务名下的文件，最大支持 2MB 单文件。"}}, {"@type": "Question", "name": "主工作区在任务期间被人改了，合并会覆盖吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。合并前会读主工作区当前文件与基线比对，若被外部改动则记为冲突，不写入并交回主代理处理。"}}]}]}</script>
+</body>
+</html>

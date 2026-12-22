@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted | 云选笔记</title>
+<meta name="description" content="桌面 Agent 的后台任务队列设计：六种状态、FIFO 串行约束、幂等收尾、队列与终态裁剪，以及进程重启后把运行中任务如实标成 interrupted。">
+<meta name="keywords" content="后台任务队列,任务状态机,FIFO,进程重启恢复,幂等,Agent工程,原子落盘">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-bgtasks_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted">
+<meta property="og:description" content="桌面 Agent 的后台任务队列设计：六种状态、FIFO 串行约束、幂等收尾、队列与终态裁剪，以及进程重启后把运行中任务如实标成 interrupted。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted</h1>
+<p class="meta">更新于 2026-12-22</p>
+<p>把任务丢给桌宠去后台跑，自己继续聊别的，体验很好，但队列要回答几个问题：现在跑到哪了、能不能同时跑两件、崩溃重启后算什么状态。星璃把队列逻辑拆成零 Electron 依赖的模块，用 6 个状态和几条硬约束把它管住。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-bgtasks_diagram.png" alt="后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>为什么同一时刻只跑一件事</h2>
+<p>后台任务复用主代理的引擎与工具链，会和前台聊天抢同一套模型调用、工作区和确认卡。如果允许多个后台任务并发，用户点确认时根本分不清是在批准哪一件事，成本也会一下放大。</p><p>所以“同一时刻只跑一件事”这条约束直接钉在队列模块里：next 只要发现有任务处于 running 或 waiting-confirm，就返回 null，调度器不需要自己记状态。</p>
+
+
+</section>
+
+<section>
+<h2>六个状态与幂等收尾</h2>
+<p>任务状态共六种：queued 排队、running 执行中、waiting-confirm 等待用户确认、done 完成、failed 失败、interrupted 中断。后三种属于终态，不再参与调度。</p><p>收尾函数 finish 做成幂等的：任务已被清掉或已经是终态时直接返回 null。打断、失败、完成几条路径可能先后到达，不幂等就会互相覆盖，把真实失败改写成完成。</p>
+
+<table><thead><tr><th>状态</th><th>含义</th><th>重启后处理</th></tr></thead><tbody><tr><td>queued</td><td>在队列里等执行</td><td>保留，继续等待</td></tr><tr><td>running</td><td>正在执行工具循环</td><td>标记为 interrupted，原因 restart</td></tr><tr><td>waiting-confirm</td><td>等待用户确认操作</td><td>标记为 interrupted，原因 restart</td></tr><tr><td>done / failed</td><td>终态，保留结果或错误</td><td>保留</td></tr><tr><td>interrupted</td><td>被中断，可重试</td><td>保留，由用户决定是否重试</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>FIFO 与上限：20 条活跃、50 条终态</h2>
+<p>队列按入队顺序执行，next 总是取第一个 queued 任务。非终态任务上限 20 条，超了直接拒绝入队并提示先等待或取消；终态任务保留最近 50 条，超出丢最旧，避免文件无限增长。任务描述截断到 2000 字，轮询重启时也不会被一条超长文本拖慢。</p><p>还有一个细节是任务与会话的级联：会话被删除时，clearForSession 会把该会话的排队与历史任务一起清掉。正在执行的那个由主进程先中止，执行器收尾时找不到任务，自然不会写回。</p>
+
+
+</section>
+
+<section>
+<h2>落盘：临时文件加 rename，损坏先备份再重置</h2>
+<p>队列状态需要落盘，否则重启后连排了什么都不知道。保存采用临时文件加 rename 的原子替换，写入由变更回调触发并带防抖。</p><p>加载时如果文件存在但解析不出数组，先把原文件备份成带时间戳的 corrupt 文件再重置为空队列，避免后续保存覆盖掉还能人工查看的历史记录；如果只是文件不存在，按首次启动处理，不报错。</p>
+
+
+</section>
+
+<section>
+<h2>状态怎么回到界面</h2>
+<p>模块不认识 Electron，状态变化通过注入的 onChange 回调推给主进程，再由主进程通知界面刷新。每个任务还带 flags 数组用于标记附加属性，result 里保存回复、情绪与改动文件清单，error 保存失败原因。</p><p>waiting-confirm 与 running 都会落盘，所以哪怕确认卡还没点、进程就退出了，重启后也能看到这条任务曾经卡在等待确认阶段。</p><p>入队时还会清洗输入：去掉首尾空白、截断到 2000 字；活跃任务已满 20 条直接拒绝并返回提示。入队成功立即落盘并触发变更回调，界面马上能看到排队项。waiting-confirm 结束后用 markWaiting(id, false) 回到执行流程，任务结果里保存回复、情绪与改动文件清单，失败时保存错误文本。</p>
+
+
+</section>
+
+<section>
+<h2>适用边界</h2>
+<p>队列文件里的时间字段统一用毫秒时间戳，排序与展示都在读取时格式化；每次状态变更都会刷新结束时间，便于看板计算单任务耗时。</p>
+<ul><li>只支持串行执行，不适合需要多个后台任务并发的场景</li><li>中断的任务需要用户手动重试，不自动续跑</li><li>队列是“可丢弃”数据：坏条目直接丢弃，不为一条坏记录破坏整个文件</li><li>任务文本上限 2000 字，长需求需要写进任务描述而不是塞满队列</li></ul>
+
+</section>
+
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>串行约束与重启恢复（app/bgtasks.js）</h3>
+<pre><code class="language-js">const STATUSES = [&#39;queued&#39;, &#39;running&#39;, &#39;waiting-confirm&#39;, &#39;done&#39;, &#39;failed&#39;, &#39;interrupted&#39;];
+const TERMINAL = new Set([&#39;done&#39;, &#39;failed&#39;, &#39;interrupted&#39;]);
+const MAX_QUEUE = 20;
+const KEEP_DONE = 50;
+
+// 同一时刻只跑一件：有任务在跑或等确认，就不取下一个
+function next() {
+  if (tasks.some((t) =&gt; t.status === &#39;running&#39; || t.status === &#39;waiting-confirm&#39;)) return null;
+  return tasks.find((t) =&gt; t.status === &#39;queued&#39;) || null;
+}
+
+// 重启恢复：跑了一半的没法接着跑，如实标记中断
+for (const t of tasks) {
+  if (t.status === &#39;running&#39; || t.status === &#39;waiting-confirm&#39;) {
+    t.status = &#39;interrupted&#39;;
+    t.reason = &#39;restart&#39;;
+    t.endedAt = Date.now();
+  }
+}</code></pre>
+<p>不假装能续跑，也不把中断的任务算成失败，状态如实反映发生了什么。</p>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么后台任务不允许并发？</h3><p>多个后台任务会共用同一套引擎、工作区和确认机制，并发会让确认卡难以归属、成本放大。因此模块内直接约束同一时刻只能有一个 running 或 waiting-confirm 任务。</p><h3>程序重启后，之前正在跑的任务会怎样？</h3><p>工具循环的中间状态没有落盘，无法接着跑。加载时会把 running 与 waiting-confirm 统一标为 interrupted，原因记为 restart，等待用户决定是否重试；queued 任务保持待机。</p><h3>bgtasks.json 损坏了怎么办？</h3><p>先备份成带时间戳的 corrupt 文件，再重置为空队列，不会直接覆盖原文件；坏的单条任务会在加载时被丢弃，不影响其他任务。</p><h3>删除会话时排队中的任务会处理吗？</h3><p>会。会话删除时会调用 clearForSession 级联清理该会话的排队与历史任务；正在执行的任务由主进程先中止，执行器收尾时找不到任务就不会写回。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted", "description": "桌面 Agent 的后台任务队列设计：六种状态、FIFO 串行约束、幂等收尾、队列与终态裁剪，以及进程重启后把运行中任务如实标成 interrupted。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-bgtasks_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么后台任务不允许并发？", "acceptedAnswer": {"@type": "Answer", "text": "多个后台任务会共用同一套引擎、工作区和确认机制，并发会让确认卡难以归属、成本放大。因此模块内直接约束同一时刻只能有一个 running 或 waiting-confirm 任务。"}}, {"@type": "Question", "name": "程序重启后，之前正在跑的任务会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "工具循环的中间状态没有落盘，无法接着跑。加载时会把 running 与 waiting-confirm 统一标为 interrupted，原因记为 restart，等待用户决定是否重试；queued 任务保持待机。"}}, {"@type": "Question", "name": "bgtasks.json 损坏了怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "先备份成带时间戳的 corrupt 文件，再重置为空队列，不会直接覆盖原文件；坏的单条任务会在加载时被丢弃，不影响其他任务。"}}, {"@type": "Question", "name": "删除会话时排队中的任务会处理吗？", "acceptedAnswer": {"@type": "Answer", "text": "会。会话删除时会调用 clearForSession 级联清理该会话的排队与历史任务；正在执行的任务由主进程先中止，执行器收尾时找不到任务就不会写回。"}}]}]}</script>
+</body>
+</html>

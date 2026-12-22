@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任务看板不串条目：稳定 ID、整份替换认领与只读降级 | 云选笔记</title>
+<meta name="description" content="Agent 任务看板的数据层设计：稳定 ID、模型整份替换时的认领规则、条目级操作、12 条未完成上限、验收条件与读取失败时的只读降级。">
+<meta name="keywords" content="任务看板,待办持久化,Agent任务管理,稳定ID,只读降级,Electron,数据一致性">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-task-board_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="任务看板不串条目：稳定 ID、整份替换认领与只读降级">
+<meta property="og:description" content="Agent 任务看板的数据层设计：稳定 ID、模型整份替换时的认领规则、条目级操作、12 条未完成上限、验收条件与读取失败时的只读降级。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>任务看板不串条目：稳定 ID、整份替换认领与只读降级</h1>
+<p class="meta">更新于 2026-12-22</p>
+<p>聊天里让 Agent 做事，控制台里能看到同一份待办——听起来简单，做起来最容易出的问题是“串条目”：模型改一次清单，用户刚点的删除就落到了别的任务上。这篇拆看板数据层怎么用稳定 ID、认领和只读降级解决这个问题。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-task-board_diagram.png" alt="任务看板不串条目：稳定 ID、整份替换认领与只读降级 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>看板与聊天待办是同一份数据</h2>
+<p>看板不是另建的一份清单，而是把所有会话的待办汇总起来展示，和聊天里的 todo 工具读写同一个 todos.json。每个会话一份列表，看板按会话切换；控制台截图里演示了 1 个会话、4 条任务，其中已完成 1 条（25%）、逾期 0 条。</p><p>同一条存在状态、优先级、截止时间、验收条件和执行结果等字段。状态只有 pending、in_progress、completed 三种，优先级分 high、normal、low；这些取值在写入前都会清洗，非法值自动回落，避免一条脏数据让整页渲染报错。</p>
+
+
+</section>
+
+<section>
+<h2>稳定 ID：解决整份替换与局部操作的错位</h2>
+<p>模型更新待办时习惯返回一整份新清单，而用户在看板上做的是按条删除、拖动或打勾。如果条目的身份靠数组下标，模型在前面插一条，用户之前点的删除就会落到下一条上。</p><p>因此每条待办生成稳定 ID：时间戳 base36、进程内自增序号和随机尾拼成唯一标识。模型整份重写清单时，新的条目按 ID 优先从旧列表里认领原条目；如果没有带 ID，就退而按内容完全一致去认领。认领后，优先级、截止时间、验收条件、创建时间、完成时间以及项目助理执行状态都会沿用旧值，不会因为一次重写被清空。</p>
+
+
+</section>
+
+<section>
+<h2>条目级操作：看板上不再整份替换</h2>
+<p>光有认领还不够。模型看到的清单可能是几秒前的旧快照，此时用户刚在看板上删了一条，整份替换会把旧条目带回来或者把改动覆盖掉。所以看板上的新增、删除、勾选、改优先级、改截止时间都走条目级操作，按 ID 定位只动那一条。</p><p>模型侧的整份替换仍然保留，但会经过认领与清洗。两套写入口最终都落到同一份内存列表，并在 400ms 防抖后统一落盘。</p>
+
+
+</section>
+
+<section>
+<h2>落盘与只读降级：读不到时绝不覆盖</h2>
+<p>落盘使用临时文件加 rename 的原子替换；遇到文件被短暂占用的权限错误会退避重试，最多重试 3 次，间隔按 300ms × 重试次数递增。400ms 的防抖让一次连续操作只写一次盘。</p><p>读取路径区分得很细：文件不存在（ENOENT）算首次启动；文件存在但读取报权限或 IO 错误时进入只读模式，后续保存全部跳过，避免内存里的空清单覆盖掉磁盘上的真实清单；文件能读但解析不出对象时，先备份成带时间戳的 corrupt 文件再重置，保留事后抢救的可能。</p>
+<ul><li>ENOENT：视为首次启动，正常进入空清单</li><li>读取异常：只读模式，拒绝任何落盘</li><li>JSON 解析失败或结构非法：先备份 corrupt 文件再重置</li><li>落盘失败：退避重试最多 3 次，仍失败则记录告警</li></ul>
+
+</section>
+
+<section>
+<h2>验收条件、逾期与断点续跑</h2>
+<p>每条待办除了内容，还可以带验收条件、截止时间和优先级。控制台列表里会显示“截止 12-24”“高/低”“来自某会话”等标签，已经过期的未完成条目会被标注出来。</p><p>看板页顶部有会话选择器和输入框，回车即可新增待办；旁边的重新读取按钮只重新读取所有会话的待办，不改动数据。列表里每条显示内容、优先级、截止日期、来源会话与执行结果，逾期条数在页面上单独汇总，控制台截图里显示为“逾期 0”。聊天里 todo 工具展示的清单用 ☐、◐、☑ 标记状态，与看板读写的是同一份字段。</p><p>启动加载时会找出仍有未完成条目的会话，放进内存里的 resumePending 集合。下次用户进入这些会话时，桌宠会给一次“还有 N 步没做完，回那边说一声我就接着做”的提示，提示过一次就销号。截图里就是这条提醒。</p>
+
+
+</section>
+
+<section>
+<h2>上限与取舍</h2>
+<p>未完成条目上限 12 条，超出丢尾；已完成条目最多留 24 条，按完成时间保留最近的。这个上限是刻意压小的：清单太长，用户不会看，模型也会在长列表里丢上下文。</p>
+
+<table><thead><tr><th>约束</th><th>数值</th><th>目的</th></tr></thead><tbody><tr><td>未完成条目</td><td>最多 12 条</td><td>控制清单长度，避免模型注意力稀释</td></tr><tr><td>已完成条目</td><td>最多 24 条</td><td>保留近期记录，防止文件无限增长</td></tr><tr><td>写盘防抖</td><td>400ms</td><td>合并连续操作，减少整文件重写</td></tr><tr><td>保存重试</td><td>3 次，300ms 递增</td><td>应对 Windows 文件短暂占用</td></tr></tbody></table>
+</section>
+
+
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-board.png" alt="任务看板三列视图：待办、进行中、已完成，卡片带优先级、截止日期与来源会话" loading="lazy"><figcaption>任务看板三列视图：待办、进行中、已完成，卡片带优先级、截止日期与来源会话</figcaption></figure>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-pet-resume.png" alt="重启后桌宠对未完成会话给出一次续跑提醒" loading="lazy"><figcaption>重启后桌宠对未完成会话给出一次续跑提醒</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>整份替换时的条目认领（app/todos.js）</h3>
+<pre><code class="language-js">function build(it, prev, claimed) {
+  const wantId = typeof it?.id === &#39;string&#39; ? it.id.trim() : &#39;&#39;;
+  let base = null;
+  if (wantId) base = prev.find((p) =&gt; p.id === wantId &amp;&amp; !claimed.has(p.id)) || null;
+  if (!base) base = prev.find((p) =&gt; p.content === content &amp;&amp; !claimed.has(p.id)) || null;
+  if (base) claimed.add(base.id);
+  // 模型没提的字段沿用旧条目；显式给空串才清掉
+  return {
+    id: base ? base.id : wantId || genId(),
+    priority: has(it, &#39;priority&#39;) &amp;&amp; it.priority !== &#39;&#39; ? cleanPriority(it.priority) : (base &amp;&amp; base.priority) || &#39;normal&#39;,
+    acceptance: has(it, &#39;acceptance&#39;) &amp;&amp; it.acceptance !== &#39;&#39; ? cleanAcceptance(it.acceptance) : (base ? base.acceptance || &#39;&#39; : &#39;&#39;),
+    runId: base ? base.runId || &#39;&#39; : String(it?.runId || &#39;&#39;).slice(0, 60),
+    // ...其余字段同理
+  };
+}</code></pre>
+<p>认领规则让“模型整份重写”和“用户按条操作”可以共存，身份始终跟着条目走。</p>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>模型重写待办清单，会不会把用户的进度冲掉？</h3><p>不会。模型整份替换时新条目会按稳定 ID 或内容一致认领旧条目，优先级、截止时间、验收条件、完成时间与执行状态都沿用旧值；用户在看板上的操作则走条目级写入。</p><h3>todos.json 损坏了会直接清空吗？</h3><p>解析失败会先把原文件备份成带时间戳的 corrupt 文件再重置；如果是读取权限错误导致的读失败，则进入只读模式，绝不会用内存里的空清单覆盖磁盘文件。</p><h3>为什么桌宠会提醒“还有几步没做完”？</h3><p>启动时会扫描所有会话，找出还有未完成条目的会话并记入待续跑集合。用户下次进入该会话时提示一次，提示后销号，不会反复打扰。</p><h3>看板支持给任务设置验收条件吗？</h3><p>支持。待办可以携带 acceptance 字段，模型整份重写时如果没有提到这个字段会沿用旧值，显式给空串才会清除。控制台和模型侧使用的是同一份字段。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "任务看板不串条目：稳定 ID、整份替换认领与只读降级", "description": "Agent 任务看板的数据层设计：稳定 ID、模型整份替换时的认领规则、条目级操作、12 条未完成上限、验收条件与读取失败时的只读降级。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-task-board_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "模型重写待办清单，会不会把用户的进度冲掉？", "acceptedAnswer": {"@type": "Answer", "text": "不会。模型整份替换时新条目会按稳定 ID 或内容一致认领旧条目，优先级、截止时间、验收条件、完成时间与执行状态都沿用旧值；用户在看板上的操作则走条目级写入。"}}, {"@type": "Question", "name": "todos.json 损坏了会直接清空吗？", "acceptedAnswer": {"@type": "Answer", "text": "解析失败会先把原文件备份成带时间戳的 corrupt 文件再重置；如果是读取权限错误导致的读失败，则进入只读模式，绝不会用内存里的空清单覆盖磁盘文件。"}}, {"@type": "Question", "name": "为什么桌宠会提醒“还有几步没做完”？", "acceptedAnswer": {"@type": "Answer", "text": "启动时会扫描所有会话，找出还有未完成条目的会话并记入待续跑集合。用户下次进入该会话时提示一次，提示后销号，不会反复打扰。"}}, {"@type": "Question", "name": "看板支持给任务设置验收条件吗？", "acceptedAnswer": {"@type": "Answer", "text": "支持。待办可以携带 acceptance 字段，模型整份重写时如果没有提到这个字段会沿用旧值，显式给空串才会清除。控制台和模型侧使用的是同一份字段。"}}]}]}</script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期 | 云选笔记</title>
+<meta name="description" content="桌面 Agent 的长期记忆怎么不变成垃圾场：按会话分片、事实/状态/推测三层分级、查询相关的 2200 字注入预算、相似合并与过期归档。">
+<meta name="keywords" content="Agent长期记忆,记忆分层,上下文预算,会话记忆,记忆过期,信息脱敏,LLM工程">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-memory-tiers.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-memory-tiers_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期">
+<meta property="og:description" content="桌面 Agent 的长期记忆怎么不变成垃圾场：按会话分片、事实/状态/推测三层分级、查询相关的 2200 字注入预算、相似合并与过期归档。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期</h1>
+<p class="meta">更新于 2026-12-22</p>
+<p>Agent 记住用户越多，越容易把过期的状态、模型的猜测和真正的长期事实混在一起。星璃的记忆模块用三层层级、按需注入和过期归档，把每轮注入控制在 2200 字以内，同时让“推测”不会被当成事实使用。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-memory-tiers_diagram.png" alt="长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>先按会话分片，再谈长期记忆</h2>
+<p>所有记忆混在一个文件里，很快会出现“A 项目的状态跑到 B 项目的对话里”。记忆模块按会话 ID 分片，每个会话有自己的 memory 文件，旧的全量文件只作为新会话的底稿导入一次。</p><p>被删除、被改写或过期归档的条目不会直接消失，而是追加到 archive 归档文件；归档最多保留 2000 行，超过后淘汰最旧内容。这样误删还能找回，又不会让归档无限膨胀。</p>
+
+
+</section>
+
+<section>
+<h2>三层分级：事实、状态、推测各自有前缀和寿命</h2>
+<p>记忆条目来自三种层级：长期事实（fact）、临时状态（state）和推测（guess）。写入时用明显的文字前缀区分，“状态”和“推测”在渲染时也会带上标记，模型看到后知道哪些是用户的明确信息，哪些只是自己的推断。</p><p>不同层级的容量和寿命不同：长期事实最多 120 条；临时状态最多 40 条、超过 14 天视为过期；推测最多 30 条、30 天仍未被确认就归档。注入顺序固定为事实在前、状态其次、推测垫底。</p>
+
+<table><thead><tr><th>层级</th><th>上限</th><th>过期规则</th><th>注入顺序</th></tr></thead><tbody><tr><td>fact 长期事实</td><td>120 条</td><td>不自动过期，超出后按权重淘汰</td><td>第 1 位</td></tr><tr><td>state 临时状态</td><td>40 条</td><td>14 天未更新视为过期</td><td>第 2 位</td></tr><tr><td>guess 推测</td><td>30 条</td><td>30 天未被确认归档</td><td>最后，并带“推测”前缀</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>2200 字按需注入：核心事实兜底，相关条目优先</h2>
+<p>不传用户消息时，记忆全量注入上限是 4000 字。实际对话里每轮都带上这份长文本，既能省 token 又能减少干扰，所以传入本轮消息后改走精简模式：预算降到 2200 字，先按遗忘曲线权重取前 8 条核心事实兜底，保证用户身份和偏好不会因为“没提到”而被省掉。</p><p>剩下的名额按“权重 + 5 倍词面相关度”排序填满，放不下就跳过，既不截断半句话，也让短条目有机会进入。真正被注入的条目还会在侧车文件里累计引用次数，获得 0.2 的保留加成。</p>
+
+
+</section>
+
+<section>
+<h2>四路决策与防乱写：每轮最多 6 个操作、最多删 2 条</h2>
+<p>记忆维护不是“抽取完直接追加”，而是一次模型调用同时完成抽取与整理，输出 ADD、UPDATE、DELETE 或保持不变四种操作。为了防止模型一次大改，单轮最多应用 6 个操作、最多删除 2 条，删除采取保守策略：宁可漏删，不可误删。</p><p>同一层级内两条记忆的 trigram 相似度达到 0.75 时视为同一件事，合并而不是新增。写入前还会做两件事：先用脱敏函数过滤对话里粘贴过的密钥与 token；再用模糊词正则检查，如果一条内容本质上是“可能、估计、或许”这类猜测，就不能被写成长久事实。</p><p>写入前还会对照用户原话判断证据：vetFact 检查一条内容是否能在用户最近的表达里找到依据，找不到依据又带着不确定口吻的会被降级为推测或直接拒绝。维护调用的输入同样有上限，现有条目清单最多 3000 字按权重截取，避免记忆越多提示词越长、整理一次反而更慢。</p>
+<ul><li>OPS_MAX=6：单轮操作数上限，防止一次性重写记忆</li><li>DELETES_MAX=2：单轮最多删除两条，偏保守</li><li>FACT_CHARS=80：单条事实字符上限，逼模型提炼</li><li>HEDGE_RE：带不确定措辞的内容会被降级为推测</li><li>redact：沉淀前脱敏，密钥不会进入长期记忆</li></ul>
+
+</section>
+
+<section>
+<h2>截断与矛盾：让模型知道记忆只是参考</h2>
+<p>注入内容并不是裸文本，开头会附上三段说明：推测只是模型自己的推断，使用时必须说明或先确认；状态有日期，只在上下文对得上时才当真；如果用户这次说的和旧记忆矛盾，要先温和指出不一致，再按最新说法继续，而不是默默二选一。</p><p>超出预算时整条取舍，只有第一条都放不下时才在行内截断并追加省略标记。这样模型不会读到半句含义不明的事实，也避免了“为了省钱截断关键信息”的常见问题。</p>
+
+
+</section>
+
+<section>
+<h2>已知限制</h2>
+<p>这套机制假设会话数量可控、单条记忆不长；它没有做跨用户隔离，也没有做复杂的实体图谱。</p>
+<ul><li>抽取质量取决于模型，整理操作仍可能出错，需要归档文件兜底</li><li>状态 14 天过期是时间规则，不感知事项是否真的结束</li><li>引用计数存在独立的侧车文件里，文件损坏会退回纯权重排序</li><li>记忆注入只是提示，不保证模型 100% 遵守“推测要说明”的约定</li></ul>
+
+</section>
+
+
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-memory.png" alt="控制台记忆库页：左侧是当前会话的长期记忆条目，右侧展示待复习经验卡与本地知识库索引" loading="lazy"><figcaption>控制台记忆库页：左侧是当前会话的长期记忆条目，右侧展示待复习经验卡与本地知识库索引</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>按需注入的思路（app/memory/index.js）</h3>
+<pre><code class="language-js">const INJECT_CHARS = 4000;       // 无 query 时的全量注入预算
+const QUERY_INJECT_CHARS = 2200; // 知道本轮在问什么时的精简预算
+const QUERY_CORE_FACTS = 8;      // 无论问什么都要带上的核心事实条数
+
+const score = (e) =&gt; e.w + 5 * e.rel; // 遗忘权重 + 5 倍词面相关度
+const picked = new Set(
+  all.filter((e) =&gt; e.tier === &#39;fact&#39;).sort((a, b) =&gt; b.w - a.w).slice(0, QUERY_CORE_FACTS)
+);
+// 其余条目按 score 从高到低尝试放入预算，放不下就跳过</code></pre>
+<p>预算不够时优先保住核心事实与强相关条目，牺牲的是无关旧条目。</p>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么不把所有记忆一次性注入 system prompt？</h3><p>每条会话最多 120 条，全量注入约 4000 字。日常对话只需要其中少数几条，按 2200 字预算按需注入能明显减少无关内容与 token 消耗，同时用 8 条核心事实兜底。</p><h3>“推测”和“事实”在存储上有什么不同？</h3><p>推测条目带“(推测)”前缀，容量上限 30 条、30 天未确认会归档；写入时有模糊词检查。注入时明确告知模型这是未经确认的推断，避免被当成事实引用。</p><h3>模型会不会一次删掉很多记忆？</h3><p>不会。维护调用单轮最多应用 6 个操作，删除最多 2 条，而且删除、改写的内容会进入归档文件，误删后可以从归档找回。</p><h3>对话里贴过 API Key，会被长期记住吗？</h3><p>记忆沉淀前会经过脱敏函数处理，密钥类字符串会被过滤，不写入长期记忆文件。不过仍建议不要主动把长期密钥发给 Agent。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期", "description": "桌面 Agent 的长期记忆怎么不变成垃圾场：按会话分片、事实/状态/推测三层分级、查询相关的 2200 字注入预算、相似合并与过期归档。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-memory-tiers.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-memory-tiers_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不把所有记忆一次性注入 system prompt？", "acceptedAnswer": {"@type": "Answer", "text": "每条会话最多 120 条，全量注入约 4000 字。日常对话只需要其中少数几条，按 2200 字预算按需注入能明显减少无关内容与 token 消耗，同时用 8 条核心事实兜底。"}}, {"@type": "Question", "name": "“推测”和“事实”在存储上有什么不同？", "acceptedAnswer": {"@type": "Answer", "text": "推测条目带“(推测)”前缀，容量上限 30 条、30 天未确认会归档；写入时有模糊词检查。注入时明确告知模型这是未经确认的推断，避免被当成事实引用。"}}, {"@type": "Question", "name": "模型会不会一次删掉很多记忆？", "acceptedAnswer": {"@type": "Answer", "text": "不会。维护调用单轮最多应用 6 个操作，删除最多 2 条，而且删除、改写的内容会进入归档文件，误删后可以从归档找回。"}}, {"@type": "Question", "name": "对话里贴过 API Key，会被长期记住吗？", "acceptedAnswer": {"@type": "Answer", "text": "记忆沉淀前会经过脱敏函数处理，密钥类字符串会被过滤，不写入长期记忆文件。不过仍建议不要主动把长期密钥发给 Agent。"}}]}]}</script>
+</body>
+</html>

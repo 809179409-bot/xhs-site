@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验 | 云选笔记</title>
+<meta name="description" content="AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。">
+<meta name="keywords" content="Diff审批,逐块放行,baseHash,AI写文件,确认卡,变更审阅,安全校验">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-diff-review_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验">
+<meta property="og:description" content="AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</h1>
+<p class="meta">更新于 2026-12-22</p>
+<p>确认卡上只显示“将写入 120 行”，用户其实没法判断。星璃把写入前的确认做成可逐块勾选的 diff，并且用 baseHash 防止“确认期间文件被改动，结果按旧内容写回”。这篇拆这不到 90 行的逻辑为什么值得单独测试。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-diff-review_diagram.png" alt="审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>从“看全文”到“逐块勾选”</h2>
+<p>覆盖写文件时，模型会给出完整的新内容。直接把全文铺给用户，长文件根本看不过来，用户大概率一路点允许。更合理的方式是算出改前与改后的差异块，每块可以单独勾选，用户只放行自己认可的那几块。</p><p>逻辑被抽成独立模块 diff-review.js，读文件、快照、路径解析、哈希计算全部由宿主注入，模块本身不碰 Electron，因此可以脱离界面直接做单元测试。</p>
+
+
+</section>
+
+<section>
+<h2>两种 diff 来源：覆盖写与定点编辑</h2>
+<p>write_file 的覆盖写会先读取目标文件快照，用 diffHunks 计算改前改后的变更块，并生成最多 200 行、3 行上下文的行级差异用于展示。baseHash 记录的是改前文件的哈希，文件原本不存在时记为 ABSENT。</p><p>edit_file 是定点替换，直接用参数里的 old_string 与 new_string 计算变更块。它不读取磁盘上的完整旧文件，所以 baseHash 为 null，后续放行逻辑也按 edit 分支处理。两种类型在确认卡里用不同文案区分：覆盖写展示与磁盘文件的差异，定点编辑展示本次替换前后的片段，勾选后分别走各自的合并分支。</p>
+
+
+</section>
+
+<section>
+<h2>勾选之后怎么合并</h2>
+<p>用户勾选的块必须合并回原始参数，而不是整份替换。edit 类型把勾中的块应用到 old_string 与 new_string 之间，生成新的 new_string；write 类型则用当前磁盘内容与新内容应用勾选块，生成最终 content。</p><p>两个边界都要拦：一块都没勾选，直接取消并提示；勾选之后相互抵消没有产生变化，同样取消，避免发出一次无意义的写入。</p><p>被拒绝的写入都会返回带警示符号的中文说明，并把参数判为不可写。工具循环收到后把它当作“用户取消或不可执行”处理，不会偷偷改用整份文件重试，也不会把这次未发生的写入记进已修改文件列表。</p>
+
+
+</section>
+
+<section>
+<h2>什么时候退回普通预览</h2>
+<p>逐块审阅不是所有情况都适用。追加模式没法按块表达；文件不存在、读不到、太大、改动过多导致结果被截断，或者根本没算出任何变更块时，build 直接返回 null，确认卡退回纯内容预览。</p><p>宁可退回全文预览，也不拿一份读错的旧内容去算 diff。这个降级规则让逐块放行只出现在数据可靠的时候。</p><p>触发降级的条件写得很具体：追加模式直接返回 null；路径无法解析、快照读取失败、文件不是可读文本、hunks 为空、行级结果被截断，任一命中就退回纯预览。edit_file 则只在 old_string 与 new_string 确实不同且结果完整时生成审阅数据。这样不同工具、不同文件状态下确认卡总有可用视图，不会出现空白 diff。</p>
+
+<table><thead><tr><th>场景</th><th>是否提供逐块 diff</th><th>原因</th></tr></thead><tbody><tr><td>覆盖写且文件可读、改动不大</td><td>提供</td><td>能算出可靠的 hunks</td></tr><tr><td>追加模式</td><td>退回纯预览</td><td>追加没有逐块语义</td></tr><tr><td>文件不存在或读不到</td><td>退回纯预览</td><td>没有可信的旧内容</td></tr><tr><td>改动过多或结果被截断</td><td>退回纯预览</td><td>展示不完整容易误导</td></tr><tr><td>定点编辑 edit_file</td><td>提供</td><td>基于 old_string 与 new_string</td></tr></tbody></table>
+</section>
+
+<section>
+<h2>局限与注意点</h2>
+<p>还有一点是审阅数据的生成成本被控制在可接受范围：只对写入前的单个文件快照做行级 diff，最多展示 200 行，不把整个仓库的改动都算进来；确认卡只对本次工具调用负责，不跨调用保留勾选状态，也不记录用户的勾选偏好。</p>
+<ul><li>edit_file 没有 baseHash 校验，文件是否仍匹配 old_string 由后续执行阶段判定</li><li>行级展示最多 200 行，超出后 UI 只展示部分方便定位</li><li>二进制或难读文件无法逐块审阅，只能退化到摘要预览</li><li>逐块放行只保证内容按块应用，不替代权限与路径边界检查</li></ul>
+
+</section>
+
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>逐块放行与过期校验（app/agent/diff-review.js）</h3>
+<pre><code class="language-js">// 覆盖写：确认期间文件若被改动，用旧 baseHash 算出来的局部写入会写回过期内容
+if (review.kind === &#39;write&#39;) {
+  const hit = resolveInRoots(args.path);
+  if (!hit) return { ok: false, text: &#39;⚠️ 目标路径已经无法解析，这次写入已取消。&#39; };
+  let current = null;
+  try { current = readFile(hit.abs); } catch { current = null; }
+  if (current == null || hashText(current) !== review.baseHash) {
+    return { ok: false, text: &#39;⚠️ 文件在确认期间被改动过，为避免把过期内容写回去，这次局部写入已取消。&#39; };
+  }
+  const merged = diff.applyHunks(current, String(args.content ?? &#39;&#39;), picked);
+  if (merged === current) return { ok: false, text: &#39;⚠️ 勾选的改动块没有产生任何变化，这次写入已取消。&#39; };
+  return { ok: true, args: { ...args, content: merged } };
+}</code></pre>
+<p>baseHash 把放行绑定到具体版本；哈希对不上就取消，不做猜测性局部写。</p>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么确认期间文件被改动就要取消这次写入？</h3><p>逐块放行是按预览时的旧内容计算的。如果期间文件被其他任务或编辑器改动，按旧内容局部应用会覆盖别人的修改，所以用 baseHash 校验后直接取消更安全。</p><h3>追加模式为什么不做逐块 diff？</h3><p>追加内容不存在“替换哪一块”的语义，逐块勾选没有明确含义。代码里遇到 append 模式直接返回 null，确认卡使用纯内容预览。</p><h3>勾选的块全被抵消了会怎样？</h3><p>apply 会检测合并结果是否与原内容相同，相同则取消本次写入并给出提示，不会发出一次无变化的写操作。</p><h3>这个模块为什么抽出来单独测试？</h3><p>它直接决定用户勾选后到底写入什么，是最需要单测的一小段逻辑。模块不依赖 Electron，读文件、哈希、路径解析都由外部注入，方便在没有界面的环境里覆盖边界情况。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验", "description": "AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-diff-review_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么确认期间文件被改动就要取消这次写入？", "acceptedAnswer": {"@type": "Answer", "text": "逐块放行是按预览时的旧内容计算的。如果期间文件被其他任务或编辑器改动，按旧内容局部应用会覆盖别人的修改，所以用 baseHash 校验后直接取消更安全。"}}, {"@type": "Question", "name": "追加模式为什么不做逐块 diff？", "acceptedAnswer": {"@type": "Answer", "text": "追加内容不存在“替换哪一块”的语义，逐块勾选没有明确含义。代码里遇到 append 模式直接返回 null，确认卡使用纯内容预览。"}}, {"@type": "Question", "name": "勾选的块全被抵消了会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "apply 会检测合并结果是否与原内容相同，相同则取消本次写入并给出提示，不会发出一次无变化的写操作。"}}, {"@type": "Question", "name": "这个模块为什么抽出来单独测试？", "acceptedAnswer": {"@type": "Answer", "text": "它直接决定用户勾选后到底写入什么，是最需要单测的一小段逻辑。模块不依赖 Electron，读文件、哈希、路径解析都由外部注入，方便在没有界面的环境里覆盖边界情况。"}}]}]}</script>
+</body>
+</html>

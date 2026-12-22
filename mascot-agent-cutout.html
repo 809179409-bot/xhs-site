@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾 | 云选笔记</title>
+<meta name="description" content="桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。">
+<meta name="keywords" content="立绘抠图,IS-Net,onnxruntime,alpha抠图,二次元素材,图像后处理,桌宠制作">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-cutout_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾">
+<meta property="og:description" content="桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</h1>
+<p class="meta">更新于 2026-12-22</p>
+<p>给二次元立绘批量抠图，最烦的不是抠不干净，而是边缘一圈灰雾和零星碎点，放到透明桌宠窗口里特别明显。这篇基于星璃 tooling/cutout.py，讲 IS-Net 概率图的后处理参数为什么这样定。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-cutout_diagram.png" alt="二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>绕开 rembg：直接用 onnxruntime 跑 IS-Net</h2>
+<p>常见的思路是装 rembg，但它的依赖链很重，和项目里的其他包容易冲突。既然模型本身是 ONNX 格式，直接加载 isnet-anime.onnx、用 CPUExecutionProvider 推理就够了，整个脚本只有 74 行。</p><p>模型会话做成惰性单例：第一次调用时加载，后续帧复用。批量处理时这能省下每帧约 2 秒的模型加载时间，对几十上百帧的动作序列很关键。</p>
+
+
+</section>
+
+<section>
+<h2>预处理照官方流程：max 归一化加 ImageNet 均值方差</h2>
+<p>输入图片先转成 RGBA 再缩放到 1024×1024 双线性插值，取 RGB 三个通道转 float32。归一化不是按 255 除，而是先除以当前图片的最大值，再减 ImageNet 均值、除标准差，最后转成 (1,3,H,W) 张量送进模型。</p><p>这套预处理和 IS-Net 官方流程一致。输出是一个 0 到 1 的概率图，代表每个像素属于前景的置信度。</p>
+
+
+</section>
+
+<section>
+<h2>灰雾的第一处根因：整幅 min-max 拉伸</h2>
+<p>早期实现把模型输出做整幅 (x-min)/(max-min) 拉伸。问题在于背景区域并非严格为 0，而是 0.01 到 0.05 的低置信噪声；拉伸会把这点噪声直接抬成可见的低 alpha 值，整幅背景不再透明，看起来就是一圈灰雾。</p><p>现在的做法是先 clip 到 0 到 1，把低于 NOISE=0.02 的值直接置 0，再除以最大值做归一化。背景噪声在进入 alpha 通道前就被截断，灰雾从源头减少。</p><p>另外两个容易忽略的点：模型输入是 (1,3,1024,1024) 张量，输出取 [0][0][0] 是 1024×1024 的单通道概率图；缩回原尺寸时用双线性插值而不是最近邻，避免边缘出现锯齿。高斯模糊只在最终尺寸上做一次，连通域清理则放在抬底之后——模糊会把原本孤立的噪点连成片，先清后模糊反而会漏掉新连出的灰边。</p>
+
+
+</section>
+
+<section>
+<h2>三个参数分工：NOISE、ALPHA_FLOOR 与 MIN_AREA</h2>
+<p>NOISE=0.02 在归一化前截断背景噪声；alpha 缩回原尺寸后做 1.0 的高斯模糊，模糊会把噪声抹成连续的低 alpha 雾，所以在最终 alpha 上再做一次抬底：小于等于 64 的一律归零，其余线性映射到 0 到 255。</p><p>最后用 OpenCV 做 4 连通域标记，面积小于 8 像素的孤立碎块全部清零，被运动切开的肢体等大块保留。用 OpenCV 替代 scipy.ndimage 省掉上百 MB 的依赖，连通判断口径与原来保持一致。</p>
+
+
+</section>
+
+<section>
+<h2>帧间稳定与画布保留</h2>
+<p>重映射使用固定参数，不按每帧自适应拉伸，这样相邻帧的 alpha 不会忽明忽暗，播放时不闪烁。另一个容易被忽略的点是不裁剪画布：AnimateDiff 生成的帧在位置上天然一致，裁掉空白再打包反而会让帧间坐标漂移，所以抠图阶段保留原尺寸，统一对齐交给后面的打包脚本。</p><p>输出仍是 PNG RGBA，脚本保存后打印 ok 与宽高，方便批量处理时逐帧核对尺寸是否和输入一致；因为不裁剪画布，后续打包脚本才能按固定鞋底行和头顶行把不同动作对齐到同一坐标系。</p>
+
+
+</section>
+
+<section>
+<h2>什么时候需要调参</h2>
+<p>这套参数是在二次元立绘上验证的：人物轮廓清晰、背景多为纯色或简单渐变时，NOISE=0.02 与 ALPHA_FLOOR=64 很少误伤；但如果原视频背景复杂，或者人物穿浅色衣服与背景接近，建议先抽 5 到 10 帧对照检查再批量跑。</p><p>抠图后的帧序列直接交给动画打包脚本，两边都不改画布尺寸，所以任何一边出错都能定位到具体帧，而不需要整条视频链路重来。</p>
+<ul><li>发丝或半透明装饰被吃掉：适当调低 ALPHA_FLOOR 或 NOISE</li><li>背景仍有零星灰点：检查是否漏了连通域清理或 MIN_AREA 偏小</li><li>出现大片误删：MIN_AREA 过大，可能把被动作切开的细小部件当碎渣</li><li>素材分辨率差异大时，阈值需按批次验证后再固化</li></ul>
+
+</section>
+
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>概率图后处理与碎渣清理（tooling/cutout.py）</h3>
+<pre><code class="language-python">NOISE = 0.02       # 概率图上低于该值的背景噪声先截断为 0
+ALPHA_FLOOR = 64   # alpha&lt;=64 的雾一律归零
+MIN_AREA = 8       # 小于 8 像素的碎渣连通域一律清掉
+
+out = np.clip(out, 0.0, 1.0)
+out = np.where(out &lt; NOISE, 0.0, out)
+out = out / max(float(out.max()), 1e-8)
+mask = Image.fromarray((out * 255).astype(&#39;uint8&#39;), &#39;L&#39;)
+mask = mask.resize(img.size, Image.BILINEAR).filter(ImageFilter.GaussianBlur(1.0))
+result.putalpha(mask)
+
+# 抬底：低 alpha 的雾归零，再线性重映射回 0~255（固定映射，不随帧变）
+a = np.clip((a - ALPHA_FLOOR) * (255.0 / (255 - ALPHA_FLOOR)), 0, 255)
+n, labels = cv2.connectedComponents((a &gt; 0).astype(np.uint8), connectivity=4)
+sizes = np.bincount(labels.ravel(), minlength=n)
+small = sizes &lt; MIN_AREA
+small[0] = False
+a[small[labels]] = 0</code></pre>
+<p>阈值切断低置信噪声，再做平滑与连通域清理，避免把雾抹成连续的灰边。</p>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么不直接用 rembg？</h3><p>rembg 依赖链重，容易和项目其他包冲突。模型本身就是 ONNX，直接用 onnxruntime 加载 isnet-anime.onnx 跑 CPU 推理更干净，也能控制后处理细节。</p><h3>抠图边缘有灰雾是什么原因？</h3><p>主因是概率图被整幅 min-max 拉伸，把背景 0.01 到 0.05 的低置信噪声放大成可见 alpha。现在先截断低于 0.02 的值，再做归一化与抬底。</p><h3>为什么抠图完还要保留原来的画布不裁剪？</h3><p>后续动作序列来自同一段生成视频，帧间位置本来一致；提前裁剪再打包会让坐标漂移，影响循环动作对齐。画布保留、统一缩放对齐由打包脚本负责。</p><h3>一次批量抠图要跑多久？</h3><p>模型会话只加载一次，后续每帧省约 2 秒加载时间。实际耗时主要取决于帧数和 CPU，脚本没有强制单帧超时，适合离线批量执行。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾", "description": "桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-cutout_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不直接用 rembg？", "acceptedAnswer": {"@type": "Answer", "text": "rembg 依赖链重，容易和项目其他包冲突。模型本身就是 ONNX，直接用 onnxruntime 加载 isnet-anime.onnx 跑 CPU 推理更干净，也能控制后处理细节。"}}, {"@type": "Question", "name": "抠图边缘有灰雾是什么原因？", "acceptedAnswer": {"@type": "Answer", "text": "主因是概率图被整幅 min-max 拉伸，把背景 0.01 到 0.05 的低置信噪声放大成可见 alpha。现在先截断低于 0.02 的值，再做归一化与抬底。"}}, {"@type": "Question", "name": "为什么抠图完还要保留原来的画布不裁剪？", "acceptedAnswer": {"@type": "Answer", "text": "后续动作序列来自同一段生成视频，帧间位置本来一致；提前裁剪再打包会让坐标漂移，影响循环动作对齐。画布保留、统一缩放对齐由打包脚本负责。"}}, {"@type": "Question", "name": "一次批量抠图要跑多久？", "acceptedAnswer": {"@type": "Answer", "text": "模型会话只加载一次，后续每帧省约 2 秒加载时间。实际耗时主要取决于帧数和 CPU，脚本没有强制单帧超时，适合离线批量执行。"}}]}]}</script>
+</body>
+</html>

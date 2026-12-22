@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三库融合检索：为什么经验卡不参加 RRF 混排 | 云选笔记</title>
+<meta name="description" content="经验卡、知识库、代码库三路召回怎么合并：RRF 按名次融合、单库最多占七成配额、跨库去重与失败隔离，以及经验卡为何单独成一节。">
+<meta name="keywords" content="混合检索,RRF,多路召回,Agent检索,知识库,代码检索,去重">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-recall-fusion_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="三库融合检索：为什么经验卡不参加 RRF 混排">
+<meta property="og:description" content="经验卡、知识库、代码库三路召回怎么合并：RRF 按名次融合、单库最多占七成配额、跨库去重与失败隔离，以及经验卡为何单独成一节。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>三库融合检索：为什么经验卡不参加 RRF 混排</h1>
+<p class="meta">更新于 2026-12-22</p>
+<p>同一个问题，经验卡、个人笔记和项目源码里都可能藏着答案。但三路结果的分数根本不在一个尺度上，直接相加排序一定出错。这篇拆星璃的 recall.js 怎么用 RRF 加配额做融合，又为什么把经验卡单独拎出来。</p>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-recall-fusion_diagram.png" alt="三库融合检索：为什么经验卡不参加 RRF 混排 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section>
+<h2>一次查询查三个库：薄封装而不是新工具</h2>
+<p>主代理原本需要分别调用经验卡检索、知识库检索和代码库检索，再把结果拼在一起，既多花几轮，也容易漏查。三库融合检索做成了一个薄封装，挂在既有的 search_cards 入口上，用 scope 参数选择范围，工具清单没有因此增加。</p><p>scope 接受单个值或数组，例如 code、[&#39;code&#39;,&#39;knowledge&#39;]，不传就是三库都查。非法取值会被忽略，全非法时回落成全部三库，避免模型写错参数直接查不到东西。单次返回条数限制在 1 到 10 之间。</p>
+
+
+</section>
+
+<section>
+<h2>两类量纲不能混：余弦分和 2-gram 命中计数</h2>
+<p>知识库与代码库用的是同一个 embedding 模型，返回的都是归一化余弦相似度，属于同一量纲，可以跨库比较。经验卡走的是另一套词面检索：2-gram 加单字命中评分，分数是命中计数，跟余弦分完全不可比。</p><p>把两者丢进同一个排序，结果必然是经验卡要么整片霸榜、要么一条都进不来。所以 recall.js 的处理是：知识库与代码库之间做跨库融合，经验卡单独成一节输出，不参与同一套排序。</p>
+
+
+</section>
+
+<section>
+<h2>RRF 之后还要治“霸榜”：单库七成配额</h2>
+<p>只用 RRF 还不够。笔记通常更长、代码片段更短，两库的分数分布形状不同；实际测试里经常出现某一库整片占满结果，另一库明明有命中却一条都挤不进来。</p><p>配额上限取 ceil(top × 0.7)：要 5 条结果时单库最多 4 条，强制给另一库留至少 1 个位置。如果另一库命中太少导致没填满，第二轮会放宽配额补齐，不会出现结果数量无故缩水。</p>
+
+
+</section>
+
+<section>
+<h2>跨库去重：笔记抄了源码只留一条</h2>
+<p>笔记里复制过一段源码是很常见的，直接合并会让同一段内容占两个名额。融合时用与知识库相同的文本去重口径，新候选如果与已保留条目的内容重复，就按排名丢弃。</p><p>另一个不起眼的细节是候选键的构造。知识库命中带 source 字段，代码库命中只有 file 字段；如果统一用 source 当键，代码命中的键会变成 undefined 加文本，不同文件的相同代码片段会被错误合并。代码里用 source 或 file 二选一，中间加空字符分隔。</p>
+
+
+</section>
+
+<section>
+<h2>失败隔离与空命中提示</h2>
+<p>三路检索通过并发执行，每一路都有自己的 catch 兜底：某一路索引没建好或模型不可用，就当这一库没命中，不拖垮整次召回。代码库会顺带返回索引是否就绪，如果索引为空会明确提示“本次没查源码”，避免模型把没索引误判成项目里没有。</p><p>三路全没命中时，返回的提示不只是查空：如果经验卡路径有更具体的话术，就直接沿用；否则提示这是全新知识点，引导模型在讲解结束后主动沉淀成经验卡。知识库命中还会产出统一的“来源”行，界面来源标签和防编造文件名校验都按这一行解析。</p><p>返回给模型的文本按来源分块输出：经验卡一节、知识库一节、代码库一节。知识库条目会标出文件名，如果该块的依据是推测还会追加“推测·未核实”；代码条目带文件路径与行号，模型引用时能对应到具体位置。命中条目的顺序保持融合后的排名，不再做二次重排。</p>
+<ul><li>单路异常只影响该路，其余命中照常返回</li><li>代码索引未就绪会给出可操作提示，而不是静默为空</li><li>空命中会引导存卡，形成经验积累闭环</li><li>来源文件名统一成一行，便于界面展示与真实性校验</li></ul>
+
+</section>
+
+<section>
+<h2>什么时候值得拆成独立能力</h2>
+<p>融合检索看起来复杂，但它只解决“把已有三路结果拼好”这一件事，没有引入新的检索算法，也没有新增工具块。它适合入口统一、结果需要一起注入上下文的 Agent；如果你的三个库已经各自独立使用，强行融合反而会增加调试成本。</p>
+
+<table><thead><tr><th>问题</th><th>做法</th><th>收益</th></tr></thead><tbody><tr><td>分数不可比</td><td>同一 embedding 的两库用 RRF，经验卡单独成节</td><td>避免量纲错误与错误排序</td></tr><tr><td>某一库霸榜</td><td>单库最多 70% 配额，不足时第二轮补齐</td><td>保证覆盖两个向量库</td></tr><tr><td>内容重复</td><td>跨库文本去重，键用 source 或 file</td><td>不浪费上下文名额</td></tr><tr><td>单路失败</td><td>每路 catch 兜底并返回状态提示</td><td>整次召回不塌，错误可见</td></tr></tbody></table>
+</section>
+
+
+<section>
+<h2>实机截图</h2>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-memory.png" alt="控制台把经验卡、长期记忆和本地知识库放在同一页，但各自指标与检索链路相互独立" loading="lazy"><figcaption>控制台把经验卡、长期记忆和本地知识库放在同一页，但各自指标与检索链路相互独立</figcaption></figure>
+
+</section>
+
+
+<section>
+<h2>关键代码</h2>
+
+<h3>RRF 融合与单库配额（app/recall.js）</h3>
+<pre><code class="language-js">const PER_LIB_K = 6;  // 每个向量库先各取 6 个候选
+const RRF_K = 60;     // 平滑常数：排名越靠前贡献越大，但不让第 1 名吃掉全部权重
+
+const take = (list, kind) =&gt; {
+  (list || []).forEach((h, i) =&gt; {
+    const key = `${h.source || h.file}\u0000${h.text}`;
+    const cur = acc.get(key);
+    if (cur) cur.rrf += 1 / (RRF_K + i + 1);
+    else acc.set(key, { ...h, kind, rrf: 1 / (RRF_K + i + 1) });
+  });
+};
+// 单库最多占七成：top=5 时上限为 4，另一库至少留一个位置
+const CAP = Math.max(1, Math.ceil(top * 0.7));</code></pre>
+<p>RRF 只看名次不看绝对分值，天然与量纲无关；配额保证每一路都有上桌机会。</p>
+
+</section>
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么不直接把知识库和代码库的余弦分相加排序？</h3><p>两个库的文本长度和分数分布不同，直接相加或混排容易被某一库整片占满。RRF 只看名次、与量纲无关，再配合单库配额，结果更稳定。</p><h3>经验卡为什么不能一起做 RRF？</h3><p>经验卡目前使用 2-gram 命中计数评分，不是 embedding 余弦分，和其他两库不在同一量纲。强行合并排序会算错，所以单独输出成一节。</p><h3>如果知识库和代码库都没有命中怎么办？</h3><p>会明确返回查空结果，并根据经验卡路径的话术提示这是全新知识点，引导模型在讲解后调用存卡；同时会提示代码索引是否尚未建立。</p><h3>一次查询最多返回多少条结果？</h3><p>每个向量库先各取 6 个候选，经过 RRF、配额与去重后，最终条数由调用方传入的 limit 决定，限定在 1 到 10 之间，默认 5 条。</p>
+</section>
+
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "三库融合检索：为什么经验卡不参加 RRF 混排", "description": "经验卡、知识库、代码库三路召回怎么合并：RRF 按名次融合、单库最多占七成配额、跨库去重与失败隔离，以及经验卡为何单独成一节。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-recall-fusion_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不直接把知识库和代码库的余弦分相加排序？", "acceptedAnswer": {"@type": "Answer", "text": "两个库的文本长度和分数分布不同，直接相加或混排容易被某一库整片占满。RRF 只看名次、与量纲无关，再配合单库配额，结果更稳定。"}}, {"@type": "Question", "name": "经验卡为什么不能一起做 RRF？", "acceptedAnswer": {"@type": "Answer", "text": "经验卡目前使用 2-gram 命中计数评分，不是 embedding 余弦分，和其他两库不在同一量纲。强行合并排序会算错，所以单独输出成一节。"}}, {"@type": "Question", "name": "如果知识库和代码库都没有命中怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "会明确返回查空结果，并根据经验卡路径的话术提示这是全新知识点，引导模型在讲解后调用存卡；同时会提示代码索引是否尚未建立。"}}, {"@type": "Question", "name": "一次查询最多返回多少条结果？", "acceptedAnswer": {"@type": "Answer", "text": "每个向量库先各取 6 个候选，经过 RRF、配额与去重后，最终条数由调用方传入的 limit 决定，限定在 1 到 10 之间，默认 5 条。"}}]}]}</script>
+</body>
+</html>
