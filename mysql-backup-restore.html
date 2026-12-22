@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,62 +66,82 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）</h1>
 <p class="meta">更新于 2026-12-21</p>
+
 <p>多数个人项目卡在同一处：知道该备份，但不确定备什么、多久备一次、文件存在哪、出事时怎么恢复。下面这套方案只覆盖最小可用范围，从恢复目标倒推，配脚本模板与演练步骤，照着做能在一次演练里把真实恢复时间量出来。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先回答三个问题：你拥有的是备份文件，还是恢复能力</a></li><li><a href="#sec-2">从 RPO 与 RTO 倒推：四个必要条件与判据</a></li><li><a href="#sec-3">备份方式怎么选：一张表看清适用边界</a></li><li><a href="#sec-4">备份账号：权限给到刚好够，凭据不落在代码里</a></li><li><a href="#sec-5">脚本模板：一次导出、压缩、校验、清理</a></li><li><a href="#sec-6">定时任务与自检：退出码为 0 不等于备份可用</a></li><li><a href="#sec-7">恢复演练：三种场景逐个走一遍</a></li><li><a href="#sec-8">五种让备份失效的写法，以及各自的改法</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mysql-backup-restore_diagram.png" alt="MySQL 自动备份与恢复：个人项目最小可用方案（附脚本） 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先回答三个问题：你拥有的是备份文件，还是恢复能力</h2>
 <p>很多个人项目的备份状态是一样的：服务器上挂着一条 mysqldump 定时任务，目录里有几个 .sql.gz，这件事就算办完了。真出事的时候才会暴露三个没人回答过的问题——最近一次成功备份是哪一天，这份文件在另一台机器上有没有副本，把它还原回来需要多长时间。三个问题只要有一个答不上来，手里的东西就只能算一份不知道能不能用的文件。</p><p>所以这套方案不从“怎么写脚本”开始，而是从“恢复需要什么”倒推：先确定能接受丢多少数据、能接受停多久，再决定备份频率、保留时长、校验方式和演练节奏。后面的脚本模板与演练步骤，都是围绕这两个指标能否成立来设计的，备份动作本身只是其中一环。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>从 RPO 与 RTO 倒推：四个必要条件与判据</h2>
 <p>最小可用 = 每日一次逻辑全量备份 + 开启 binlog 并保留至少 7 天 + 备份文件至少一份落在数据库主机之外 + 每季度做一次真实恢复演练。四条分别对应四类失效：误删单表、逻辑写坏数据、主机磁盘或整机不可用、以及备份链路自己早就断掉却没人发现。缺任何一条，都不算有备份。</p><p>用数字表达判据更清楚：RPO 目标 24 小时以内，由每日全量兜底，binlog 负责把恢复点往前推到误操作发生前一刻；RTO 由数据量和导入速度决定，几 GB 的库大致落在十几分钟到几十分钟这个量级，但必须自己实测一次才能对外承诺。数据量在几 GB 以内、并发不高、能接受一天的数据损失和半小时级停机窗口，这套方案就够用；要求秒级时间点恢复，或数据量到几十 GB 以上，再考虑物理热备与快照。</p><p>边界也要写清楚：MyISAM 表不享受一致性快照，跨库事务需要单独评估，超大单表会让导出与导入时间线性放大。这些情况出现时，先在演练里量出数字，再决定要不要加工具，不要提前上复杂度。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>备份方式怎么选：一张表看清适用边界</h2>
 <p>个人项目默认选逻辑全量加 binlog 的组合，落实成本低，恢复路径也便于验证。物理热备和磁盘快照恢复更快，但引入版本、存储引擎与写入一致性的约束，在没人专门值守的情况下，更容易出现“以为备过、其实不可用”的情况。下面这张表给的是选择依据，不是工具排名。</p><p>读表时有两个容易被忽略的前提：一是逻辑备份文件是明文，里面是整个业务库，传输和存放都要加密；二是 binlog 必须与全量配对使用，单独留日志没有恢复起点，只留全量则只能回到备份那一刻。快照类方案的关键不在快照动作，而在快照前能否确保写入一致，做不到就只适合当辅助副本。</p>
 
 <table><thead><tr><th>方式</th><th>适用数据量</th><th>恢复粒度</th><th>恢复速度</th><th>注意事项</th></tr></thead><tbody><tr><td>逻辑全量（mysqldump）</td><td>几 GB 以内</td><td>库级/表级</td><td>较慢，需重新灌入建表语句</td><td>需加一致性参数避免锁表，备份文件是明文，要加密</td></tr><tr><td>物理热备（文件级拷贝或 Percona XtraBackup）</td><td>几十 GB 以上</td><td>实例级</td><td>快，接近拷贝速度</td><td>要求同大版本、同存储引擎与页大小，操作复杂度高</td></tr><tr><td>binlog 增量</td><td>任意，需配合全量</td><td>秒级时间点</td><td>中等，需重放日志</td><td>必须开启 log_bin 并保留足够时长，日志别只留在数据盘</td></tr><tr><td>磁盘快照</td><td>任意</td><td>卷级</td><td>快</td><td>快照前需保证写入一致性，否则可能得到损坏的数据文件</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-4">
 <h2>备份账号：权限给到刚好够，凭据不落在代码里</h2>
 <p>备份账号常见的两种错误，一是图省事直接用 root，二是把密码写进脚本或命令行参数。命令行参数会出现在 ps 输出里，脚本进了仓库就等于密码进了仓库。正确做法是建一个只读账号，凭据放进单独的选项文件，由 --defaults-extra-file 读取，这个文件不要和脚本放在一起。</p><p>另一个细节是导出侧与导入侧要分开看：演练导入通常由更高权限账号在临时实例上执行，但导出必须始终用备份账号，这样生产脚本和演练脚本才不会因为权限差异跑出两种结果。</p>
 <ul><li>权限只给导出所需的几项：SELECT、SHOW VIEW、TRIGGER、EVENT、LOCK TABLES、REPLICATION CLIENT（读 binlog 位点用）、PROCESS；不给 INSERT/UPDATE/DELETE/DROP。</li><li>凭据文件放在 /etc/mysql/backup.cnf 一类的位置，权限 chmod 600，属主为执行备份的系统用户，不要落在 Web 根目录或代码仓库内。</li><li>用 --source-data=2（8.0.26 起；旧版为 --master-data=2）把 binlog 位点以注释形式写进 dump，恢复时才有起点可依。</li><li>备份文件加密后存放，密钥与备份文件分开放，否则加密和备份会一起丢失。</li><li>每次调整账号或迁移实例后，用该账号手动导出一遍，确认没有 Access denied 且体积正常。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-5">
 <h2>脚本模板：一次导出、压缩、校验、清理</h2>
 <p>下面是一份可以直接改造的单文件脚本，只做一件事：导出带时间戳的全量备份，压缩并校验，清理过期文件，把过程写进日志。库名、目录和凭据路径按自己环境替换，数值只是起始值。</p><p>几个参数值得单独说明：--single-transaction 让 InnoDB 走一致性快照导出而不长时间锁表；--quick 逐行流式读取，避免把整张大表缓存在内存里；--routines --triggers --events 保证存储过程、触发器、定时事件不丢；--hex-blob 保证二进制列能正确还原。脚本先写 .tmp 再 mv，避免磁盘写满或中途失败留下一个看起来完整的半截文件。若库里还有 MyISAM 表，一致性快照不生效，需要单独评估备份窗口。</p>
 <ul><li>#!/bin/bash</li><li>set -u; export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin</li><li>DB=appdb; BACKUP_DIR=/data/backup/mysql; CNF=/etc/mysql/backup.cnf; KEEP_DAYS=7</li><li>exec 9&gt;/tmp/mysql-backup.lock; flock -n 9 || exit 0   # 上一次还没跑完就跳过</li><li>mkdir -p $BACKUP_DIR; df 检查剩余空间，低于当日数据量 2 倍则写失败标记并退出</li><li>FILE=$BACKUP_DIR/${DB}_$(date +%Y%m%d_%H%M%S).sql.gz; TMP=$FILE.tmp</li><li>mysqldump --defaults-extra-file=$CNF --single-transaction --quick --routines --triggers --events --source-data=2 --default-character-set=utf8mb4 --hex-blob $DB | gzip -c &gt; $TMP</li><li>gzip -t $TMP 通过且体积大于 1MB 才继续，否则改名 .failed 并退出非 0</li><li>mv $TMP $FILE; find $BACKUP_DIR -type f -mtime +$KEEP_DAYS -delete   # 只清理本目录旧备份</li><li>把文件名、体积、耗时追加到 backup.log，更新 last_success 时间戳；失败分支写 failed 标记供外部检查</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-6">
 <h2>定时任务与自检：退出码为 0 不等于备份可用</h2>
 <p>cron 的执行环境和交互式 shell 不同，PATH 往往更短，脚本里显式写好 PATH，并把标准输出和错误一并重定向到日志，否则任务会因为找不到命令而静默失败。再用 flock 防止上一次没结束时重入，用时间戳命名文件，用 find 按 mtime 清理超过保留天数的旧文件。</p><p>自检比备份本身更常被忽略。至少要检查四件事：文件非空、gzip -t 能通过、体积与前一天相比没有数量级跳变、最近成功时间戳在预期周期内被更新。这四项任一异常就写失败标记并触发提醒，只盯退出码会漏掉压缩写满磁盘、导出空库这类情况。</p><p>表中数字是估算方法而非结论：压缩比大致按 4:1 估，文本与数值列压得动，库里已压缩过的二进制内容压不动；恢复耗时按单线程导入估，SSD 与机械盘、单库多表与单张大表差别很大。先按这个量级规划磁盘，再用一次演练把真实数字替换进去。</p>
 
 <table><thead><tr><th>数据量</th><th>压缩后估算（按 4:1）</th><th>保留 7 份占用</th><th>恢复耗时量级（需实测）</th></tr></thead><tbody><tr><td>200MB</td><td>约 50MB</td><td>约 350MB</td><td>1-3 分钟</td></tr><tr><td>2GB</td><td>约 500MB</td><td>约 3.5GB</td><td>10-30 分钟</td></tr><tr><td>10GB</td><td>约 2.5GB</td><td>约 17GB</td><td>1 小时以上，按单线程导入估</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-7">
 <h2>恢复演练：三种场景逐个走一遍</h2>
 <p>没做过恢复验证的备份只能算心理安慰。演练的目标不是走完流程，而是量出两件事：恢复要花多久，以及恢复出来的数据是否真的完整。演练一律在临时实例或临时目录上进行，不直接操作生产库，实例版本与生产保持同一大版本。</p><p>至少覆盖三种场景：误删单表（从全量中提取该表，或在临时库还原后单表导出）；整库损坏（全量导入再重放 binlog 到故障前）；时间点恢复（用 mysqlbinlog 的起止位点或 --stop-datetime 控制边界）。三种场景的校验方法一样，区别只在于你能否准确说出故障发生在哪个时间点。</p>
 <ul><li>准备临时实例，确认字符集与 sql_mode 与生产一致，否则导入时可能出现截断或建表失败。</li><li>导入全量：用 time 计时，记录从开始到 mysql 客户端退出的总耗时。</li><li>需要时间点恢复时，用 mysqlbinlog --start-position=1948 --stop-datetime=&#39;2026-06-12 10:20:00&#39; 重放，位点必须来自同一次全量的记录。</li><li>核对关键表的 COUNT(*)、AUTO_INCREMENT 当前值、索引是否完整，再抽查几条真实业务行。</li><li>把备份文件名、位点、耗时、校验差异写进演练记录，作为下一次的对比基线。</li></ul>
 <table><thead><tr><th>演练日期</th><th>场景</th><th>使用的备份/位点</th><th>恢复耗时</th><th>校验结果</th><th>结论与整改</th></tr></thead><tbody><tr><td>2026-06-12</td><td>误删单表</td><td>appdb_20260611_0300.sql.gz</td><td>8 分 40 秒</td><td>行数一致，自增值落后 3</td><td>补一份单表提取步骤进笔记</td></tr><tr><td>2026-06-12</td><td>时间点恢复</td><td>全量 + binlog 位点 1948</td><td>14 分 05 秒</td><td>故障前 1 秒数据可还原</td><td>RTO 按 15 分钟记，作为对外口径</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-8">
 <h2>五种让备份失效的写法，以及各自的改法</h2>
 <p>备份失效通常不是因为工具选错，而是几个看似无关的小决定叠在一起：副本只有一份、日志留得太短、日志没人看、权限给得太大、校验只看有没有报错。下面每一条都能在半小时内自查完，也能在半小时内补上。</p>
 <ul><li>只在本机磁盘留副本：主机磁盘坏、目录被误删、账户被入侵时，备份和数据库一起没。改法：至少一份同步到另一台主机或对象存储，并检查同步任务的成功时间。</li><li>开了 binlog 却只留一两天：误删发生两天后才被发现时已无法回滚。改法：按写入量设保留天数，个人项目 7 天起步，每天把日志归档一份到异地。</li><li>脚本写了但从不看日志：半年没成功执行也无人知晓。改法：把最近成功时间写成时间戳，用一条简单的检查命令判断是否超期。</li><li>为省事开高权限账号并把密码写进仓库：备份目录被读走等于整个库泄露。改法：最小权限账号 + 600 权限的凭据文件 + 备份文件加密。</li><li>把演练理解成导入一次文件：只看有没有报错，不看行数、自增值和索引。改法：把校验项固化成 SQL 清单，让每次演练有可比对的基线。</li></ul>
+
+
 
 </section>
 
@@ -120,9 +156,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：一份配置管理多容器项目（带实战示例）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</a></li><li><a href="https://809179409-bot.github.io/xhs-site/git-workflow-solo.html">个人开发者 Git 分支规范：单人项目也要有章法</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/github-actions-deploy.html">GitHub Actions 自动部署静态站：从零配置到上线</a></li></ul>
 </div>
 
 </main>

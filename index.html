@@ -124,19 +124,19 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a>
-<p>拆解桌面 AI Agent「星璃」的 Electron 多窗口架构：三个常驻主窗口加一个临时截图框选浮层、4 份 preload 白名单、126 个 ipcMain 通道，以及 main.js 从 5029 行拆到 3845 行的模块边界。</p>
+<p>拆解星璃的 Electron 多窗口架构：三个常驻主窗口加一个临时浮层、4 份 preload 白名单、126 个 ipcMain 通道，以及 main.js 的模块拆分边界。</p>
 <p class="meta">更新于 2026-12-21</p>
 </div>
 
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a>
-<p>拆解 agent/loop.js 的工具调用循环：MAX_ITER 为何定在 20 轮，无据断言、虚假完成、改完自证、Todo 收口四类护栏如何设置退回次数与状态，以及单条结果 12000 字符和预算短桩的处理。</p>
+<p>拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</p>
 <p class="meta">更新于 2026-12-21</p>
 </div>
 
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a>
-<p>拆解桌面 Agent 的权限判定与审批设计：deny 优先的规则匹配、命令切段、路径归一化、内置服务端读写边界、密钥脱敏，以及 always / project / session / off 四档审批粒度。</p>
+<p>桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</p>
 <p class="meta">更新于 2026-12-21</p>
 </div>
 
@@ -148,7 +148,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html">本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习</a>
-<p>拆解本地桌面 AI Agent 的知识召回链路：500 字切块、int8 量化存 JSON、MIN_SCORE 从 0.35 提到 0.45、经验卡配合 FSRS-5 复习，以及三库召回融合与规模上的取舍。</p>
+<p>本地 RAG 不一定要向量数据库：500 字切块、0.45 阈值重排、经验卡与 FSRS 复习、三库召回融合，以及不引向量数据库的取舍。</p>
 <p class="meta">更新于 2026-12-21</p>
 </div>
 
@@ -160,13 +160,13 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</a>
-<p>拆解桌面 Agent「星璃」的语音与 PPT 管线：本地角色音失败即跳过、edge 失败回退系统语音，朗读序号作废旧音频；PPT 用内容契约加 18 种版式固定坐标，缺字段回退并带 warning。</p>
+<p>桌宠语音与 PPT 管线：本地与 edge 双通道回退、渲染层播放、内容契约与 18 种版式，以及超框自检与字段回退的工程取舍。</p>
 <p class="meta">更新于 2026-12-21</p>
 </div>
 
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</a>
-<p>独立维护桌面 AI Agent，靠 89 个测试文件、944 个测试用例、黄金轨迹离线门禁、base 33 / core40 40 / hard10 10 共 83 个 bench 任务、三平台 CI 与夜间跑分兜底。拆解脚本分层、门禁设计取舍，以及改提示词和工具名时踩过的坑。</p>
+<p>独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。</p>
 <p class="meta">更新于 2026-12-21</p>
 </div>
 
@@ -335,6 +335,12 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html">PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式</a>
 <p>PPT 生成管线的配图实现：图库检索与文生图降级、统一风格锁、磁盘缓存、90 秒总时限与限流间隔、按文件头识别真实图片格式。</p>
+<p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anchors.html">经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型</a>
+<p>拆解经验网络的锚点模型：卡片为什么通过锚点聚合、归一化为何只做精确归并、星图为何锚点优先，以及锚点如何影响检索、复习与周报。</p>
 <p class="meta">更新于 2026-12-22</p>
 </div>
 

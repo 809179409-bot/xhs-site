@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,66 +66,74 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</h1>
 <p class="meta">更新于 2026-12-21</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 18 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>桌面 Agent 接外部能力，需要同时控制上下文开销和文件/密钥边界。本文拆解星璃的实现：约 330 行代码做 Skills 三层渐进披露；MCP 客户端不引第三方 SDK，同时支持 stdio 与 Streamable HTTP / HTTP+SSE；内置服务端统一管理允许根、只读根与密钥过滤。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么技能正文不能一次性放进 system prompt</a></li><li><a href="#sec-2">三层渐进披露的具体实现</a></li><li><a href="#sec-3">停用名单，以及更轻量的规则与指令</a></li><li><a href="#sec-4">MCP 客户端：双传输与内置服务端边界</a></li><li><a href="#sec-5">可复用的几条经验</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills-mcp_diagram.png" alt="Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>为什么技能正文不能一次性放进 system prompt</h2>
 <p>把所有技能正文一次放进 system prompt 是最省事的做法，但两处成本会立刻出现：token 成本随技能数量线性增长，技能正文越多，模型注意力被稀释得越厉害。</p><p>所以我做渐进披露：启动时只暴露索引，命中后才取正文，资源再按需读。代价是多一次工具调用，换来的是 system prompt 稳定维持在索引量级，而不是随技能数量膨胀。</p>
 
 <table><thead><tr><th>维度</th><th>全量注入</th><th>三层渐进披露</th></tr></thead><tbody><tr><td>system prompt 体积</td><td>随技能数量线性增长</td><td>只含每个技能的 name/description 索引</td></tr><tr><td>注意力影响</td><td>正文混杂，注意力被稀释</td><td>只在命中技能时引入对应正文</td></tr><tr><td>单次调用成本</td><td>少一次工具调用</td><td>命中后多一次 load_skill 调用</td></tr><tr><td>资源类文件</td><td>难以预置进提示</td><td>由文件工具按需读取 references/</td></tr><tr><td>实现复杂度</td><td>低</td><td>需要扫描 frontmatter 与加载工具</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>三层渐进披露的具体实现</h2>
 <p>skills/index.js 约 330 行，按 Agent Skills 开放标准自实现，不引第三方依赖。第 1 层在启动时扫描每个 SKILL.md 的 YAML frontmatter，取 name/description 注入 system prompt 当索引。</p><p>第 2 层是模型判定命中后调用 load_skill 工具拉取正文，拿到完整执行指令；第 3 层是正文里引用的 references/ 等资源，由模型复用已有的文件工具按需读取，我没有为它额外造一套工具。</p>
 
 
-</section>
 
-<section>
-<h2>停用名单，以及更轻量的规则与指令</h2>
-<p>停用名单放在 .disabled.json，而不是往 SKILL.md 里加字段。这样既不污染原始技能文件，也不影响三层披露的扫描逻辑，启停只是一个外部清单。</p><p>这套机制旁边还有 rules/、commands/ 和 context.js 的 #File 引用，用来放更轻量的规则与快捷指令。不是每件事都值得写成一个技能目录，分层放置比都放进 Skills 更清晰。</p>
-
-
-</section>
-
-<section>
-<h2>MCP 客户端：双传输与内置服务端边界</h2>
-<p>mcp/client.js 不引第三方 SDK，直接用 Node 内置模块实现 JSON-RPC 2.0，支持 stdio 以及 Streamable HTTP / HTTP+SSE。本地进程型服务走 stdio 最直接，常驻或远程服务则要用 HTTP；两种形态我都遇到过，所以一起做了。stdio 下协议消息走 stdout，日志必须走 stderr；stdout 多打一行日志都会破坏握手，这是排查 MCP 连接问题时要先看的点。</p><p>内置的 mcp/builtin-server.js 负责边界：允许访问的根 = 项目根 + config.json 的 allowedRoots（额外根可标 readonly: true 变成只读根）；READ_DENY 让 config.json / .env 等文件不可读；safeEnv() 过滤密钥类环境变量，避免这些内容被带出去。</p><p>通道也分开：skills 与 mcp 各有独立 IPC 通道文件（ipc/skills-ipc.js、ipc/mcp-ipc.js）；权限清单只认控制台 sender，改动快照聊天窗与控制台都能触发，这组敏感通道统一收在 ipc/security-ipc.js。</p>
-
-
-</section>
-
-<section>
-<h2>可复用的几条经验</h2>
-<p>这套实现可以归纳成几条约束：索引与正文分离、权限按通道隔离、技能文件保持原样。下面是我认为最值得照搬的部分。</p>
-<ul><li>索引只放 name/description，正文用工具按需拉取，别预设模型会读完全部。</li><li>技能目录里的 references/ 等资源交给已有文件工具读，减少工具数量。</li><li>停用状态外置到 .disabled.json，技能文件本身不改，扫描逻辑也不用改。</li><li>MCP 传输不要只做一种：本地进程用 stdio，常驻服务用 HTTP。</li><li>内置服务端先确定允许根与只读根，再列不可读文件，最后过滤子进程环境变量。</li><li>skills 与 mcp 各自独立 IPC 通道；权限清单限制为控制台 sender，改动快照由聊天窗与控制台共享。</li></ul>
-
-</section>
-
-
-<section>
-<h2>实机截图</h2>
-
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills.png" alt="技能管理页：每个技能都有名称、一句话描述、触发时机与开关，按需加载不占上下文" loading="lazy"><figcaption>技能管理页：每个技能都有名称、一句话描述、触发时机与开关，按需加载不占上下文</figcaption></figure>
-
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-mcp.png" alt="MCP 工具拼装页：内置 files 服务映射出的 14 个 files_* 工具，受 allowedRoots 与保护文件规则约束" loading="lazy"><figcaption>MCP 工具拼装页：内置 files 服务映射出的 14 个 files_* 工具，受 allowedRoots 与保护文件规则约束</figcaption></figure>
-
-</section>
-
-
-<section>
-<h2>关键代码</h2>
-
+<div class="codeblock">
 <h3>三层渐进披露（skills/index.js）</h3>
 <pre><code class="language-js">// 技能系统：对齐 Agent Skills 开放标准的三层渐进披露（自实现，零依赖）
 // 第 1 层：启动扫描 SKILL.md 的 YAML frontmatter（name/description），注入 system prompt 当索引
 // 第 2 层：模型判定命中后调用 load_skill 工具拉取正文（完整执行指令）
 // 第 3 层：技能正文里引用的 references/ 等资源，由模型用已有文件工具按需读取</code></pre>
 <p>按需加载既省 token，也让技能可以写得很长而不拖慢日常对话。</p>
+</div>
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills.png" alt="技能管理页：每个技能都有名称、一句话描述、触发时机与开关，按需加载不占上下文" loading="lazy"><figcaption>技能管理页：每个技能都有名称、一句话描述、触发时机与开关，按需加载不占上下文</figcaption></figure>
 
 </section>
+
+<section id="sec-3">
+<h2>停用名单，以及更轻量的规则与指令</h2>
+<p>停用名单放在 .disabled.json，而不是往 SKILL.md 里加字段。这样既不污染原始技能文件，也不影响三层披露的扫描逻辑，启停只是一个外部清单。</p><p>这套机制旁边还有 rules/、commands/ 和 context.js 的 #File 引用，用来放更轻量的规则与快捷指令。不是每件事都值得写成一个技能目录，分层放置比都放进 Skills 更清晰。</p>
+
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>MCP 客户端：双传输与内置服务端边界</h2>
+<p>mcp/client.js 不引第三方 SDK，直接用 Node 内置模块实现 JSON-RPC 2.0，支持 stdio 以及 Streamable HTTP / HTTP+SSE。本地进程型服务走 stdio 最直接，常驻或远程服务则要用 HTTP；两种形态我都遇到过，所以一起做了。stdio 下协议消息走 stdout，日志必须走 stderr；stdout 多打一行日志都会破坏握手，这是排查 MCP 连接问题时要先看的点。</p><p>内置的 mcp/builtin-server.js 负责边界：允许访问的根 = 项目根 + config.json 的 allowedRoots（额外根可标 readonly: true 变成只读根）；READ_DENY 让 config.json / .env 等文件不可读；safeEnv() 过滤密钥类环境变量，避免这些内容被带出去。</p><p>通道也分开：skills 与 mcp 各有独立 IPC 通道文件（ipc/skills-ipc.js、ipc/mcp-ipc.js）；权限清单只认控制台 sender，改动快照聊天窗与控制台都能触发，这组敏感通道统一收在 ipc/security-ipc.js。</p>
+
+
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-mcp.png" alt="MCP 工具拼装页：内置 files 服务映射出的 14 个 files_* 工具，受 allowedRoots 与保护文件规则约束" loading="lazy"><figcaption>MCP 工具拼装页：内置 files 服务映射出的 14 个 files_* 工具，受 allowedRoots 与保护文件规则约束</figcaption></figure>
+
+</section>
+
+<section id="sec-5">
+<h2>可复用的几条经验</h2>
+<p>这套实现可以归纳成几条约束：索引与正文分离、权限按通道隔离、技能文件保持原样。下面是我认为最值得照搬的部分。</p>
+<ul><li>索引只放 name/description，正文用工具按需拉取，别预设模型会读完全部。</li><li>技能目录里的 references/ 等资源交给已有文件工具读，减少工具数量。</li><li>停用状态外置到 .disabled.json，技能文件本身不改，扫描逻辑也不用改。</li><li>MCP 传输不要只做一种：本地进程用 stdio，常驻服务用 HTTP。</li><li>内置服务端先确定允许根与只读根，再列不可读文件，最后过滤子进程环境变量。</li><li>skills 与 mcp 各自独立 IPC 通道；权限清单限制为控制台 sender，改动快照由聊天窗与控制台共享。</li></ul>
+
+
+
+</section>
+
+
 
 
 
@@ -120,9 +144,21 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html">规则、提示词与自定义智能体：把 AI 行为当代码来管</a> — 把提示词、项目规则和子代理角色文件化：规则四种生效方式、提示词版本与 SHA-1 指纹校验、自定义智能体 frontmatter 与权限收窄。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html">桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</a> — 桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-budget.html">长工具结果别把上下文撑爆：头尾保留、hash 回取与配对保护</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html">规则、提示词与自定义智能体：把 AI 行为当代码来管</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html">本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</a></li></ul>
 </div>
 
 </main>

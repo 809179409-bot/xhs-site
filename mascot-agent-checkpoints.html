@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,48 +66,66 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</h1>
 <p class="meta">更新于 2026-12-22</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 13 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>AI 帮你改了三个文件，你只满意其中两块，想撤销第三块；或者改完一整天想全部回滚。星璃的检查点模块用写前基线和逐块撤销支持这两种后悔，同时严格避免覆盖用户后来的手改。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先存底再写：基线、变更块与指纹</a></li><li><a href="#sec-2">逐块撤销的前提：文件此后没再被改过</a></li><li><a href="#sec-3">整份回滚：跳过被用户改过的文件</a></li><li><a href="#sec-4">按会话分账：后台任务不串进当前会话</a></li><li><a href="#sec-5">上限与持久化：内存不能无限涨，但重启也不想全忘</a></li><li><a href="#sec-6">三个容易踩的坑</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-checkpoints_diagram.png" alt="AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先存底再写：基线、变更块与指纹</h2>
 <p>文件第一次被 AI 写入前，检查点模块会读取原内容作为基线，并用 SHA-1 记下指纹。文件本来不存在的，用 ABSENT 这个特殊值表示，和空文件严格区分——否则回滚时会把新建文件误当成“原本就是空的”。</p><p>每次写入还会按文件记录一条变更记录，保存改前、改后文本以及相对路径。逐块撤销和整份回滚都基于这两类数据：基线用于回到会话开始前，变更记录用于撤销某一次写入里的某一块。</p><p>检查点模块与 diff 模块共用同一套行级差异工具：撤销时按记录的改前、改后文本重新计算变更块，块级回退、单次写入回退与会话整份回滚是三个入口，但都先做“当前内容是否等于记录中的写入后文本”这道校验，再原子写回文件。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>逐块撤销的前提：文件此后没再被改过</h2>
 <p>逐块撤销听起来简单，难在定位。如果 AI 写完这块之后，用户或编辑器又改过文件，之前记录的偏移和上下文就失效了。代码里的处理很克制：比对记录中的“写入后文本”与文件当前内容，不一致就拒绝撤销，并提示改用整份回滚。</p><p>宁可拒绝也不猜着改，这是检查点模块的核心原则。撤销后还会同步更新基线指纹，让后续的整份回滚依然能正确判断文件是否被外部改过。每次撤销或回滚只处理 AI 写入过的文件，调用方会区分成功与跳过的文件及原因。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>整份回滚：跳过被用户改过的文件</h2>
 <p>整份回滚会把该会话里所有被 AI 动过的文件恢复到会话开始前。恢复前逐个读取当前内容，与记录的最后指纹比对：完全一致的才写回基线，不一致的跳过并在结果里标记 reason 为 modified。</p><p>大文件、读取失败、基线被淘汰的文件也会在结果里提前汇报原因，而不是默默跳过。用户能清楚看到哪些文件回滚成功、哪些被跳过，避免出现“以为回滚了其实没有”的错觉。</p>
 <ul><li>当前内容等于最后指纹：写回基线并计入完成</li><li>当前内容不一致：标记 modified 跳过，不覆盖手改</li><li>文件读不到：标记 unreadable-now 跳过</li><li>基线过大或被淘汰：提前列入 skipped，说明原因</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-4">
 <h2>按会话分账：后台任务不串进当前会话</h2>
 <p>后台任务跑在派活会话里时，用户可能正停在另一个会话上工作。如果检查点是一份全局账单，后台的改文件操作会出现在用户当前会话的撤销列表里，回滚也会串会话。</p><p>实现上每个会话一份账单，各自记录基线、变更、未知项和淘汰项。改动归属执行者所在会话，撤销与回滚也只影响该会话。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-5">
 <h2>上限与持久化：内存不能无限涨，但重启也不想全忘</h2>
 <p>基线默认常驻内存，但必须有上限：单会话最多 200 个基线文件、总计 32MB，按首次出现顺序淘汰最旧基线，只剩一个时保留它，否则整份回滚直接失效；会话档本身最多 20 个，按最近使用淘汰。</p><p>基线同时会以 JSON 形式写入检查点目录，写入采用临时文件加 rename 并带防抖，支持重启后恢复。也可以用环境变量关闭持久化。单文件超过 2MB 的不整读存底，只记元数据与流式哈希并明确标注不可整份回滚，避免一次大文件写入把内存和界面拖死。</p><p>持久化细节上，序列化只保存基线、变更记录、未知项等必要字段，保存采用防抖合并，并导出 flushAll 供退出前强制落盘；内部定时器调用 unref，避免调度器拖住进程退出。落盘路径同样使用临时文件加 rename。</p>
 
 <table><thead><tr><th>限制</th><th>数值</th><th>作用</th></tr></thead><tbody><tr><td>单会话基线数</td><td>200 个</td><td>防止长会话改过太多文件占满内存</td></tr><tr><td>单会话基线体积</td><td>32MB</td><td>按字节再做一道上限</td></tr><tr><td>活跃会话档</td><td>20 个</td><td>LRU 淘汰长时间不用的会话</td></tr><tr><td>单文件快照</td><td>2MB</td><td>超过则不整读存底，仅记录元数据与哈希</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-6">
 <h2>三个容易踩的坑</h2>
 <p>另外，检查点只保存被 AI 写入过的文件，不会给整个仓库拍快照。会话开始时没动过的文件不在回滚范围内，这既是体积上的取舍，也避免一次回滚把用户自己的大量修改一起带走。</p>
 <ul><li>读文件失败不能记成 null：null 表示文件不存在，回滚时会删文件，必须用单独的未知标记</li><li>大文件回滚能力要提前告知，不能等用户点了才失败</li><li>快照持久化要防抖并用原子写，否则频繁写文件反而造成新的损坏点</li></ul>
+
+
 
 </section>
 
@@ -106,9 +140,21 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a> — AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a> — 多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html">后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted</a> — 桌面 Agent 的后台任务队列设计：六种状态、FIFO 串行约束、幂等收尾、队列与终态裁剪，以及进程重启后把运行中任务如实标成 interrupted。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html">子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html">子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html">后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted</a></li></ul>
 </div>
 
 </main>

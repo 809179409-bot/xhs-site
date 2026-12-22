@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI | 云选笔记</title>
-<meta name="description" content="独立维护桌面 AI Agent，靠 89 个测试文件、944 个测试用例、黄金轨迹离线门禁、base 33 / core40 40 / hard10 10 共 83 个 bench 任务、三平台 CI 与夜间跑分兜底。拆解脚本分层、门禁设计取舍，以及改提示词和工具名时踩过的坑。">
+<meta name="description" content="独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。">
 <meta name="keywords" content="AI Agent,测试门禁,黄金轨迹,CI,回归测试,可维护性,个人开发者">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-eval-ci_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI">
-<meta property="og:description" content="独立维护桌面 AI Agent，靠 89 个测试文件、944 个测试用例、黄金轨迹离线门禁、base 33 / core40 40 / hard10 10 共 83 个 bench 任务、三平台 CI 与夜间跑分兜底。拆解脚本分层、门禁设计取舍，以及改提示词和工具名时踩过的坑。">
+<meta property="og:description" content="独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
 @media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,56 +66,31 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</h1>
 <p class="meta">更新于 2026-12-21</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 20 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>改提示词或工具名后，真正危险的是回归没有被发现：测试挂了但评测标准悄悄失效，或者离线门禁通过但真实模型能力下降。本文拆解星璃的四层检查：89 个测试文件、Node 22 下 944 个用例的测试套件；基于黄金轨迹、失败以退出码 1 收场的 eval:gate；base 33 / core40 40 / hard10 10 共 83 个任务的 bench 与夜间 core40 跑分；以及三平台 CI。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先分清脚本的分工：测试管行为，门禁管评测标准</a></li><li><a href="#sec-2">黄金轨迹门禁：改提示词和工具名时，标准最容易悄悄失效</a></li><li><a href="#sec-3">评测标准也要有测试：tests/eval-gate.test.js</a></li><li><a href="#sec-4">三平台 CI：不指望本地自觉，让检查自动发生</a></li><li><a href="#sec-5">可复用的经验：维护 Agent 的几个原则</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-eval-ci_diagram.png" alt="桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先分清脚本的分工：测试管行为，门禁管评测标准</h2>
 <p>package.json 里我把脚本拆成 check、test、verify、eval、eval:gate、eval:local、bench、bench:hard、bench:nightly、bench:table、bench:report 和 e2e。名字多不代表都要天天跑，真正的价值在分工：哪些检查“代码还能不能跑”，哪些检查“评测标准还是不是原来那套”。</p><p>其中 test 这条线最重：目前 89 个测试文件，Node 22 下 node --test 统计到 944 个用例，统一跑 npm test。它是唯一覆盖全部用例的入口，所以我把它当成改代码后的第一道检查。</p><p>eval:gate 是另一类东西：它不判断某个函数写得对不对，而是拿标好答案的黄金轨迹跑离线评测，只要任一条不达标，就以退出码 1 结束。这一步的作用是把“评测说没问题”从一句主观判断，变成随时可以复跑、而且会被执行流程拦住的结果。</p><p>eval/local 有三组用例：22 条 RAG 召回、10 条压缩信息保留、12 条引用准确性，另外提供 --dry 模式做离线快速检查。bench 共有 4 个套件、83 个任务：base 是原有 33 条固定任务；core40 由 30 条真实模块回归任务（real-*，15 个模块 × 2 条）和 10 条纯需求任务（feature-*）组成；hard10 是 10 条只给现象、不点名函数签名和文件位置的困难任务（npm run bench:hard）；all 则是 base + core40 + hard10 共 83 条。另有一条 core40 夜间套件（bench:nightly），用真实模型跑分并与历史基线做波动门禁。</p>
 <ul><li>test：89 个测试文件、944 个用例，Node 22 下 npm test，覆盖全部用例</li><li>eval:gate：按离线评测黄金轨迹，任一不达标就以退出码 1 失败</li><li>eval:local：22 条 RAG 召回、10 条压缩保留、12 条引用准确性，支持 --dry</li><li>bench：base 33、core40 40、hard10 10、all 83 个任务（四套件）</li><li>bench:nightly：core40 夜间真实模型跑分，--gate 与历史基线做波动门禁</li><li>verify = check + test；bench:table / bench:report / e2e 按需触发</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>黄金轨迹门禁：改提示词和工具名时，标准最容易悄悄失效</h2>
 <p>守卫规则、提示词、工具名这三样一改，评测标准就很容易悄悄失效。一个具体例子是：工具名加了前缀，但判定逻辑还按没有前缀的名字比较，评测就会给出错误信号，看起来全绿，实际上已经没有在对的东西上做判断。</p><p>hard10 的 10 个任务换了另一种出题方式：只给用户看到的现象和期望行为，不告诉函数名、签名和文件位置，模型必须自己读工作区源码和测试来定位。例如命令参数里的 $&amp;、$$、$1 被 JS 替换语法篡改，题目只描述现象；修复后还要用 run_tests 跑原有测试，证明没改坏旧能力。它更接近真实用户报 bug，和基础 33 题形成互补。</p><p>这种错最难发现，因为它不报错。因此我做了 eval/gate.js：把标好答案的黄金轨迹固定下来，每次离线跑一遍，任一条不达标就以退出码 1 结束。它的定位不是提高上限，而是保证下限不下降。</p><p>经验是：AI Agent 的迭代不是改提示词越多越好，关键是先有能复现的回归集。没有回归集，每次改提示词都只能靠记忆判断“好像比之前好”。</p>
 
 
-</section>
 
-<section>
-<h2>评测标准也要有测试：tests/eval-gate.test.js</h2>
-<p>门禁本身也是代码，也会被改坏。如果判定逻辑写错，门禁可能永远通过，而你会以为一切正常。所以我加了 tests/eval-gate.test.js，它会再跑一遍门禁。</p><p>这样做的效果是：改坏判定标准会直接失败。工具名前后缀不一致、比对字段写错、黄金轨迹读取路径改错，这些原本要等很久才会在真实运行里暴露的问题，现在在 npm test 阶段就会失败。</p><p>这是整个项目里我觉得最有用的一个设计：检查器必须被检查，否则它会变成最危险的环节。</p>
-
-<table><thead><tr><th>层次</th><th>覆盖什么</th><th>失败时的表现</th><th>什么时候跑</th></tr></thead><tbody><tr><td>test（944 用例）</td><td>行为与判定逻辑本身</td><td>npm test 失败</td><td>本地改完代码后</td></tr><tr><td>eval/gate.js 门禁</td><td>黄金轨迹上的离线评测是否达标</td><td>退出码 1</td><td>本地改提示词、工具名后</td></tr><tr><td>tests/eval-gate.test.js</td><td>门禁判定标准有没有被改坏</td><td>npm test 阶段直接失败</td><td>随 test 一起</td></tr><tr><td>eval:local --dry</td><td>RAG 召回/压缩保留/引用准确性的离线快速核验</td><td>按脚本结果反馈</td><td>CI 三平台都跑</td></tr><tr><td>三平台 CI</td><td>check、test、eval:local --dry 在 ubuntu / macos / windows 是否一致</td><td>相应 job 失败</td><td>提交后自动</td></tr><tr><td>bench / hard10 / 夜间 bench</td><td>base 33 + core40 40 + hard10 10，共 83 个任务；真实模型回归与基线波动</td><td>本地或夜间 gate 失败</td><td>本地按需 / 夜间 workflow</td></tr></tbody></table>
-</section>
-
-<section>
-<h2>三平台 CI：不指望本地自觉，让检查自动发生</h2>
-<p>.github/workflows/ci.yml 在 ubuntu、macos、windows 三个平台跑 check、test、eval:local --dry。桌面 Agent 的载体是桌面环境，差异不能只靠一台机器验证。</p><p>这三个平台只跑这三个脚本，没有把最重的门禁和 bench 塞进每次 CI。我的取舍是：CI 负责验证“跨平台还能装、能跑、基础用例不挂”，本地负责更重的门禁确认。真实模型跑分放到单独的 .github/workflows/nightly-bench.yml：北京时间凌晨 3 点跑 core40 × 1，并带 --gate 与 history 基线做波动门禁；没配 MASCOT_API_KEY 时自动跳过，不把外部波动变成每次 PR 的常态红灯。</p><p>整体上，离线门禁加多平台 CI 比人工点一遍更可靠：人工点一遍不会告诉你有没有漏掉某条黄金轨迹，也不会告诉你 Windows 上是不是同样通过。</p>
-
-
-</section>
-
-<section>
-<h2>可复用的经验：维护 Agent 的几个原则</h2>
-<p>维护 Agent 时，把复核动作尽量写成脚本，比依赖每次手动检查更稳定。</p><p>另一方面，不要让检查项无限膨胀。脚本多了以后，容易变成“跑得慢、懒得跑、最后不跑”。分工清楚、各管一类问题，比全塞在一个 verify 里更容易长期坚持。</p>
-<ul><li>先建能复现的回归集，再谈调整提示词</li><li>门禁必须用退出码表达失败，这样它才能自动拦住流程</li><li>任何判断标准都要有对应测试，尤其是门禁本身</li><li>判定用的字段和命名规则要固定下来（比如工具名是否带前缀），否则改名就会悄悄失效</li><li>CI 只跑最快的那几条，把重的检查留在本地，保证长期能跑下去</li></ul>
-
-</section>
-
-
-<section>
-<h2>实机截图</h2>
-
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-eval.png" alt="控制台评测页：最近一次子集评测 100% 通过、平均 85 分、耗时 66.4 秒，以及 30 次历史趋势" loading="lazy"><figcaption>控制台评测页：最近一次子集评测 100% 通过、平均 85 分、耗时 66.4 秒，以及 30 次历史趋势</figcaption></figure>
-
-</section>
-
-
-<section>
-<h2>关键代码</h2>
-
+<div class="codeblock">
 <h3>黄金轨迹门禁（eval/gate.js）</h3>
 <pre><code class="language-js">// 评测门禁：拿标好答案的黄金轨迹跑一遍离线评测，任一条不达标就以退出码 1 收场。
 //   node eval/gate.js       跑门禁（CI 用）
@@ -109,8 +100,41 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 const { analyzeTrace } = require(&#39;./index&#39;);
 const CASES = require(&#39;./fixtures&#39;);</code></pre>
 <p>有黄金轨迹兜底，才敢持续改 Agent 的护栏和提示词。</p>
+</div>
+
 
 </section>
+
+<section id="sec-3">
+<h2>评测标准也要有测试：tests/eval-gate.test.js</h2>
+<p>门禁本身也是代码，也会被改坏。如果判定逻辑写错，门禁可能永远通过，而你会以为一切正常。所以我加了 tests/eval-gate.test.js，它会再跑一遍门禁。</p><p>这样做的效果是：改坏判定标准会直接失败。工具名前后缀不一致、比对字段写错、黄金轨迹读取路径改错，这些原本要等很久才会在真实运行里暴露的问题，现在在 npm test 阶段就会失败。</p><p>这是整个项目里我觉得最有用的一个设计：检查器必须被检查，否则它会变成最危险的环节。</p>
+
+<table><thead><tr><th>层次</th><th>覆盖什么</th><th>失败时的表现</th><th>什么时候跑</th></tr></thead><tbody><tr><td>test（944 用例）</td><td>行为与判定逻辑本身</td><td>npm test 失败</td><td>本地改完代码后</td></tr><tr><td>eval/gate.js 门禁</td><td>黄金轨迹上的离线评测是否达标</td><td>退出码 1</td><td>本地改提示词、工具名后</td></tr><tr><td>tests/eval-gate.test.js</td><td>门禁判定标准有没有被改坏</td><td>npm test 阶段直接失败</td><td>随 test 一起</td></tr><tr><td>eval:local --dry</td><td>RAG 召回/压缩保留/引用准确性的离线快速核验</td><td>按脚本结果反馈</td><td>CI 三平台都跑</td></tr><tr><td>三平台 CI</td><td>check、test、eval:local --dry 在 ubuntu / macos / windows 是否一致</td><td>相应 job 失败</td><td>提交后自动</td></tr><tr><td>bench / hard10 / 夜间 bench</td><td>base 33 + core40 40 + hard10 10，共 83 个任务；真实模型回归与基线波动</td><td>本地或夜间 gate 失败</td><td>本地按需 / 夜间 workflow</td></tr></tbody></table>
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-eval.png" alt="控制台评测页：最近一次子集评测 100% 通过、平均 85 分、耗时 66.4 秒，以及 30 次历史趋势" loading="lazy"><figcaption>控制台评测页：最近一次子集评测 100% 通过、平均 85 分、耗时 66.4 秒，以及 30 次历史趋势</figcaption></figure>
+
+</section>
+
+<section id="sec-4">
+<h2>三平台 CI：不指望本地自觉，让检查自动发生</h2>
+<p>.github/workflows/ci.yml 在 ubuntu、macos、windows 三个平台跑 check、test、eval:local --dry。桌面 Agent 的载体是桌面环境，差异不能只靠一台机器验证。</p><p>这三个平台只跑这三个脚本，没有把最重的门禁和 bench 塞进每次 CI。我的取舍是：CI 负责验证“跨平台还能装、能跑、基础用例不挂”，本地负责更重的门禁确认。真实模型跑分放到单独的 .github/workflows/nightly-bench.yml：北京时间凌晨 3 点跑 core40 × 1，并带 --gate 与 history 基线做波动门禁；没配 MASCOT_API_KEY 时自动跳过，不把外部波动变成每次 PR 的常态红灯。</p><p>整体上，离线门禁加多平台 CI 比人工点一遍更可靠：人工点一遍不会告诉你有没有漏掉某条黄金轨迹，也不会告诉你 Windows 上是不是同样通过。</p>
+
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>可复用的经验：维护 Agent 的几个原则</h2>
+<p>维护 Agent 时，把复核动作尽量写成脚本，比依赖每次手动检查更稳定。</p><p>另一方面，不要让检查项无限膨胀。脚本多了以后，容易变成“跑得慢、懒得跑、最后不跑”。分工清楚、各管一类问题，比全塞在一个 verify 里更容易长期坚持。</p>
+<ul><li>先建能复现的回归集，再谈调整提示词</li><li>门禁必须用退出码表达失败，这样它才能自动拦住流程</li><li>任何判断标准都要有对应测试，尤其是门禁本身</li><li>判定用的字段和命名规则要固定下来（比如工具名是否带前缀），否则改名就会悄悄失效</li><li>CI 只跑最快的那几条，把重的检查留在本地，保证长期能跑下去</li></ul>
+
+
+
+</section>
+
+
 
 
 
@@ -121,14 +145,26 @@ const CASES = require(&#39;./fixtures&#39;);</code></pre>
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a> — 拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html">规则、提示词与自定义智能体：把 AI 行为当代码来管</a> — 把提示词、项目规则和子代理角色文件化：规则四种生效方式、提示词版本与 SHA-1 指纹校验、自定义智能体 frontmatter 与权限收窄。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a> — Agent 写文件的撤销机制：写前基线、逐块撤销要求文件未被改动、整份回滚跳过外部修改、按会话分账与内存上限淘汰。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html">规则、提示词与自定义智能体：把 AI 行为当代码来管</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html">桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html">本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI", "description": "独立维护桌面 AI Agent，靠 89 个测试文件、944 个测试用例、黄金轨迹离线门禁、base 33 / core40 40 / hard10 10 共 83 个 bench 任务、三平台 CI 与夜间跑分兜底。拆解脚本分层、门禁设计取舍，以及改提示词和工具名时踩过的坑。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-eval-ci_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不跑一遍 eval 就算，还要单独做 eval:gate？", "acceptedAnswer": {"@type": "Answer", "text": "eval 可以看结果，但没法拦住流程。eval:gate 拿标好答案的黄金轨迹跑离线评测，任一条不达标就以退出码 1 结束，所以一旦有检查没通过就一定会失败，不需要靠人看输出再决定要不要改。"}}, {"@type": "Question", "name": "为什么 tests/eval-gate.test.js 要再跑一遍门禁？不会拖慢测试吗？", "acceptedAnswer": {"@type": "Answer", "text": "门禁本身是代码，判定标准写错的话门禁可能永远通过，这比没有门禁更危险。再跑一遍门禁，能保证改坏判定标准时在 npm test 阶段直接失败。它和 944 个用例放在一起，属于我认为必要的成本。"}}, {"@type": "Question", "name": "三平台 CI 为什么只跑 check、test、eval:local --dry？", "acceptedAnswer": {"@type": "Answer", "text": "这是取舍。CI 的职责是验证在 ubuntu、macos、windows 上基础检查、行为测试和离线快速核验都能跑通，反馈要快；把全部检查都放上去会让每次提交都等很久。更重的门禁留在本地，真实模型跑分交给单独的 nightly-bench.yml，没密钥就跳过。"}}, {"@type": "Question", "name": "eval:local 的 --dry 模式有什么用？", "acceptedAnswer": {"@type": "Answer", "text": "它做离线快速检查。不依赖完整运行就能确认流程和评测标准没有明显异常，所以我把它放进了三平台 CI，日常不想跑完整检查时也先用它看一眼。"}}, {"@type": "Question", "name": "hard10 和原来的 33 个 bench 任务有什么区别？", "acceptedAnswer": {"@type": "Answer", "text": "原来的基础任务大多直接把契约和验收目标写清楚；hard10 只描述用户看到的现象与期望行为，不告诉函数名、签名和文件位置，模型要自己读源码和测试定位问题，修完还要跑原有测试证明没改坏旧能力。前者便于比较稳定能力，后者更接近真实 bug 报告。core40 则是另一档：30 条真实模块回归 + 10 条纯需求任务，共 40 条。"}}, {"@type": "Question", "name": "夜间 bench 为什么不放进每次 push 的 CI？", "acceptedAnswer": {"@type": "Answer", "text": "它要联网、花真实模型 token，外部波动容易把常规 CI 跑红。所以放到 nightly-bench.yml，定时或手动触发，带 --gate 与历史基线做波动门禁；没有配置 MASCOT_API_KEY 时整段跳过，不把没密钥的 fork 变成失败。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI", "description": "独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-eval-ci_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不跑一遍 eval 就算，还要单独做 eval:gate？", "acceptedAnswer": {"@type": "Answer", "text": "eval 可以看结果，但没法拦住流程。eval:gate 拿标好答案的黄金轨迹跑离线评测，任一条不达标就以退出码 1 结束，所以一旦有检查没通过就一定会失败，不需要靠人看输出再决定要不要改。"}}, {"@type": "Question", "name": "为什么 tests/eval-gate.test.js 要再跑一遍门禁？不会拖慢测试吗？", "acceptedAnswer": {"@type": "Answer", "text": "门禁本身是代码，判定标准写错的话门禁可能永远通过，这比没有门禁更危险。再跑一遍门禁，能保证改坏判定标准时在 npm test 阶段直接失败。它和 944 个用例放在一起，属于我认为必要的成本。"}}, {"@type": "Question", "name": "三平台 CI 为什么只跑 check、test、eval:local --dry？", "acceptedAnswer": {"@type": "Answer", "text": "这是取舍。CI 的职责是验证在 ubuntu、macos、windows 上基础检查、行为测试和离线快速核验都能跑通，反馈要快；把全部检查都放上去会让每次提交都等很久。更重的门禁留在本地，真实模型跑分交给单独的 nightly-bench.yml，没密钥就跳过。"}}, {"@type": "Question", "name": "eval:local 的 --dry 模式有什么用？", "acceptedAnswer": {"@type": "Answer", "text": "它做离线快速检查。不依赖完整运行就能确认流程和评测标准没有明显异常，所以我把它放进了三平台 CI，日常不想跑完整检查时也先用它看一眼。"}}, {"@type": "Question", "name": "hard10 和原来的 33 个 bench 任务有什么区别？", "acceptedAnswer": {"@type": "Answer", "text": "原来的基础任务大多直接把契约和验收目标写清楚；hard10 只描述用户看到的现象与期望行为，不告诉函数名、签名和文件位置，模型要自己读源码和测试定位问题，修完还要跑原有测试证明没改坏旧能力。前者便于比较稳定能力，后者更接近真实 bug 报告。core40 则是另一档：30 条真实模块回归 + 10 条纯需求任务，共 40 条。"}}, {"@type": "Question", "name": "夜间 bench 为什么不放进每次 push 的 CI？", "acceptedAnswer": {"@type": "Answer", "text": "它要联网、花真实模型 token，外部波动容易把常规 CI 跑红。所以放到 nightly-bench.yml，定时或手动触发，带 --gate 与历史基线做波动门禁；没有配置 MASCOT_API_KEY 时整段跳过，不把没密钥的 fork 变成失败。"}}]}]}</script>
 </body>
 </html>

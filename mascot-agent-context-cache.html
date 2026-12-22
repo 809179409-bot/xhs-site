@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,56 +66,31 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</h1>
 <p class="meta">更新于 2026-12-21</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 4 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>上下文窗口和 token 账单是本地 Agent 绕不开的约束。我先后踩了两个坑：窗口一滑，缓存全废；工具结果一多，上下文就爆。本文把 compaction.js 的改动、工具结果的回取式压缩，以及 30 个有记录日的真实 token 数据摊开讲清楚。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先踩的坑：滑动窗口让前缀缓存整段失效</a></li><li><a href="#sec-2">重写 compaction.js：按预算累计，整批前移</a></li><li><a href="#sec-3">工具结果太多：压缩成可回取的短桩</a></li><li><a href="#sec-4">30 个有记录日：82.47% 命中率</a></li><li><a href="#sec-5">配套：记忆、断点和落盘</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-context-cache_diagram.png" alt="Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先踩的坑：滑动窗口让前缀缓存整段失效</h2>
 <p>最早的实现很自然，历史消息用 slice(-N) 取最近 N 条。代码一行，逻辑直观，单看上下文管理没问题。</p><p>问题出在前缀缓存上：缓存从第 0 个 token 开始逐位比对，只要第一格变了，后面整段历史全部视为失效。而 slice(-N) 的窗口起点每聊一句就往前滑一格，等于每一轮都把整段历史的开头换掉。</p><p>结果就是每轮都要重新付一遍历史的钱。那段时间实测命中率一度只有 49%，等于一半多的 prompt 白花。</p><p>这件事的关键不是窗口大小调得对不对，而是窗口的起点会不会变。缓存只认前缀，任何靠近开头的小改动都会被放大成整段失效。</p>
 
 <table><thead><tr><th>对比项</th><th>slice(-N) 滑动窗口</th><th>从最新往回累计 + 整批前移</th></tr></thead><tbody><tr><td>窗口起点</td><td>每轮前移一格</td><td>按批前移，对齐 8 的整数倍后连续 8 轮不动</td></tr><tr><td>前缀缓存失效范围</td><td>第一格一变，后面整段历史全失效</td><td>每轮只有新追加的一句未命中</td></tr><tr><td>实测命中率</td><td>一度只有 49%</td><td>30 天整体 82.47%</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>重写 compaction.js：按预算累计，整批前移</h2>
 <p>改法的核心是把“取最近 N 条”换成“从最新往回累计，装到预算为止”。</p><p>HISTORY_TOKENS = 240000 是发给模型的历史 token 预算，累计超出就整批前移，而不是每次只挪一条。HISTORY_MSGS_MAX = 60 条是硬上限，防止条数失控。</p><p>单条工具结果回喂时还有一道闸：MAX_TOOL_RESULT = 12000 字符，超过就先截。这道闸决定了最坏情况下单条消息能有多大。</p><p>另一个容易被忽略的细节是前移的粒度：cut 要对齐到 8 的整数倍。对齐之后 cut 在连续 8 轮里保持不变，这 8 轮里每轮只有新追加的一句是未命中，其余都能吃到缓存。</p>
 <ul><li>预算优先：先定 HISTORY_TOKENS，再决定保留多少历史</li><li>条数兜底：HISTORY_MSGS_MAX 作为硬上限，避免短消息堆满上下文</li><li>单条限幅：工具结果超过 MAX_TOOL_RESULT 先截断再回喂</li><li>批量前移：超预算时整批挪，不做逐条滑动</li><li>起点对齐：cut 对齐到 8 的整数倍，让前缀在多轮内保持稳定</li></ul>
 
-</section>
 
-<section>
-<h2>工具结果太多：压缩成可回取的短桩</h2>
-<p>预算和上限只能保证不超，保证不了信息不丢。真实任务里，一条 grep 结果或者一个文件读取，很容易占掉大量字符，而其中真正被后续推理用到的往往只有一小部分。</p><p>toolbudget.js 和 toolcache.js 做的是同一件事的两面：请求偏大时，把旧轮次的工具结果压缩成短桩，短桩里保留可回取的引用；真的需要那段原文时再取回来。</p><p>这样既不爆上下文，也不丢关键信息。短桩本身也是稳定的短文本，对前缀缓存比原始大块内容更友好。</p><p>我的经验是压缩要按“旧轮次”做，而不是按“当前轮”做。当前轮的工具结果还在被推理，动它会直接影响正确性；旧轮次的结果大概率只是备查。</p>
-<ul><li>先看请求是否偏大，再决定是否触发压缩</li><li>压缩对象是旧轮次的工具结果，不碰当前轮</li><li>压缩后留下可回取的短桩，而不是直接丢弃</li><li>需要原文时再取回，取回动作要显式</li><li>单条结果在回喂前先按 MAX_TOOL_RESULT 截断</li></ul>
-
-</section>
-
-<section>
-<h2>30 个有记录日：82.47% 命中率</h2>
-<p>数据来自 token_stats.json：自然日跨度 2026-09-29 至 2026-12-16，其中共有 30 个有记录日。</p><p>这 30 个有记录日里一共 1175 次请求，prompt 10,719,034 tokens，completion 466,777 tokens。其中 cacheHit 8,840,320，cacheMiss 1,878,714，命中率 82.47%。</p><p>对比改造前一度的 49%，命中率提升与“cut 不乱动”的稳定前缀设计有关；但同期还改过预算和模型，没有做严格对照，不能把全部差异归因到某一个常量。</p><p>需要说明的是，这个数字是自用场景下的结果：会话长度、工具调用密度都带有我自己的使用习惯，换一种任务分布不一定复现。</p><p>另外，prompt 总量远大于 completion，说明这类本地 Agent 的成本主要压在前缀上，前缀命中率是一个值得持续关注的指标。</p>
-<ul><li>统计口径：30 个有记录日、1175 次请求，来自 token_stats.json</li><li>cacheHit 8,840,320 / cacheMiss 1,878,714</li><li>命中率 82.47%，与改造前的 49% 对比</li><li>优化点是窗口起点稳定性，不是窗口长度</li><li>同期还改过模型与预算，提升不能全部归因到单一常量</li></ul>
-
-</section>
-
-<section>
-<h2>配套：记忆、断点和落盘</h2>
-<p>上下文管理不是孤立的。一边压缩，一边还得保证压缩之后能接上。</p><p>memory/index.js 是三层记忆，按会话分片，避免一个全局记忆库把无关内容带进 prompt。</p><p>turnstate.js 保存断点，配合压缩后回取短桩，能把中断的轮次接回去。store/sessions.js 负责原子落盘，避免写到一半崩了导致会话损坏。checkpoints.js 提供内存快照，支持逐块撤销。</p><p>这几块拼起来，才敢把旧轮次的工具结果压成短桩——因为原文和状态都还找得回来。</p>
-<ul><li>memory/index.js：三层记忆，按会话分片</li><li>turnstate.js：保存断点</li><li>store/sessions.js：原子落盘</li><li>checkpoints.js：内存快照，支持逐块撤销</li></ul>
-
-</section>
-
-
-<section>
-<h2>实机截图</h2>
-
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-usage.png" alt="控制台「用量 · 模型」页（隔离演示环境数据，和正文 30 个有记录日的累计口径不同）：本次演示会话 14 次请求、输入 15.1 万 tokens、缓存命中率 80%" loading="lazy"><figcaption>控制台「用量 · 模型」页（隔离演示环境数据，和正文 30 个有记录日的累计口径不同）：本次演示会话 14 次请求、输入 15.1 万 tokens、缓存命中率 80%</figcaption></figure>
-
-</section>
-
-
-<section>
-<h2>关键代码</h2>
-
+<div class="codeblock">
 <h3>历史预算与整批前移（agent/compaction.js）</h3>
 <pre><code class="language-js">const HISTORY_TOKENS = 240000; // 发给模型的历史 token 预算
 const HISTORY_MSGS_MAX = 60;  // 条数硬上限
@@ -108,8 +99,41 @@ const MAX_TOOL_RESULT = 12000; // 单条工具结果回喂上限（字符）
 // 整批前移是为了前缀缓存：原来 slice(-N) 每聊一句窗口就滑一格，
 // 对齐到 8 的整数倍后，cut 连续 8 轮不动。</code></pre>
 <p>省 token 的关键往往不是少发，而是让发出去的前缀尽量保持不变。</p>
+</div>
+
 
 </section>
+
+<section id="sec-3">
+<h2>工具结果太多：压缩成可回取的短桩</h2>
+<p>预算和上限只能保证不超，保证不了信息不丢。真实任务里，一条 grep 结果或者一个文件读取，很容易占掉大量字符，而其中真正被后续推理用到的往往只有一小部分。</p><p>toolbudget.js 和 toolcache.js 做的是同一件事的两面：请求偏大时，把旧轮次的工具结果压缩成短桩，短桩里保留可回取的引用；真的需要那段原文时再取回来。</p><p>这样既不爆上下文，也不丢关键信息。短桩本身也是稳定的短文本，对前缀缓存比原始大块内容更友好。</p><p>我的经验是压缩要按“旧轮次”做，而不是按“当前轮”做。当前轮的工具结果还在被推理，动它会直接影响正确性；旧轮次的结果大概率只是备查。</p>
+<ul><li>先看请求是否偏大，再决定是否触发压缩</li><li>压缩对象是旧轮次的工具结果，不碰当前轮</li><li>压缩后留下可回取的短桩，而不是直接丢弃</li><li>需要原文时再取回，取回动作要显式</li><li>单条结果在回喂前先按 MAX_TOOL_RESULT 截断</li></ul>
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>30 个有记录日：82.47% 命中率</h2>
+<p>数据来自 token_stats.json：自然日跨度 2026-09-29 至 2026-12-16，其中共有 30 个有记录日。</p><p>这 30 个有记录日里一共 1175 次请求，prompt 10,719,034 tokens，completion 466,777 tokens。其中 cacheHit 8,840,320，cacheMiss 1,878,714，命中率 82.47%。</p><p>对比改造前一度的 49%，命中率提升与“cut 不乱动”的稳定前缀设计有关；但同期还改过预算和模型，没有做严格对照，不能把全部差异归因到某一个常量。</p><p>需要说明的是，这个数字是自用场景下的结果：会话长度、工具调用密度都带有我自己的使用习惯，换一种任务分布不一定复现。</p><p>另外，prompt 总量远大于 completion，说明这类本地 Agent 的成本主要压在前缀上，前缀命中率是一个值得持续关注的指标。</p>
+<ul><li>统计口径：30 个有记录日、1175 次请求，来自 token_stats.json</li><li>cacheHit 8,840,320 / cacheMiss 1,878,714</li><li>命中率 82.47%，与改造前的 49% 对比</li><li>优化点是窗口起点稳定性，不是窗口长度</li><li>同期还改过模型与预算，提升不能全部归因到单一常量</li></ul>
+
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-usage.png" alt="控制台「用量 · 模型」页（隔离演示环境数据，和正文 30 个有记录日的累计口径不同）：本次演示会话 14 次请求、输入 15.1 万 tokens、缓存命中率 80%" loading="lazy"><figcaption>控制台「用量 · 模型」页（隔离演示环境数据，和正文 30 个有记录日的累计口径不同）：本次演示会话 14 次请求、输入 15.1 万 tokens、缓存命中率 80%</figcaption></figure>
+
+</section>
+
+<section id="sec-5">
+<h2>配套：记忆、断点和落盘</h2>
+<p>上下文管理不是孤立的。一边压缩，一边还得保证压缩之后能接上。</p><p>memory/index.js 是三层记忆，按会话分片，避免一个全局记忆库把无关内容带进 prompt。</p><p>turnstate.js 保存断点，配合压缩后回取短桩，能把中断的轮次接回去。store/sessions.js 负责原子落盘，避免写到一半崩了导致会话损坏。checkpoints.js 提供内存快照，支持逐块撤销。</p><p>这几块拼起来，才敢把旧轮次的工具结果压成短桩——因为原文和状态都还找得回来。</p>
+<ul><li>memory/index.js：三层记忆，按会话分片</li><li>turnstate.js：保存断点</li><li>store/sessions.js：原子落盘</li><li>checkpoints.js：内存快照，支持逐块撤销</li></ul>
+
+
+
+</section>
+
+
 
 
 
@@ -120,9 +144,21 @@ const MAX_TOOL_RESULT = 12000; // 单条工具结果回喂上限（字符）
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a> — 拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-budget.html">长工具结果别把上下文撑爆：头尾保留、hash 回取与配对保护</a> — Agent 工具结果的上下文治理：micro-compact 短桩与 recall 回取、硬预算下的头尾保留、多模态 token 估算、tool_call 配对保护与落盘失败退化。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-memory-tiers.html">长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期</a> — 桌面 Agent 的长期记忆怎么不变成垃圾场：按会话分片、事实/状态/推测三层分级、查询相关的 2200 字注入预算、相似合并与过期归档。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html">本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html">本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a></li></ul>
 </div>
 
 </main>

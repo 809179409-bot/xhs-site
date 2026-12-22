@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,62 +66,82 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>云服务器系统盘买40G还是100G？够不够用一次算清</h1>
 <p class="meta">更新于 2026-12-21</p>
+
 <p>系统盘是云服务器选型里较容易被随手确定的一项：默认 40G 看着够用，但装完 Docker、拉几个镜像、日志跑几天就可能提示磁盘不足；直接选 100G 又担心多花费用，而且日后想缩回小容量基本做不到。下面不谈手感，只算容量账：把系统盘里的占用拆成基线、增长量和安全余量三部分，再用三组典型场景验证，最后给出挂数据盘的触发信号、清理清单和下单前核查项，照着逐条判断即可。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">把「够不够」拆成三个可以量出来的数</a></li><li><a href="#sec-2">40G 与 100G 的六个差别逐项对账</a></li><li><a href="#sec-3">三组场景算例：从个人博客到单机数据库</a></li><li><a href="#sec-4">起点买大了，后面为什么反而不灵活</a></li><li><a href="#sec-5">把 40G 用在刀刃上：目录分工与清理清单</a></li><li><a href="#sec-6">出现这些信号，就该挂数据盘了</a></li><li><a href="#sec-7">下单前与上线后的核查表</a></li><li><a href="#sec-8">已经收到磁盘告警时，处理顺序比命令更重要</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/server-disk-size_diagram.png" alt="云服务器系统盘买40G还是100G？够不够用一次算清 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>把「够不够」拆成三个可以量出来的数</h2>
 <p>判断系统盘够不够，很多人靠开机后看一眼 df -h，看到还剩二十几个 G 就放心了。这个直觉漏掉了两件事：一是会持续增长的部分，比如日志、包缓存和镜像层；二是写满之后的代价，服务写不进日志、数据库拒绝写入，极端情况下连 SSH 登录都会变得困难。把这两件事摆到台面上，比单纯比较 40G 和 100G 两个数字更有意义。</p><p>一个可复用的估算式是：系统盘需求 = 基线占用 + 增长速度 × 预计运行月数 + 安全余量。基线占用指操作系统、运行时和依赖装完之后的实际值，用 df -h 看已用空间即可；增长速度用 du -sh 对日志、缓存等目录连续观察三到五天取日均；安全余量按基线占用的 20% 或至少 5G 计，给内核更新、临时打包和一次误操作留出缓冲。</p><p>三个参数里，容易被低估的是增长速度。一份日均 50MB 的应用日志，一个月就是 1.5G，半年接近 9G，而它在装机当天看起来几乎是零。所以下单前值得直接问自己一句：这个盘上的东西，哪些会随时间变大？把会变大的部分挪走或加上限，剩下的才是真正需要买容量的部分。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>40G 与 100G 的六个差别逐项对账</h2>
 <p>下面的对比沿用容量账本的思路，把两种起点放在同一张表里看。表中的 8–15G 是操作系统加基础环境的常见占用区间，不同发行版、是否预装额外组件都会有出入，属于量级估算，不是精确值。</p><p>表里值得重点看的是后两行。容量是少数「改大相对容易、改小很难」的资源：多数云厂商支持在线扩容系统盘，但通常只能扩不能缩。起点选 100G，相当于提前放弃了「用多少买多少」的余地；起点选 40G，后续发现不够时还留着一条向上扩的路径。</p><p>另一层差别体现在故障处理。系统盘里只有系统和环境时，坏机重装是纯体力活，恢复时间可控；数据也混在系统盘里，重装前必须先想办法把数据导出来，而这一步往往发生在磁盘写满、机器卡顿的状态下，难度会成倍上升。</p>
 
 <table><thead><tr><th>对比项</th><th>系统盘 40G</th><th>系统盘 100G</th></tr></thead><tbody><tr><td>可用空间</td><td>系统与基础环境通常占 8–15G，剩下 25G 左右可自由使用</td><td>剩下 85G 左右，短期基本不会碰到容量告警</td></tr><tr><td>典型用途</td><td>博客、API 服务、反向代理、定时脚本、个人小工具</td><td>单机数据库、多镜像 Docker 环境、编译构建、自建 Git/网盘</td></tr><tr><td>快照与备份</td><td>快照体积小、恢复快，备份占用小</td><td>快照体积大，全盘备份耗时和占用都更高</td></tr><tr><td>扩容弹性</td><td>多数厂商支持在线扩容，但通常只能扩不能缩</td><td>起点大，日后想缩回 40G 基本做不到</td></tr><tr><td>故障与重装</td><td>系统盘里没有独有数据，重装几乎无心理负担</td><td>数据与系统耦合，重装前必须先备份</td></tr><tr><td>费用</td><td>容量小、总支出低</td><td>同类型云盘总费用更高，具体单价与计费方式以官网文档为准</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>三组场景算例：从个人博客到单机数据库</h2>
 <p>把估算式代入三种常见配置，数字会直观很多。下表是量级估算，取的是常见发行版、常见运行时和常规日志量下的区间，实际值以你自己机器上 du 与 df 的输出为准；如果你的镜像数量或日志量明显更高，按比例放大即可。</p><p>结论里值得注意的是场景 B：它并不是「40G 装不下」，而是「40G 装得下，但第一天就要开始管」。日志和镜像都属于不回头的增量，如果不在上线当天设置 max-size、max-file 和 logrotate，两三个月后就会从 20G 涨到 35G，届时再清理往往要在服务运行中操作，风险更高。</p><p>场景 C 的思路完全不同。数据库数据文件会持续增长，且体量与业务绑定，把这类文件放在系统盘，等于让一个不可控的变量去挤占系统可写的空间。此时无论系统盘买多大，这块数据都应该独立出去，系统盘保持小而可控。</p>
 
 <table><thead><tr><th>占用项</th><th>场景 A：个人博客 + 反向代理</th><th>场景 B：容器化 API 服务</th><th>场景 C：单机数据库 + 频繁构建</th></tr></thead><tbody><tr><td>操作系统（装完）</td><td>2–5G</td><td>2–5G</td><td>2–5G</td></tr><tr><td>运行环境与依赖</td><td>1–2G</td><td>1–3G</td><td>2–4G</td></tr><tr><td>Docker 镜像与构建缓存</td><td>0</td><td>8–12G</td><td>10–20G</td></tr><tr><td>应用日志（未轮转，半年）</td><td>1–2G</td><td>3–6G</td><td>6–12G</td></tr><tr><td>数据库数据文件</td><td>0</td><td>0（建议放数据盘）</td><td>20G 以上且持续增长</td></tr><tr><td>安全余量</td><td>5G</td><td>5G</td><td>5–10G</td></tr><tr><td>合计估算</td><td>10–16G</td><td>20–32G，且随运行时间上涨</td><td>45G 以上，且看不到上限</td></tr><tr><td>适配结论</td><td>40G 宽裕</td><td>40G 偏紧，需先设日志上限或加数据盘</td><td>40G 不够，系统盘 + 数据盘组合</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-4">
 <h2>起点买大了，后面为什么反而不灵活</h2>
 <p>很多人以为在云控制台上点一下扩容就结束了，实际还要在实例内做两步：先用 growpart 扩展分区，再用 resize2fs（ext4）或 xfs_growfs（xfs）扩展文件系统。跳过这一步，df -h 看到的容量不会变。这个动作方向不可逆：扩上去容易，缩回来通常不被支持，所以起点越大，后续调整的自由度越小。</p><p>快照是另一笔容易被忽略的隐性成本。快照按容量计费，全盘备份的耗时与占用随盘大小一起增长。40G 的系统盘做一次全盘快照，体积和 100G 不在一个量级；如果你的策略是每天做一次系统盘快照，起点选大只会让这份固定开支变大，而其中真正每天变化的内容，往往只有几 G 的配置和代码。</p><p>还有一条下单前值得翻文档确认的规则：在线扩容是否需要重启、单块盘的容量上限是多少、扩容期间是否影响快照链。这些条款写在各家的云盘文档里，不同规格、不同云盘类型可能有差异，事先确认比事后排查要省事得多。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-5">
 <h2>把 40G 用在刀刃上：目录分工与清理清单</h2>
 <p>选了 40G 也不意味着要过紧日子。下面这些操作在多数 Linux 实例上都能直接做，目的是把系统盘锁定在「系统 + 环境 + 代码」这一层，让它不随运行时间慢慢膨胀。动手前建议先做一次快照，涉及删除的命令先确认路径再执行。</p>
 <ul><li>定位占用：du -xh --max-depth=1 / 从根目录逐层向下看，辅助工具可用 ncdu 交互式浏览</li><li>包管理缓存：apt-get clean、yum clean all；语言侧清理 pip cache purge、npm cache clean --force</li><li>日志轮转：在 logrotate 中配置 daily、rotate 7、compress 和 maxsize，避免单文件无限增长</li><li>容器日志上限：daemon.json 里用 json-file 驱动，设置 log-opts 的 max-size=10m、max-file=3</li><li>镜像与构建缓存：用 docker system df 看占用构成，按需执行 image prune、builder prune</li><li>系统日志：journalctl --vacuum-size=200M 或 --vacuum-time=7d 控制体积</li><li>旧内核与无用包：apt autoremove、yum autoremove，操作时注意保留当前运行内核</li><li>临时目录与核心转储：确认 /tmp 的使用方式，必要时限制 core dump 的写入位置和大小</li><li>Docker 数据目录迁移：改动 data-root 前先停服务、迁完校验再启动</li><li>把清理写成定时任务：用 cron 或 systemd timer 定期执行，别依赖记忆手动清理</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-6">
 <h2>出现这些信号，就该挂数据盘了</h2>
 <p>数据盘的作用不是单纯加容量，而是把「数据的生命周期」和「实例的生命周期」拆开。下面任意一条成立，就不要再纠结系统盘买 40G 还是 100G，直接给它配一块独立数据盘，把变量隔离出去。</p>
 <ul><li>数据需要独立于系统存活：重装、换系统、迁移实例时不想丢数据</li><li>系统盘使用率长期高于 70–80%，或已经收到过磁盘告警</li><li>需要对数据单独做更频繁的快照策略，与系统盘节奏分开</li><li>预计容量会持续增长，而系统盘只能扩不能缩，不利于回退和成本控制</li><li>需要做 IO 分离：数据库数据文件、日志文件、备份包分开放置</li><li>多站点或多环境部署，希望数据盘能卸载后挂载到另一台实例</li><li>有明确的迁移计划，希望「换机器只迁一块盘」而不是整机克隆</li><li>多人协作场景下，需要按盘划分权限和生命周期</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-7">
 <h2>下单前与上线后的核查表</h2>
 <p>下表把前面几节的判断点压缩成可勾选的动作。其中「怎么确认」一列不需要额外工具，控制台页面加上几条常规命令就能验证；「通过标准」是可观察的结果，而不是主观感受。</p>
 
 <table><thead><tr><th>核查项</th><th>怎么确认</th><th>通过标准</th></tr></thead><tbody><tr><td>系统盘是否支持在线扩容</td><td>查云盘文档与实例规格说明</td><td>明确是否需重启、容量上限是多少</td></tr><tr><td>快照是否计费、是否有额度</td><td>控制台快照页与计费说明</td><td>知道一次全盘快照的大致量级</td></tr><tr><td>数据盘挂载能否持久</td><td>写入 /etc/fstab 后执行 mount -a 并重启验证</td><td>重启后挂载点仍然存在</td></tr><tr><td>日志轮转是否生效</td><td>logrotate -d 干跑一次配置</td><td>无语法错误，保留份数与体积上限明确</td></tr><tr><td>容器日志上限是否生效</td><td>docker inspect 查看 HostConfig.LogConfig</td><td>max-size 与 max-file 已写入</td></tr><tr><td>磁盘告警是否配置</td><td>在监控页面设置使用率阈值</td><td>阈值建议 80%，且有可用的通知渠道</td></tr><tr><td>扩容后是否扩了文件系统</td><td>依次执行 growpart 与 resize2fs、xfs_growfs</td><td>df -h 显示的新容量与购买容量一致</td></tr><tr><td>目录分工是否落地</td><td>检查上传文件、数据库、备份包的实际路径</td><td>全部指向数据盘而非系统盘</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-8">
 <h2>已经收到磁盘告警时，处理顺序比命令更重要</h2>
 <p>真收到告警时，很多人第一反应是扩容，但扩容只是解决长期容量，不解决「谁在涨」。建议的顺序是先止损、再定位、最后扩容：先让服务能继续写，再搞清楚增长来源，最后决定加盘还是加容量。顺序反了，可能扩完没几天又满，还掩盖了根因。</p><p>定位阶段最容易踩的坑是只看容量不看 inode。小文件极多的目录（例如大量会话文件或缓存碎片）会把 inode 耗尽，此时 df -h 显示还有空间，但新建文件依然失败，需要配合 df -i 一起看。确认是 inode 问题后，处理方式就不是扩容，而是清理那些小文件并调整生成策略。</p>
 <ul><li>第一步：df -h 与 df -i 分别看容量占用和 inode 占用</li><li>第二步：du -xh --max-depth=1 /var 逐层定位增长来源</li><li>第三步：优先清理可再生的内容，如包缓存、旧镜像、已轮转日志</li><li>第四步：把可迁移的大目录（备份包、导出文件）挪到数据盘或对象存储</li><li>第五步：确认长期需求后再扩容云盘，并在实例内执行 growpart 与 resize2fs、xfs_growfs</li><li>第六步：补齐日志轮转与 80% 阈值告警，避免同样的告警再来一次</li></ul>
+
+
 
 </section>
 
@@ -122,9 +158,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
 
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问？日访问量估算公式与瓶颈分析（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/hongkong-vs-mainland-server.html">香港服务器和国内地域怎么选？备案、延迟与访问速度对比（2026）</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/lighthouse-image-choice.html">轻量应用服务器镜像怎么选？WordPress、宝塔、Docker 对比（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/oss-vs-server-bandwidth.html">图片站用服务器带宽还是OSS？成本与架构怎么选（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/miniprogram-backend-server.html">小程序后端服务器怎么选？配置、域名、HTTPS 全流程避坑</a></li><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a></li></ul>
 </div>
 
 </main>

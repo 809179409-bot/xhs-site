@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,63 +66,31 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>规则、提示词与自定义智能体：把 AI 行为当代码来管</h1>
 <p class="meta">更新于 2026-12-22</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 19 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>提示词散落在代码各处、项目规范靠每次对话重复交代、子代理永远只会一句话回答——这些问题都可以用“文件化”解决。星璃把规则、提示词和自定义智能体都做成 Markdown 或结构化条目，像管理代码一样校验它们。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四种规则生效方式：不是所有规则都该常驻</a></li><li><a href="#sec-2">提示词登记册：每条有 ID、版本与指纹</a></li><li><a href="#sec-3">自定义智能体：一个 Markdown 文件就是一个角色</a></li><li><a href="#sec-4">tools 与 dirs：在提示词之外收窄权限</a></li><li><a href="#sec-5">在控制台里一起管理</a></li><li><a href="#sec-6">局限与维护建议</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-rules-prompts_diagram.png" alt="规则、提示词与自定义智能体：把 AI 行为当代码来管 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>四种规则生效方式：不是所有规则都该常驻</h2>
 <p>项目规则放在 rules 目录的 Markdown 文件里，frontmatter 决定生效方式。alwaysApply 为 true 的规则始终拼进 system prompt；globs 写 *.js 或 src/**/*.ts 的规则，只有本轮读到或提到匹配文件时才注入；description 规则按与用户这句话的关键词相关度打分；手动规则则要用户在消息里写 #Rule.名称 才加载。</p><p>这样分层的核心考虑是前缀缓存和 token：alwaysApply 内容稳定，放在系统提示词前部不破坏缓存；随对话变化的部分走末尾易变区，避免每轮改一个字就让整段历史缓存失效。</p>
 
 <table><thead><tr><th>生效方式</th><th>触发条件</th><th>适合放什么</th></tr></thead><tbody><tr><td>alwaysApply</td><td>始终拼进 system prompt</td><td>全局风格、固定约束</td></tr><tr><td>globs</td><td>本轮涉及的文件匹配通配符</td><td>某类文件的写法约定</td></tr><tr><td>description</td><td>描述与用户消息相关时自动带上</td><td>特定主题的补充知识</td></tr><tr><td>manual</td><td>消息里写 #Rule.名称</td><td>低频且需要显式调用的规则</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>提示词登记册：每条有 ID、版本与指纹</h2>
 <p>所有系统提示词、模式提示词、回喂提示词统一从 prompts 入口取，按 system、hints、quick、assist、auto-card、compaction、proactive 等文件分组导出。每条必须有 id、name、version、updatedAt、description，缺任何一个字段在模块加载时就会抛错，把问题挡在启动阶段。</p><p>version 必须是大于等于 1 的数字；id 与 name 不允许重复；条目要么提供 text 字符串，要么提供 render 函数。调用方按原常量名解构使用，不感知迁移。另有一个 12 位 SHA-1 内容指纹，方便比对提示词是否被悄悄改动。</p>
 
 
-</section>
 
-<section>
-<h2>自定义智能体：一个 Markdown 文件就是一个角色</h2>
-<p>agents 目录下的 Markdown 文件定义自定义子代理。frontmatter 支持 name、description、prompt、role、tools、dirs 等字段，其中 role 取 default、research、plan、critic 四种之一，不写按 default 处理；正文就是该智能体的系统提示词。</p><p>派活时在 spawn_subagent 参数里写 agent 名字就能选中对应角色，让“专业的智能体干专业的事”。列表类字段解析很宽容，写成逗号分隔、空格分隔或 JSON 数组都能识别。数字配额如果是 0 或非数字，一律当作没设上限，避免手写错一个值把子代理锁死。</p>
-
-
-</section>
-
-<section>
-<h2>tools 与 dirs：在提示词之外收窄权限</h2>
-<p>自定义智能体的 tools 和 dirs 是权限声明，不是建议。子代理默认拿到的是一套只读工具集，tools 可以进一步按名字收窄；dirs 限定它能读取的目录，支持相对项目根的路径，也接受绝对路径，越界的调用在执行前就会被拦下。</p><p>把权限写进角色文件，比在提示词里反复强调“不要看别的目录”可靠得多。一个负责审稿的 critic 角色即使想读配置文件，也会被目录边界挡住。</p>
-
-
-</section>
-
-<section>
-<h2>在控制台里一起管理</h2>
-<p>控制台的“扩展 · 生态”页把项目规则、斜杠命令、子智能体、生命周期钩子和权限清单放在同一屏，每个块都可以新建、打开目录或查看空态说明。截图来自隔离演示环境，几个块都还没有配置内容，展示的是引导态。</p>
-
-
-</section>
-
-<section>
-<h2>局限与维护建议</h2>
-
-<ul><li>规则按 frontmatter 解析，不支持复杂嵌套结构</li><li>description 规则靠关键词打分，语义相近但用词不同的提问可能不命中</li><li>自定义智能体文件改完需要等缓存签名变化后生效</li><li>提示词版本号靠人维护，指纹只用于比对变化，不会自动递增版本</li></ul>
-
-</section>
-
-
-<section>
-<h2>实机截图</h2>
-
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-ext.png" alt="控制台“扩展 · 生态”页：规则、斜杠命令、子智能体、钩子与权限清单统一入口" loading="lazy"><figcaption>控制台“扩展 · 生态”页：规则、斜杠命令、子智能体、钩子与权限清单统一入口</figcaption></figure>
-
-</section>
-
-
-<section>
-<h2>关键代码</h2>
-
+<div class="codeblock">
 <h3>提示词条目校验（app/prompts/index.js）</h3>
 <pre><code class="language-js">for (const e of ALL) {
   for (const k of [&#39;id&#39;, &#39;name&#39;, &#39;version&#39;, &#39;updatedAt&#39;, &#39;description&#39;]) {
@@ -128,8 +112,50 @@ function contentHash(e) {
   return crypto.createHash(&#39;sha1&#39;).update(typeof e.text === &#39;string&#39; ? e.text : String(e.render)).digest(&#39;hex&#39;).slice(0, 12);
 }</code></pre>
 <p>把元数据缺失当成启动错误，而不是上线后才发现取不到提示词。</p>
+</div>
+
 
 </section>
+
+<section id="sec-3">
+<h2>自定义智能体：一个 Markdown 文件就是一个角色</h2>
+<p>agents 目录下的 Markdown 文件定义自定义子代理。frontmatter 支持 name、description、prompt、role、tools、dirs 等字段，其中 role 取 default、research、plan、critic 四种之一，不写按 default 处理；正文就是该智能体的系统提示词。</p><p>派活时在 spawn_subagent 参数里写 agent 名字就能选中对应角色，让“专业的智能体干专业的事”。列表类字段解析很宽容，写成逗号分隔、空格分隔或 JSON 数组都能识别。数字配额如果是 0 或非数字，一律当作没设上限，避免手写错一个值把子代理锁死。</p>
+
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>tools 与 dirs：在提示词之外收窄权限</h2>
+<p>自定义智能体的 tools 和 dirs 是权限声明，不是建议。子代理默认拿到的是一套只读工具集，tools 可以进一步按名字收窄；dirs 限定它能读取的目录，支持相对项目根的路径，也接受绝对路径，越界的调用在执行前就会被拦下。</p><p>把权限写进角色文件，比在提示词里反复强调“不要看别的目录”可靠得多。一个负责审稿的 critic 角色即使想读配置文件，也会被目录边界挡住。</p>
+
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>在控制台里一起管理</h2>
+<p>控制台的“扩展 · 生态”页把项目规则、斜杠命令、子智能体、生命周期钩子和权限清单放在同一屏，每个块都可以新建、打开目录或查看空态说明。截图来自隔离演示环境，几个块都还没有配置内容，展示的是引导态。</p>
+
+
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-ext.png" alt="控制台“扩展 · 生态”页：规则、斜杠命令、子智能体、钩子与权限清单统一入口" loading="lazy"><figcaption>控制台“扩展 · 生态”页：规则、斜杠命令、子智能体、钩子与权限清单统一入口</figcaption></figure>
+
+</section>
+
+<section id="sec-6">
+<h2>局限与维护建议</h2>
+
+<ul><li>规则按 frontmatter 解析，不支持复杂嵌套结构</li><li>description 规则靠关键词打分，语义相近但用词不同的提问可能不命中</li><li>自定义智能体文件改完需要等缓存签名变化后生效</li><li>提示词版本号靠人维护，指纹只用于比对变化，不会自动递增版本</li></ul>
+
+
+
+</section>
+
+
 
 
 
@@ -140,9 +166,21 @@ function contentHash(e) {
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a> — 拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</a> — 独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html">桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html">桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html">二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a></li></ul>
 </div>
 
 </main>

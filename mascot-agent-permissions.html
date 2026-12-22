@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权 | 云选笔记</title>
-<meta name="description" content="拆解桌面 Agent 的权限判定与审批设计：deny 优先的规则匹配、命令切段、路径归一化、内置服务端读写边界、密钥脱敏，以及 always / project / session / off 四档审批粒度。">
+<meta name="description" content="桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。">
 <meta name="keywords" content="桌面Agent,权限沙箱,命令审批,路径边界,密钥脱敏,AI Agent安全,审批UX">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">
 <meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-permissions_diagram.png">
 <meta property="og:type" content="article">
 <meta property="og:title" content="桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权">
-<meta property="og:description" content="拆解桌面 Agent 的权限判定与审批设计：deny 优先的规则匹配、命令切段、路径归一化、内置服务端读写边界、密钥脱敏，以及 always / project / session / off 四档审批粒度。">
+<meta property="og:description" content="桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。">
 <style>
 :root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
 @media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,56 +66,31 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</h1>
 <p class="meta">更新于 2026-12-21</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 2 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>桌面 Agent 一旦能跑命令、能改文件，风险就从页面上的错字变成真实的文件误删或敏感信息泄露。本文拆解星璃在权限、路径和密钥上的实现：permissions.js 的规则优先级、命令切段与路径归一化、MCP 内置服务器的读写边界、密钥脱敏，以及四档审批粒度的取舍。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">安全不能只靠模型自觉：拦截点放在工具执行层</a></li><li><a href="#sec-2">permissions.js：规则优先级与“宁可多问一次”</a></li><li><a href="#sec-3">匹配之前先拆：命令切段、绕过写法与路径归一化</a></li><li><a href="#sec-4">路径边界、内置服务器与子进程的约束</a></li><li><a href="#sec-5">审批卡 UX：粒度要能记住用户的真实意图</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-permissions_diagram.png" alt="桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>安全不能只靠模型自觉：拦截点放在工具执行层</h2>
 <p>最早我是在系统提示词里写“不要执行危险命令”“不要读敏感文件”。跑久之后发现文本上的约束不够可靠：同一句话换个说法，模型可能照做；上下文一长，前面的提醒更容易被稀释。这不是模型故意，而是提示词本身就属于软约束。</p><p>所以我把判断放到危险工具的执行前：不管模型怎么描述意图，真正要跑命令或写文件时，先过规则与路径边界，必要时弹审批卡；模型可以说服用户点“允许”，但说服不了代码跳过检查。密钥脱敏不在这条审批链前面，而是在工具输出、错误、日志和经验沉淀的出口执行。</p><p>这个分工也决定了后面每个模块的位置：permissions.js 管“这条命令该不该问”，toolscope.js 管“有没有碰到项目外的路径”，mcp/builtin-server.js 管“内置服务器自己能读能写的范围”，secretfilter.js 和 secrets.js 管“密钥和敏感串要不要出现在上下文与子进程里”。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>permissions.js：规则优先级与“宁可多问一次”</h2>
 <p>permissions.js 约 388 行，负责把“这类操作”记成规则，决定它是放行、拒绝，还是弹确认卡。它挂在危险工具的执行前判定里：内置危险工具共 6 个：write_file、edit_file、apply_patch、apply_patches、run_command、run_tests，它们与第三方 MCP 工具都会经过它；内置只读工具走内置服务器的路径白名单，不重复过审批规则。规则支持路径 glob 匹配，审批档位分 always / project / session / off 4 档。</p><p>逐项判断的顺序是：plan 模式或命中 deny 直接拒绝；项目外路径且没有跳过审批时，先走 outside 确认卡（即使命中 allow 也不会直接放行）；否则命中 allow 或在跳过审批时放行；project 档且项目内写改放行；其余情况弹确认卡。规则清单为空时不会全放行，默认仍是每次询问（off 档除外）。</p><p>最关键的实现细节是扫描顺序：先扫 deny，再扫 allow，让 deny 永远优先。我的考虑是 allow 通常写得宽泛，比如一类命令的 glob；如果 allow 优先，之前明确拒绝过的操作就会被一个宽泛 allow 带回来。代价是多弹几次确认卡，但漏拦一次的成本更高。</p>
 
 <table><thead><tr><th>命中情况</th><th>执行行为</th><th>这样定的理由</th></tr></thead><tbody><tr><td>命中 deny（无论是否同时命中 allow）</td><td>直接拒绝</td><td>先扫 deny 再扫 allow，不让宽泛 allow 把明确拒绝过的操作放进来</td></tr><tr><td>命中 allow，且未命中 deny</td><td>项目内直接执行；项目外仍先弹 outside 卡</td><td>记过意图的操作不用反复打扰，但项目外路径有单独边界</td></tr><tr><td>deny 与 allow 都没命中</td><td>按审批档位处理：project 档放行项目内写改，其余情况弹确认卡</td><td>默认保守，没记过的操作先问</td></tr><tr><td>规则清单为空</td><td>默认每次询问（off 档除外）</td><td>空清单不等于全放行，默认保守</td></tr></tbody></table>
-</section>
 
-<section>
-<h2>匹配之前先拆：命令切段、绕过写法与路径归一化</h2>
-<p>规则匹配本身不难，真正容易出错的地方在于先让匹配对象足够简单。我的做法是先对命令切段，拦截 $()、反引号、重定向符号、未闭合引号、%VAR% / !VAR! 这类绕过写法，再做规则匹配，免得一段命令里藏了别的执行体。</p><p>路径这边也有同样的问题：同一份文件在不同写法下看起来像不同路径。winpath.js 负责归一化 NTFS 别名路径，避免规则被路径写法绕过。如果规则里写的是某条路径，而实际执行时用了另一种等价写法，归一化后再匹配才不会漏掉。</p>
-<ul><li>先切段再匹配，不让一段命令里夹带第二条命令</li><li>拦截 $()、反引号、重定向符号、未闭合引号、%VAR% / !VAR! 等绕过写法</li><li>用 winpath.js 归一化 NTFS 别名路径，避免同一路径因写法不同绕过规则</li><li>规则支持路径 glob，便于按目录或文件模式记录意图</li><li>toolscope.js 单独判断写文件或命令正文是否引用了项目外路径</li></ul>
-
-</section>
-
-<section>
-<h2>路径边界、内置服务器与子进程的约束</h2>
-<p>内置 MCP 服务器 mcp/builtin-server.js 是另一条容易漏掉的入口。它做了 3 层限制：访问根 = 项目根 + config.json 的 allowedRoots（条目可以标 readonly: true 变成只读根，主根默认可写）；READ_DENY 屏蔽 config.json、.env 等文件，即使这些文件落在允许根之下也不读；safeEnv() 过滤密钥类环境变量，不传给 run_command 的子进程。</p><p>第三层被低估最多。命令本身可能完全无害，但子进程继承的环境变量里若带着密钥，一次打印环境或一次报错回显就可能把密钥带进上下文。过滤后再传给子进程，相当于在命令这一层去掉密钥外泄的一条路径。</p><p>至于会进入模型上下文的内容，secretfilter.js 对私钥、token 和高熵串做脱敏。存储侧用 secrets.js：API Key 经 Electron safeStorage 加密保存，环境变量优先；首次启动后把明文配置迁移过来，并从 config.json 里删除。其中“删除”这一步我特意保留，明文配置留着，迁移就白做了。</p>
-
-
-</section>
-
-<section>
-<h2>审批卡 UX：粒度要能记住用户的真实意图</h2>
-<p>审批卡的设计难点在“记多少”。如果只给允许和拒绝，用户会被同一类操作反复打断；如果一次允许就记成永远，风险就被固化下来。我的处理是把粒度交给用户：始终允许（always）、仅本项目允许（project）、仅本会话允许（session）、关闭审批（off），选项和前面 permissions.js 里记规则的动作对应起来。</p><p>判断标准是这次允许代表哪一层意图。“这个项目里跑这条测试命令”是项目级意图，选项目；一次性排查是本次的，选会话；“这类命令以后都别问我”才选始终。规则记录的是意图，而不仅是一次点击。</p><p>另一条经验是不要怕多问。deny 优先、空清单默认询问，都会增加弹卡次数。我把这当成可接受的成本：弹卡的代价是一次点击，漏拦的代价可能是删文件或泄露密钥。取舍就是宁可误问，不可漏拦；同时它也不是完整的 shell 解析器，复杂脚本仍要靠审批卡和最小权限兜底。</p>
-
-
-</section>
-
-
-<section>
-<h2>实机截图</h2>
-
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-permission.png" alt="触发 dir 命令时弹出的审批卡：展示工具名 files_run_command、工作目录与完整命令，点「拒绝」后命令不会执行" loading="lazy"><figcaption>触发 dir 命令时弹出的审批卡：展示工具名 files_run_command、工作目录与完整命令，点「拒绝」后命令不会执行</figcaption></figure>
-
-</section>
-
-
-<section>
-<h2>关键代码</h2>
-
+<div class="codeblock">
 <h3>deny 优先的规则匹配与命令切段（permissions.js）</h3>
 <pre><code class="language-js">// app/permissions.js（有删节）
 // 返回 &#39;allow&#39; | &#39;deny&#39; | null：deny 永远先于 allow，都没命中就交给上层弹审批卡
@@ -139,8 +130,41 @@ function splitCommand(cmd) {
   }
 }</code></pre>
 <p>摘自 app/permissions.js：match() 先查 deny 再查 allow；命令类 allow 要求复合命令每一段都命中，且命令里不能有 $()、反引号、重定向、未闭合引号或 %VAR% 这类无法静态判断的结构；deny 走整串归一化包含匹配，方向只收紧不放宽。</p>
+</div>
+
 
 </section>
+
+<section id="sec-3">
+<h2>匹配之前先拆：命令切段、绕过写法与路径归一化</h2>
+<p>规则匹配本身不难，真正容易出错的地方在于先让匹配对象足够简单。我的做法是先对命令切段，拦截 $()、反引号、重定向符号、未闭合引号、%VAR% / !VAR! 这类绕过写法，再做规则匹配，免得一段命令里藏了别的执行体。</p><p>路径这边也有同样的问题：同一份文件在不同写法下看起来像不同路径。winpath.js 负责归一化 NTFS 别名路径，避免规则被路径写法绕过。如果规则里写的是某条路径，而实际执行时用了另一种等价写法，归一化后再匹配才不会漏掉。</p>
+<ul><li>先切段再匹配，不让一段命令里夹带第二条命令</li><li>拦截 $()、反引号、重定向符号、未闭合引号、%VAR% / !VAR! 等绕过写法</li><li>用 winpath.js 归一化 NTFS 别名路径，避免同一路径因写法不同绕过规则</li><li>规则支持路径 glob，便于按目录或文件模式记录意图</li><li>toolscope.js 单独判断写文件或命令正文是否引用了项目外路径</li></ul>
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>路径边界、内置服务器与子进程的约束</h2>
+<p>内置 MCP 服务器 mcp/builtin-server.js 是另一条容易漏掉的入口。它做了 3 层限制：访问根 = 项目根 + config.json 的 allowedRoots（条目可以标 readonly: true 变成只读根，主根默认可写）；READ_DENY 屏蔽 config.json、.env 等文件，即使这些文件落在允许根之下也不读；safeEnv() 过滤密钥类环境变量，不传给 run_command 的子进程。</p><p>第三层被低估最多。命令本身可能完全无害，但子进程继承的环境变量里若带着密钥，一次打印环境或一次报错回显就可能把密钥带进上下文。过滤后再传给子进程，相当于在命令这一层去掉密钥外泄的一条路径。</p><p>至于会进入模型上下文的内容，secretfilter.js 对私钥、token 和高熵串做脱敏。存储侧用 secrets.js：API Key 经 Electron safeStorage 加密保存，环境变量优先；首次启动后把明文配置迁移过来，并从 config.json 里删除。其中“删除”这一步我特意保留，明文配置留着，迁移就白做了。</p>
+
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>审批卡 UX：粒度要能记住用户的真实意图</h2>
+<p>审批卡的设计难点在“记多少”。如果只给允许和拒绝，用户会被同一类操作反复打断；如果一次允许就记成永远，风险就被固化下来。我的处理是把粒度交给用户：始终允许（always）、仅本项目允许（project）、仅本会话允许（session）、关闭审批（off），选项和前面 permissions.js 里记规则的动作对应起来。</p><p>判断标准是这次允许代表哪一层意图。“这个项目里跑这条测试命令”是项目级意图，选项目；一次性排查是本次的，选会话；“这类命令以后都别问我”才选始终。规则记录的是意图，而不仅是一次点击。</p><p>另一条经验是不要怕多问。deny 优先、空清单默认询问，都会增加弹卡次数。我把这当成可接受的成本：弹卡的代价是一次点击，漏拦的代价可能是删文件或泄露密钥。取舍就是宁可误问，不可漏拦；同时它也不是完整的 shell 解析器，复杂脚本仍要靠审批卡和最小权限兜底。</p>
+
+
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-permission.png" alt="触发 dir 命令时弹出的审批卡：展示工具名 files_run_command、工作目录与完整命令，点「拒绝」后命令不会执行" loading="lazy"><figcaption>触发 dir 命令时弹出的审批卡：展示工具名 files_run_command、工作目录与完整命令，点「拒绝」后命令不会执行</figcaption></figure>
+
+</section>
+
+
 
 
 
@@ -151,14 +175,26 @@ function splitCommand(cmd) {
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a> — 拆解星璃的 Electron 多窗口架构：三个常驻主窗口加一个临时浮层、4 份 preload 白名单、126 个 ipcMain 通道，以及 main.js 的模块拆分边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a> — AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a> — 拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html">本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习</a></li></ul>
 </div>
 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权", "description": "拆解桌面 Agent 的权限判定与审批设计：deny 优先的规则匹配、命令切段、路径归一化、内置服务端读写边界、密钥脱敏，以及 always / project / session / off 四档审批粒度。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-permissions_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么一定要 deny 优先，而不是命中 allow 就放行？", "acceptedAnswer": {"@type": "Answer", "text": "因为 allow 规则通常写得宽泛，容易覆盖一大类操作。如果 allow 优先，一条曾经明确拒绝过的操作，会因为某个宽泛 allow 命中而被放回来。我选择先扫 deny 再扫 allow，用多弹几次卡的代价，避免明确拒绝过的操作被 allow 覆盖。"}}, {"@type": "Question", "name": "规则清单为空时为什么不让它全放行？", "acceptedAnswer": {"@type": "Answer", "text": "空清单只说明还没记过任何意图，不代表用户授权过。这种情况下默认仍是每次询问（除非用户明确切到 off 档），把决定权交回给人，等用户通过审批档位把意图显式记下来再放行。"}}, {"@type": "Question", "name": "只做路径前缀匹配能不能挡住项目外的访问？", "acceptedAnswer": {"@type": "Answer", "text": "不够。同一路径存在不同写法，NTFS 别名路径会让规则匹配落空，所以要用 winpath.js 归一化后再匹配；命令正文里也可能引用项目外路径，所以由 toolscope.js 单独检查写文件或命令正文里的引用；命令侧还要先切段并拦截 $()、反引号、重定向、%VAR% 这类写法。"}}, {"@type": "Question", "name": "API Key 现在存在哪里，旧的明文配置怎么处理？", "acceptedAnswer": {"@type": "Answer", "text": "secrets.js 用 Electron safeStorage 加密保存 API Key，环境变量优先。首次启动后会把明文配置迁移到加密存储，并从 config.json 中删除，避免明文继续留在磁盘上。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权", "description": "桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-permissions_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么一定要 deny 优先，而不是命中 allow 就放行？", "acceptedAnswer": {"@type": "Answer", "text": "因为 allow 规则通常写得宽泛，容易覆盖一大类操作。如果 allow 优先，一条曾经明确拒绝过的操作，会因为某个宽泛 allow 命中而被放回来。我选择先扫 deny 再扫 allow，用多弹几次卡的代价，避免明确拒绝过的操作被 allow 覆盖。"}}, {"@type": "Question", "name": "规则清单为空时为什么不让它全放行？", "acceptedAnswer": {"@type": "Answer", "text": "空清单只说明还没记过任何意图，不代表用户授权过。这种情况下默认仍是每次询问（除非用户明确切到 off 档），把决定权交回给人，等用户通过审批档位把意图显式记下来再放行。"}}, {"@type": "Question", "name": "只做路径前缀匹配能不能挡住项目外的访问？", "acceptedAnswer": {"@type": "Answer", "text": "不够。同一路径存在不同写法，NTFS 别名路径会让规则匹配落空，所以要用 winpath.js 归一化后再匹配；命令正文里也可能引用项目外路径，所以由 toolscope.js 单独检查写文件或命令正文里的引用；命令侧还要先切段并拦截 $()、反引号、重定向、%VAR% 这类写法。"}}, {"@type": "Question", "name": "API Key 现在存在哪里，旧的明文配置怎么处理？", "acceptedAnswer": {"@type": "Answer", "text": "secrets.js 用 Electron safeStorage 加密保存 API Key，环境变量优先。首次启动后会把明文配置迁移到加密存储，并从 config.json 中删除，避免明文继续留在磁盘上。"}}]}]}</script>
 </body>
 </html>

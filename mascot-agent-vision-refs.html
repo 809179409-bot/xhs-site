@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,63 +66,42 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</h1>
 <p class="meta">更新于 2026-12-22</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 21 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>屏幕上的报错，复制文字往往找不到重点，截一张图最直接；对话里想直接点名某个文件、网页或历史消息，也不好每次靠描述。星璃用框选截图加视觉模型解决前者，用 9 种 # 引用语法解决后者。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">从快捷键到气泡：框选后的一次完整链路</a></li><li><a href="#sec-2">截图存文件，不把 base64 塞进会话</a></li><li><a href="#sec-3">一次模型调用：60 字结论加详细解读</a></li><li><a href="#sec-4">九种 # 引用：在消息里直接点名</a></li><li><a href="#sec-5">路径提取：别把版本号当成文件</a></li><li><a href="#sec-6">限制与安全边界</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-vision-refs_diagram.png" alt="桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>从快捷键到气泡：框选后的一次完整链路</h2>
 <p>默认全局快捷键里，框选识别是 Alt+S，剪贴板问答是 Alt+Q，语音输入是 Alt+W，都可以在设置页查看和改键。按下框选识别后，主进程截取屏幕并让用户拖一个矩形，裁剪结果交给视觉模型，结论显示在桌宠气泡里，详细解读写进当前会话。</p><p>设置页同时能看到审批模式档位：手动审批、自动审批（项目内）、不审批（本次）、不审批（永久），与托盘右键菜单是同一份配置。</p>
 
 
-</section>
 
-<section>
-<h2>截图存文件，不把 base64 塞进会话</h2>
-<p>裁剪图不存 base64 进 sessions.json。一张 4K 裁剪图的 base64 就有几百 KB，会话文件会指数级膨胀。裁剪后的 PNG 写到数据目录的 captures 子目录，会话里只保存 captures/xxx.png 这样的相对路径，打开会话时再转成 file:// 地址渲染缩略图。</p><p>聊天窗没有读取数据目录的权限，它只认 file:// 引用，写盘只发生在主进程。保存时先写临时文件再 rename，避免重启断电留下半张图；文件名由时间戳、自增序号和随机尾组成，同毫秒连续框选也不会撞名。</p>
-<ul><li>只留最近 100 张截图，同时清理超过 7 天的旧图</li><li>相对路径转 URL 前会去掉开头斜杠，防止手改数据混入绝对路径</li><li>保存失败返回空，调用方降级为只在气泡里显示结论</li><li>图片名以 cap- 开头，按 mtime 判断新旧</li></ul>
-
-</section>
-
-<section>
-<h2>一次模型调用：60 字结论加详细解读</h2>
-<p>视觉识别只请求模型一次，提示词要求它先给一行不超过 60 字的结论，再空一行，然后分点写详细解读，总长不超过 600 字。这样省掉了“先摘要再展开”的第二次请求，气泡拿前半句，会话留后半段。</p><p>模型偶尔不按格式回答，解析侧做了兜底：以第一个空行为界拆成结论与详情；没有空行时第一行当结论，其余当详情；详情为空就落回全文；结论超过 60 字截断并加省略号，详情最多留 1200 字。无论模型怎么答，解析函数都不抛错、不返回空详情。</p>
-
-
-</section>
-
-<section>
-<h2>九种 # 引用：在消息里直接点名</h2>
-<p># 引用让用户在消息里直接指定要带上的内容，省掉“先搜再读”那一轮。支持九种类型：File 读文件、Folder 列目录、Doc 搜个人知识库、Codebase 按自然语言检索项目源码、Web 抓网页正文、Chat 翻历史对话、Msg 定位当前会话某条消息前后文、Rule 手动引用规则、Skill 手动加载技能。</p><p>语法不区分大小写，类型和值之间用冒号、点或中文冒号都认。解析时保持出现顺序并按“类型加值”去重，同一个引用写两遍只处理一次；另有纯函数去掉引用标记，用来判断这条消息除了引用还有没有正文。</p><p>解析只是第一步，真正取内容由主进程按类型分发：File 读文件、Folder 列目录、Doc 与 Codebase 分别查知识库和代码索引、Web 抓正文、Chat 与 Msg 翻会话历史、Rule 与 Skill 加载规则或技能正文。取到的内容会随用户消息一起送进模型，原话里的引用标记保留在正文里，模型能看出某段内容来自哪里。</p>
-
-
-</section>
-
-<section>
-<h2>路径提取：别把版本号当成文件</h2>
-<p>规则里的 globs 需要知道本轮提到了哪些文件，所以 context 模块还会从正文里抠出像路径的片段：既收集 #File 和 #Folder 后面的值，也匹配含斜杠或常见后缀的 token。</p><p>一个常见误判是版本号。1.5、3.8、v1.2.3 都长得像带后缀的文件名，代码里专门用正则跳过这类纯数字点分形式，避免把“升级到 1.5”里的 1.5 当成文件路径去匹配规则。</p>
-
-
-</section>
-
-<section>
-<h2>限制与安全边界</h2>
-
-<ul><li>截图保留是缓存式策略：只留最近 100 张、最多 7 天，旧图被清理后历史消息里的缩略图会失效</li><li>视觉解析只做格式兜底，结论准确性仍取决于模型</li><li>Web 与 Codebase 引用取不到内容时会返回空，不会伪造结果</li><li>引用值不允许包含空格或 # 号，复杂路径需改用对应工具</li></ul>
-
-</section>
-
-
-<section>
-<h2>实机截图</h2>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-settings.png" alt="控制台设置页：剪贴板问答 Alt+Q、框选识别 Alt+S、语音输入 Alt+W 的全局快捷键与审批模式" loading="lazy"><figcaption>控制台设置页：剪贴板问答 Alt+Q、框选识别 Alt+S、语音输入 Alt+W 的全局快捷键与审批模式</figcaption></figure>
 
 </section>
 
+<section id="sec-2">
+<h2>截图存文件，不把 base64 塞进会话</h2>
+<p>裁剪图不存 base64 进 sessions.json。一张 4K 裁剪图的 base64 就有几百 KB，会话文件会指数级膨胀。裁剪后的 PNG 写到数据目录的 captures 子目录，会话里只保存 captures/xxx.png 这样的相对路径，打开会话时再转成 file:// 地址渲染缩略图。</p><p>聊天窗没有读取数据目录的权限，它只认 file:// 引用，写盘只发生在主进程。保存时先写临时文件再 rename，避免重启断电留下半张图；文件名由时间戳、自增序号和随机尾组成，同毫秒连续框选也不会撞名。</p>
+<ul><li>只留最近 100 张截图，同时清理超过 7 天的旧图</li><li>相对路径转 URL 前会去掉开头斜杠，防止手改数据混入绝对路径</li><li>保存失败返回空，调用方降级为只在气泡里显示结论</li><li>图片名以 cap- 开头，按 mtime 判断新旧</li></ul>
 
-<section>
-<h2>关键代码</h2>
 
+
+</section>
+
+<section id="sec-3">
+<h2>一次模型调用：60 字结论加详细解读</h2>
+<p>视觉识别只请求模型一次，提示词要求它先给一行不超过 60 字的结论，再空一行，然后分点写详细解读，总长不超过 600 字。这样省掉了“先摘要再展开”的第二次请求，气泡拿前半句，会话留后半段。</p><p>模型偶尔不按格式回答，解析侧做了兜底：以第一个空行为界拆成结论与详情；没有空行时第一行当结论，其余当详情；详情为空就落回全文；结论超过 60 字截断并加省略号，详情最多留 1200 字。无论模型怎么答，解析函数都不抛错、不返回空详情。</p>
+
+
+
+<div class="codeblock">
 <h3>视觉回复拆分（app/vision.js）</h3>
 <pre><code class="language-js">const SUMMARY_MAX = 60;  // 气泡只有这么大，超了截断
 const DETAIL_MAX = 1200; // 写进 sessions.json 的上限
@@ -124,7 +119,18 @@ function splitVisionReply(text) {
   return { summary, detail };
 }</code></pre>
 <p>格式约定交给提示词，兜底拆解放在纯函数里，方便单测覆盖异常输出。</p>
+</div>
 
+
+</section>
+
+<section id="sec-4">
+<h2>九种 # 引用：在消息里直接点名</h2>
+<p># 引用让用户在消息里直接指定要带上的内容，省掉“先搜再读”那一轮。支持九种类型：File 读文件、Folder 列目录、Doc 搜个人知识库、Codebase 按自然语言检索项目源码、Web 抓网页正文、Chat 翻历史对话、Msg 定位当前会话某条消息前后文、Rule 手动引用规则、Skill 手动加载技能。</p><p>语法不区分大小写，类型和值之间用冒号、点或中文冒号都认。解析时保持出现顺序并按“类型加值”去重，同一个引用写两遍只处理一次；另有纯函数去掉引用标记，用来判断这条消息除了引用还有没有正文。</p><p>解析只是第一步，真正取内容由主进程按类型分发：File 读文件、Folder 列目录、Doc 与 Codebase 分别查知识库和代码索引、Web 抓正文、Chat 与 Msg 翻会话历史、Rule 与 Skill 加载规则或技能正文。取到的内容会随用户消息一起送进模型，原话里的引用标记保留在正文里，模型能看出某段内容来自哪里。</p>
+
+
+
+<div class="codeblock">
 <h3># 引用解析（app/context.js）</h3>
 <pre><code class="language-js">const REF_RE = /#(File|Folder|Doc|Codebase|Web|Chat|Msg|Rule|Skill)(?:[:.：])([^\s#]+)/gi;
 const TYPES = [&#39;File&#39;, &#39;Folder&#39;, &#39;Doc&#39;, &#39;Codebase&#39;, &#39;Web&#39;, &#39;Chat&#39;, &#39;Msg&#39;, &#39;Rule&#39;, &#39;Skill&#39;];
@@ -144,8 +150,30 @@ function parseRefs(text) {
   return out;
 }</code></pre>
 <p>解析只负责把引用拆出来，真正取内容由主进程按类型调用对应模块。</p>
+</div>
+
 
 </section>
+
+<section id="sec-5">
+<h2>路径提取：别把版本号当成文件</h2>
+<p>规则里的 globs 需要知道本轮提到了哪些文件，所以 context 模块还会从正文里抠出像路径的片段：既收集 #File 和 #Folder 后面的值，也匹配含斜杠或常见后缀的 token。</p><p>一个常见误判是版本号。1.5、3.8、v1.2.3 都长得像带后缀的文件名，代码里专门用正则跳过这类纯数字点分形式，避免把“升级到 1.5”里的 1.5 当成文件路径去匹配规则。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>限制与安全边界</h2>
+
+<ul><li>截图保留是缓存式策略：只留最近 100 张、最多 7 天，旧图被清理后历史消息里的缩略图会失效</li><li>视觉解析只做格式兜底，结论准确性仍取决于模型</li><li>Web 与 Codebase 引用取不到内容时会返回空，不会伪造结果</li><li>引用值不允许包含空格或 # 号，复杂路径需改用对应工具</li></ul>
+
+
+
+</section>
+
+
 
 
 
@@ -156,9 +184,21 @@ function parseRefs(text) {
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a> — 拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a> — 拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</a> — 桌宠语音与 PPT 管线：本地与 edge 双通道回退、渲染层播放、内容契约与 18 种版式，以及超框自检与字段回退的工程取舍。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html">规则、提示词与自定义智能体：把 AI 行为当代码来管</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html">桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-budget.html">长工具结果别把上下文撑爆：头尾保留、hash 回取与配对保护</a></li></ul>
 </div>
 
 </main>

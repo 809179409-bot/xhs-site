@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,17 +66,23 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>Docker Compose 入门：一份配置管理多容器项目（带实战示例）</h1>
 <p class="meta">更新于 2026-12-15</p>
+
 <p>本地跑一个项目要开三个终端，还要记一串 docker run 参数；改个端口或环境变量，又得重新敲一遍。Compose 解决的就是这件事：把镜像、端口、依赖和数据卷写进一个文件，一条命令拉起整套环境，也方便交给同事复现。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">compose.yaml 的结构：四个顶层键就够用</a></li><li><a href="#sec-3">depends_on 与健康检查：顺序不等于就绪</a></li><li><a href="#sec-4">网络与数据卷：出问题最多的两处</a></li><li><a href="#sec-5">照着做的检查清单与常用命令</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/docker-compose-basics_diagram.png" alt="Docker Compose 入门：一份配置管理多容器项目（带实战示例） 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先说结论</h2>
 <p>多容器项目的标准做法是：在项目根目录写一份 compose.yaml，用 docker compose up -d 一次性拉起所有服务。命令中间是空格；Compose V2 是 Docker CLI 的插件，老教程里的 docker-compose（带横线）是已停止维护的旧版。</p><p>两条边界先记住：depends_on 默认只保证“按顺序启动”，不保证“服务可用”，要等就绪必须配上 healthcheck；容器删掉数据就没了，数据库这类有状态服务必须挂命名卷。</p><p>它是单机工具，不做跨节点调度。个人项目、开发环境和一台机器上的小流量服务完全够用；需要多副本或滚动发布，再考虑别的编排方案。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>compose.yaml 的结构：四个顶层键就够用</h2>
 <p>Compose 文件只有 services、networks、volumes 这几个顶层键（另有可选的 configs、secrets），绝大多数细节都写在 services 下面。新版按 Compose Specification 解析，不需要写 version 字段，写了会提示已废弃。下面是一份最小可用骨架：
 services:
@@ -85,26 +107,34 @@ volumes:
   db_data:</p><p>常用字段的作用和常见坑如下：</p><p>table</p>
 
 <table><thead><tr><th>配置项</th><th>作用</th><th>容易踩的坑</th></tr></thead><tbody><tr><td>image / build</td><td>指定用现成镜像，或用 Dockerfile 现场构建</td><td>两者同时写时以 build 为准，改了 Dockerfile 要加 --build 才会重建</td></tr><tr><td>ports</td><td>宿主机端口到容器端口的映射</td><td>只写容器端口会随机映射到宿主机；端口字符串建议加引号，避免被 YAML 误解析</td></tr><tr><td>volumes</td><td>持久化数据，分命名卷和绑定挂载</td><td>数据库目录不挂卷，容器一删数据全没</td></tr><tr><td>environment / env_file</td><td>注入环境变量</td><td>env_file 里的值不会自动参与 compose.yaml 中的 ${VAR} 插值，插值读的是 .env</td></tr><tr><td>depends_on</td><td>控制启动顺序</td><td>短语法只等容器启动，不等端口可连；要用长语法加 condition</td></tr><tr><td>healthcheck</td><td>定义服务是否就绪的判据</td><td>没有 healthcheck 时，service_healthy 无法判定，容器会被一直等下去</td></tr><tr><td>restart</td><td>容器退出后的重启策略</td><td>开发阶段建议用 no 或 on-failure，开 always 会让调试变麻烦</td></tr><tr><td>profiles</td><td>按需启用的可选服务</td><td>带 profile 的服务不会随 up 启动，必须显式 --profile 指定</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>depends_on 与健康检查：顺序不等于就绪</h2>
 <p>这是新手最常卡住的一处：yml 里明明写了 db 在前、web 在后，web 启动还是报连接被拒绝。原因是“容器已启动”和“进程已能接受连接”是两回事，中间可能隔着数据库初始化和建表。具体做法看这几条：</p>
 <ul><li>短语法 depends_on: [db] 只等容器被创建并启动，不等服务可用，它解决的是启动顺序，不是就绪判定。</li><li>要等就绪就用长语法：depends_on 下写 db: {condition: service_healthy}，同时给被依赖服务配置 healthcheck（test、interval、timeout、retries）。</li><li>healthcheck 的 test 优先用镜像自带能力：PostgreSQL 用 pg_isready，Redis 用 redis-cli ping，MySQL 用 mysqladmin ping；不要依赖精简镜像里往往没装的 curl 或 wget。</li><li>较新版本的 Compose 支持在 depends_on 里写 restart: true，被依赖服务重启时联动重启上游服务；不确定版本时，把应用侧的重试逻辑写扎实更稳妥。</li><li>别用 sleep 30，也别在 command 里塞等待脚本：机器一慢就失效，而且没人知道到底该睡多久。</li><li>应用本身要有连接重试和退避。健康检查的作用是减少无效等待和误判，不能替代重试。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-4">
 <h2>网络与数据卷：出问题最多的两处</h2>
 <p>同一个 Compose 项目里的服务默认加入同一个自定义网络，互相直接用服务名当主机名（服务叫 db，应用里就连 db:5432），不用查 IP，也不用写 container_name 到处传地址。</p><p>容器里的 localhost 指容器自己，不是宿主机。要连宿主机上的服务，桌面版 Docker（macOS/Windows）可以直接用 host.docker.internal；Linux 上需要给该服务加 extra_hosts，把 host.docker.internal 映射到 host-gateway。</p><p>命名卷（顶层 volumes 声明，服务里写 db_data:/var/lib/postgresql/data）适合数据库数据；绑定挂载（./src:/app/src）适合开发时代码热更新。需要注意，绑定挂载在 macOS 和 Windows 上跨文件系统 IO 较慢，不要把数据库数据目录放进去。</p><p>项目名决定网络和卷的名称前缀，默认取目录名。同一台机器跑多份环境时用 -p 或环境变量 COMPOSE_PROJECT_NAME 区分，否则会共用一个卷。</p><p>docker compose down 会删容器和网络，但保留命名卷；down -v 才会连卷一起删。想从空库重来才加 -v，动手前先确认不需要那份数据，必要时先把卷备份出来。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-5">
 <h2>照着做的检查清单与常用命令</h2>
 <p>提交前把下面几项过一遍，多数“在我机器上能跑”的问题都出在这里：</p>
 <ul><li>compose.yaml 和 .env 放项目根目录，.env 写进 .gitignore 不入库，需要示例就提交一份 .env.example。</li><li>改完文件先跑 docker compose config，确认变量都解析到了、没有字段拼写错误或缩进问题。</li><li>所有有状态服务都显式声明命名卷，并在顶层 volumes 里注册。</li><li>每个被依赖的服务都有 healthcheck，依赖方统一用 condition: service_healthy。</li><li>只在确实需要外部访问时写 ports，容器之间的调用走服务名加容器内端口。</li><li>镜像用固定 tag，不用 latest，避免哪天重新拉取后行为变了。</li><li>常用命令：up -d 后台启动、up -d --build 改了 Dockerfile 后重建、ps 看状态、logs -f 服务名 跟日志、exec -it 服务名 sh 进容器、restart 服务名 重启单个服务、down 停止。</li><li>交付前做一次冷启动验证：先 down -v，再 up -d --build，确认从空环境能完整跑起来。</li></ul>
+
+
 
 </section>
 
@@ -119,9 +149,11 @@ volumes:
 
 
 
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）</a></li></ul>
 </div>
 
 </main>

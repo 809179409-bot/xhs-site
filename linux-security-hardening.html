@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,41 +66,55 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>新服务器上线前必做：Linux 安全加固 8 项检查清单</h1>
 <p class="meta">更新于 2026-12-15</p>
+
 <p>很多人第一次把项目部署到新服务器，装好环境、跑通服务就急着上线，SSH 默认端口、root 直接登录、防火墙全开、系统补丁没打——这些默认状态恰恰是风险最大的地方。本文给一份按顺序执行的加固清单，照着做，半小时内把攻击面降到合理水平。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">SSH 加固：最容易出事的第一道门</a></li><li><a href="#sec-3">账号、权限与 sudo：把最小权限做到位</a></li><li><a href="#sec-4">防火墙与端口暴露：默认拒绝，按需放行</a></li><li><a href="#sec-5">补丁、日志与上线前自查表</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/linux-security-hardening_diagram.png" alt="新服务器上线前必做：Linux 安全加固 8 项检查清单 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先说结论</h2>
 <p>加固顺序应当是：先保证自己能进去（留好退路），再关闭入口（SSH、防火墙），然后收紧身份（账号、sudo、密钥），最后建立可观测性（日志、告警、更新）。顺序反了，最直接的后果就是把自己锁在服务器外面。</p><p>不要追求一次到位的大而全脚本。个人开发者的服务器通常只有一个业务、几个账号，把下面几件事做到位，就能排除绝大多数真实事故：禁用密码登录、禁止 root 远程登录、防火墙默认拒绝、开启系统安全更新、日志留得住且有人看。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>SSH 加固：最容易出事的第一道门</h2>
 
 <ul><li>sshd_config 设置 PermitRootLogin no，改用普通用户配合 sudo 提权，而不是 root 直接登录。</li><li>设置 PasswordAuthentication no，只允许密钥登录；部署前确认公钥已写入 ~/.ssh/authorized_keys，文件权限 600、.ssh 目录 700。</li><li>修改默认端口只能减少扫描噪音，不能当作安全手段；真正起作用的是密钥登录加防火墙白名单。</li><li>用 AllowUsers 或 AllowGroups 明确白名单，只放行需要登录的账号，别默认放开全部系统用户。</li><li>关掉 X11Forwarding、PermitEmptyPasswords，设置 MaxAuthTries 3-5、LoginGraceTime 30，压缩暴力尝试窗口。</li><li>改完先执行 sshd -t 校验语法，再 reload；改之前不要退出当前会话，另开一个终端验证新连接能登录，确认无误后再关闭旧会话。</li><li>可选加 fail2ban 或调整 MaxStartups 缓解暴力尝试，但先把自己的常用 IP 加入白名单，避免给自己封禁。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>账号、权限与 sudo：把最小权限做到位</h2>
 <p>个人环境最常见的问题是所有服务都跑在 root 下，或者给每个工具建一个 sudo 全权限用户。按角色分层、能不用登录用户就不用，是成本最低的一层防护。</p>
 
 <table><thead><tr><th>对象</th><th>默认状态的风险</th><th>建议设置</th></tr></thead><tbody><tr><td>root 账号</td><td>暴露在公网暴力尝试下，密码或密钥泄露即全盘失守</td><td>禁止远程登录，仅在需要时通过 sudo 或本地控制台提权</td></tr><tr><td>登录用户</td><td>多人共用账号无法追责，弱密码易被撞库</td><td>一人一账号，全部密钥登录，按需加入 sudo/wheel 组</td></tr><tr><td>服务运行用户</td><td>业务进程被入侵后直接拿到高权限</td><td>每个服务建独立系统用户，shell 设为 nologin，只给必要目录读写权</td></tr><tr><td>sudo 权限</td><td>NOPASSWD 配 ALL 等于人人都是 root</td><td>sudoers 里按命令授权，保留日志，一律用 visudo 编辑避免语法错误</td></tr><tr><td>文件权限</td><td>authorized_keys、.env、私钥被同机其他用户读取</td><td>私钥 600、.ssh 目录 700、敏感配置 600 并归属服务用户</td></tr><tr><td>默认与系统账户</td><td>自带账户未清理，存在无密码或可登录账户</td><td>检查 /etc/passwd 与 /etc/shadow，用 usermod -L 锁定无用系统账户</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-4">
 <h2>防火墙与端口暴露：默认拒绝，按需放行</h2>
 
 <ul><li>先把入站策略设为默认拒绝、出站允许，再逐条放行必要端口（SSH 端口、80/443、业务所需端口）。</li><li>ufw、firewalld 与实例侧安全组可能同时生效，实际放行的是交集；改完立刻从外部机器验证端口是否可达，不要只信本地 status 输出。</li><li>数据库、Redis、管理后台、管理面板和容器管理端口绝不暴露公网；只监听 127.0.0.1 或走内网/隧道访问。</li><li>注意 Docker 会自行插入 iptables 规则，映射到 0.0.0.0 的容器端口可能绕过 ufw；需要显式绑定 127.0.0.1，或在 DOCKER-USER 链上做限制。</li><li>上线前用外部视角扫一遍端口（如从另一台机器 nmap -p- 目标），确认只开放了预期端口。</li><li>如果服务器开了 IPv6，策略要与 IPv4 保持一致，否则防火墙等于只关了一半。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-5">
 <h2>补丁、日志与上线前自查表</h2>
 
 <ul><li>开启 unattended-upgrades 一类自动更新，只自动安装安全更新，重启窗口自己安排并确认已生效。</li><li>配置 chrony 或 systemd-timesyncd 做时间同步；时间不准会导致日志对不上、证书校验失败、审计失去意义。</li><li>保证 journald 日志持久化（Storage=persistent）并设置保留周期与磁盘上限，否则重启后现场全丢。</li><li>为 SSH 登录失败、SSH 新成功登录配置告警；用 journald 规则、fail2ban 邮件或简单脚本都行，关键是有人看。</li><li>备份要覆盖 /etc、数据库和密钥，并且定期做一次恢复演练；只备份不验证等于没备份。</li><li>上线前跑一遍自查命令：who、ss -tulpn、last、systemctl list-unit-files --state=enabled，确认识别出的监听端口和自启服务都是自己认识的。</li></ul>
+
+
 
 </section>
 
@@ -99,9 +129,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：一份配置管理多容器项目（带实战示例）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/github-actions-deploy.html">GitHub Actions 自动部署静态站：从零配置到上线</a></li><li><a href="https://809179409-bot.github.io/xhs-site/seo-static-site.html">静态网站 SEO 入门：让搜索引擎收录你的内容（2026 实操）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/git-workflow-solo.html">个人开发者 Git 分支规范：单人项目也要有章法</a></li><li><a href="https://809179409-bot.github.io/xhs-site/log-management-basics.html">journald 与 logrotate：服务器日志管理实用清单</a></li></ul>
 </div>
 
 </main>

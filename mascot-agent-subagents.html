@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,63 +66,33 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</h1>
 <p class="meta">更新于 2026-12-22</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 12 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>一句话拆成几件事并行去查，听起来能省很多时间。但并发是乘法：6 个子代理、每个 8 轮工具循环，成本和 token 都会成倍放大。这篇拆星璃子代理模块如何用三个硬上限和一套共享预算，把并行控制在可预期范围内。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">三个数字先钉死：3 并发、6 任务、8 轮</a></li><li><a href="#sec-2">次数上限不等于成本上限：四维共享预算</a></li><li><a href="#sec-3">60% 软阈值：降级串行而不是直接停</a></li><li><a href="#sec-4">角色与写模式：让不同子代理看不同角度</a></li><li><a href="#sec-5">输入归一与结论回传</a></li><li><a href="#sec-6">适用范围</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-subagents_diagram.png" alt="子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>三个数字先钉死：3 并发、6 任务、8 轮</h2>
 <p>一次 fan-out 最多同时跑 3 个子代理。并发再高会互相抢模型速率，排队时间反而更长；一次最多派 6 件事，再多说明该由主代理先规划分批；单个子代理内部最多 8 轮工具循环，只读调查通常 3 到 5 轮就够。</p><p>控制台的“项目助理”页把这条链路做成了入口：输入一句话，拆成 2 到 5 件互不依赖的任务，最多 3 条同时跑，每条各回一份带出处的结论。截图里是它的空闲态与拆解说明。</p><p>三个限制分别对应不同层面的浪费：并发限制防的是同时占满模型速率与本地资源，任务数限制防的是一次拆得太碎导致每件事都只查一半，轮数限制防的是单个子代理在细节里打转。子代理默认只读，只有显式传 write 模式才会获得写能力。</p>
 
 
-</section>
 
-<section>
-<h2>次数上限不等于成本上限：四维共享预算</h2>
-<p>任务数和轮数只是次数限制，真正会让账单失控的是 token、费用、墙钟时间和工具调用次数。星璃给整批子代理设了一个共享预算：合计 160000 token、0.8 元、6 分钟墙钟、36 次工具调用。</p><p>四个维度中任意一个用到比例最高值。并发累加是同步操作，不需要加锁。子代理每次收到模型用量就累加 token 与按单价估算的费用，每次工具调用记一次数。</p>
-
-
-</section>
-
-<section>
-<h2>60% 软阈值：降级串行而不是直接停</h2>
-<p>预算用到 60% 时，调度器不再并发派新任务，而是把剩余任务改成串行执行。这样既避免并发继续放大消耗，也保留了已经跑出的结果和剩余任务的完成机会。</p><p>真正到 100% 才触发超限，停止后续任务。每次子代理结束，结论末尾会附一行消耗摘要，例如 token 用量、费用、耗时与工具调用次数，聊天窗里能直接看到这批任务花了多少。</p>
-
-
-</section>
-
-<section>
-<h2>角色与写模式：让不同子代理看不同角度</h2>
-<p>同一个任务派三个一样的子代理没有意义。模块内置四种角色：default 做边界清晰的只读调查；research 要求给出处，查不到就直说；plan 先拆解待查清单与风险；critic 专门找反例和漏洞。角色不同，观察角度才不同。</p><p>写操作分两种模式。propose 模式下子代理没有写工具，只能产出 unified diff 补丁，主代理确认后串行应用；write 模式下必须声明 files，在写租约保护下直接改文件。还有自定义智能体按名字复用固定的提示词和工具集。</p>
-
-<table><thead><tr><th>角色 / 模式</th><th>关注点</th><th>产物</th></tr></thead><tbody><tr><td>default</td><td>完成一件边界清晰的只读调查</td><td>结论与文件行号</td></tr><tr><td>research</td><td>把事实查清楚、给出处</td><td>带证据的结论，不臆测</td></tr><tr><td>plan</td><td>拆解问题与依赖</td><td>待查清单、风险与判断依据</td></tr><tr><td>critic</td><td>找反例与漏洞</td><td>质疑点、遗漏边界</td></tr><tr><td>propose / write</td><td>改代码的方式不同</td><td>补丁或租约内的直接改动</td></tr></tbody></table>
-</section>
-
-<section>
-<h2>输入归一与结论回传</h2>
-<p>子代理入口同时接受单个 task 字符串和 tasks 数组，任务描述会压缩空白并截断到 2000 字，防止一条超长描述挤占预算。每个任务可以带 role 和 agent 名字；mode 与 files 只在显式提供时挂上，保持未指定时的输出形状稳定。</p><p>子代理的结论由主代理汇总，再把消耗摘要拼在末尾回传。控制台项目助理页则把每一轮的结论留在页面里，上一次没跑完不能开新的一轮，中途可以取消。</p><p>归一化还处理很多边界：tasks 数组里非对象条目会被跳过，没有描述的任务直接丢弃，role 不认识就回落到 default，agent 名字截断到 60 字；mode 默认 read，files 会去重并限制数量。这些清洗都在进入调度前完成，调度器只面对结构确定的任务对象。单个子代理 8 轮内没得出结论时，也会带着已有发现返回，而不是无限继续。</p>
-
-
-</section>
-
-<section>
-<h2>适用范围</h2>
-<p>这套并发模型适合“多个互不依赖的只读调查”以及“改不同文件的轻量写任务”。</p>
-<ul><li>强依赖前一步结果的任务不适合并行，应该串行</li><li>多任务改同一文件时应改为串行，或走提案模式</li><li>预算单价缺失时费用维度按 0 计，靠 token 与墙钟兜底</li><li>并发只是省等待时间，不会减少总 token 消耗</li></ul>
-
-</section>
-
-
-<section>
-<h2>实机截图</h2>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-assist.png" alt="控制台项目助理：一句话拆成多条互不依赖的任务并行调查，页面写明并发与授权规则" loading="lazy"><figcaption>控制台项目助理：一句话拆成多条互不依赖的任务并行调查，页面写明并发与授权规则</figcaption></figure>
 
 </section>
 
+<section id="sec-2">
+<h2>次数上限不等于成本上限：四维共享预算</h2>
+<p>任务数和轮数只是次数限制，真正会让账单失控的是 token、费用、墙钟时间和工具调用次数。星璃给整批子代理设了一个共享预算：合计 160000 token、0.8 元、6 分钟墙钟、36 次工具调用。</p><p>四个维度中任意一个用到比例最高值。并发累加是同步操作，不需要加锁。子代理每次收到模型用量就累加 token 与按单价估算的费用，每次工具调用记一次数。</p>
 
-<section>
-<h2>关键代码</h2>
 
+
+<div class="codeblock">
 <h3>整批共享预算（app/subagent.js）</h3>
 <pre><code class="language-js">const MAX_ITER = 8;     // 单个子代理内部最多 8 轮
 const CONCURRENCY = 3;  // 一次 fan-out 最多同时跑 3 个
@@ -124,8 +110,48 @@ ratio() {
   return Math.max(this.tokens / l.tokens, this.cost / l.cost, this.wall() / l.wall, this.toolCalls / l.toolCalls);
 }</code></pre>
 <p>软阈值让任务降级为串行而不是硬停，已完成的结论不会被浪费。</p>
+</div>
+
 
 </section>
+
+<section id="sec-3">
+<h2>60% 软阈值：降级串行而不是直接停</h2>
+<p>预算用到 60% 时，调度器不再并发派新任务，而是把剩余任务改成串行执行。这样既避免并发继续放大消耗，也保留了已经跑出的结果和剩余任务的完成机会。</p><p>真正到 100% 才触发超限，停止后续任务。每次子代理结束，结论末尾会附一行消耗摘要，例如 token 用量、费用、耗时与工具调用次数，聊天窗里能直接看到这批任务花了多少。</p>
+
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>角色与写模式：让不同子代理看不同角度</h2>
+<p>同一个任务派三个一样的子代理没有意义。模块内置四种角色：default 做边界清晰的只读调查；research 要求给出处，查不到就直说；plan 先拆解待查清单与风险；critic 专门找反例和漏洞。角色不同，观察角度才不同。</p><p>写操作分两种模式。propose 模式下子代理没有写工具，只能产出 unified diff 补丁，主代理确认后串行应用；write 模式下必须声明 files，在写租约保护下直接改文件。还有自定义智能体按名字复用固定的提示词和工具集。</p>
+
+<table><thead><tr><th>角色 / 模式</th><th>关注点</th><th>产物</th></tr></thead><tbody><tr><td>default</td><td>完成一件边界清晰的只读调查</td><td>结论与文件行号</td></tr><tr><td>research</td><td>把事实查清楚、给出处</td><td>带证据的结论，不臆测</td></tr><tr><td>plan</td><td>拆解问题与依赖</td><td>待查清单、风险与判断依据</td></tr><tr><td>critic</td><td>找反例与漏洞</td><td>质疑点、遗漏边界</td></tr><tr><td>propose / write</td><td>改代码的方式不同</td><td>补丁或租约内的直接改动</td></tr></tbody></table>
+
+
+</section>
+
+<section id="sec-5">
+<h2>输入归一与结论回传</h2>
+<p>子代理入口同时接受单个 task 字符串和 tasks 数组，任务描述会压缩空白并截断到 2000 字，防止一条超长描述挤占预算。每个任务可以带 role 和 agent 名字；mode 与 files 只在显式提供时挂上，保持未指定时的输出形状稳定。</p><p>子代理的结论由主代理汇总，再把消耗摘要拼在末尾回传。控制台项目助理页则把每一轮的结论留在页面里，上一次没跑完不能开新的一轮，中途可以取消。</p><p>归一化还处理很多边界：tasks 数组里非对象条目会被跳过，没有描述的任务直接丢弃，role 不认识就回落到 default，agent 名字截断到 60 字；mode 默认 read，files 会去重并限制数量。这些清洗都在进入调度前完成，调度器只面对结构确定的任务对象。单个子代理 8 轮内没得出结论时，也会带着已有发现返回，而不是无限继续。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>适用范围</h2>
+<p>这套并发模型适合“多个互不依赖的只读调查”以及“改不同文件的轻量写任务”。</p>
+<ul><li>强依赖前一步结果的任务不适合并行，应该串行</li><li>多任务改同一文件时应改为串行，或走提案模式</li><li>预算单价缺失时费用维度按 0 计，靠 token 与墙钟兜底</li><li>并发只是省等待时间，不会减少总 token 消耗</li></ul>
+
+
+
+</section>
+
+
 
 
 
@@ -136,9 +162,21 @@ ratio() {
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a> — 拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a> — 多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a> — 拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html">任务看板不串条目：稳定 ID、整份替换认领与只读降级</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a></li></ul>
 </div>
 
 </main>

@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,41 +66,55 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</h1>
 <p class="meta">更新于 2026-12-15</p>
+
 <p>服务器访问变慢、磁盘突然写满、CPU 一直跑满——这三种情况占了个人项目故障的大半。下面这份清单按“先看整体负载、再抓具体进程、最后查文件和磁盘”的顺序排好，每条命令后面写着该看哪个数字、什么算异常，照着执行一遍就能把范围缩小到一两个进程或几个文件。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论：三条命令就能缩小范围</a></li><li><a href="#sec-2">第一步：用负载和垂直指标判断瓶颈类型</a></li><li><a href="#sec-3">症状对照表：什么现象先跑哪条命令</a></li><li><a href="#sec-4">可照着执行的十分钟排查流程</a></li><li><a href="#sec-5">最容易误判的五个坑</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_diagram.png" alt="服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先说结论：三条命令就能缩小范围</h2>
 <p>绝大多数“服务器变慢”的排查起点是 uptime 看负载 → top 看谁在吃 CPU 和内存 → df -h 与 iostat 看磁盘和 IO。这三条命令的输出正常，再去查网络和应用日志，顺序不要颠倒。</p><p>排查前先确认机器规格：nproc 看核数、free -h 看内存总量。脱离核数谈负载没有意义——4 核机器 load 长期在 4 以上说明已经在排队。</p><p>全程优先使用只读命令。先把 PID、命令行、文件路径记录下来，再决定是重启进程、清日志还是调整配置；不要一上来就 kill -9 或 rm，否则现场没了、原因也就查不出来了。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>第一步：用负载和垂直指标判断瓶颈类型</h2>
 <p>负载（load average）要除以 CPU 核数来看。四个核的机器上 load 长期高于核数，说明任务已经在排队；高出核数一倍以上，基本可以判定资源饱和。判断是 CPU 的问题还是 IO 的问题，靠下面几组指标。</p>
 <ul><li>uptime 或 cat /proc/loadavg：看 1、5、15 分钟三个值。三个值一起走高说明负载持续，只有 1 分钟高多半是瞬时尖峰。</li><li>vmstat 1 5：重点看 r 列和 wa 列。r（运行队列）长期大于核数说明 CPU 排队；wa（IO 等待）占比超过 20%~30% 说明瓶颈在磁盘。</li><li>top 头部 %Cpu(s)：us 高是业务代码在算，sy 高是系统调用或上下文切换过多，wa 高是在等磁盘，si/hi 高要查中断与硬件。</li><li>cat /proc/pressure/cpu、/proc/pressure/io、/proc/pressure/memory：内核 4.20+ 提供的 PSI 指标，比 load 更直接地反映“有多少任务在等资源”。</li><li>free -h：只看 available 这一列，buff/cache 高是正常的页缓存。available 接近 0 且 swap 持续增长，才是真正吃紧。</li><li>dmesg -T | grep -i -E &#39;oom|killed process&#39;：确认是否有进程被内存杀过，这是“服务莫名退出”最常见的根因。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>症状对照表：什么现象先跑哪条命令</h2>
 
 
 <table><thead><tr><th>现象</th><th>首选命令</th><th>看什么 / 判断标准</th></tr></thead><tbody><tr><td>整机变慢、SSH 卡顿</td><td>uptime、top</td><td>load 是否超过核数；top 头部 wa、sy 是否异常偏高</td></tr><tr><td>某进程 CPU 打满</td><td>top -c 按 P 排序；ps aux --sort=-%cpu | head</td><td>看是单线程跑满还是多线程；确认这是业务进程还是日志、备份等后台任务</td></tr><tr><td>CPU 高但用户态不高</td><td>pidstat -u 1 5；top 按 H 看线程</td><td>sy 高多为系统调用或上下文切换，用线程 ID 继续下钻</td></tr><tr><td>磁盘满</td><td>df -h；df -i</td><td>分清是块满还是 inode 满；inode 满常见于大量小文件或会话文件</td></tr><tr><td>删了文件空间不释放</td><td>lsof +L1</td><td>有进程仍持有已删除文件的句柄，需重启该进程或清空句柄</td></tr><tr><td>找哪个目录占空间</td><td>du -xh --max-depth=1 / | sort -h</td><td>用 -x 不跨挂载点，逐层下钻定位到具体目录再删</td></tr><tr><td>IO 等待高</td><td>iostat -xz 1；iotop</td><td>关注 %util、await、w/s；%util 长期贴近 100 说明磁盘饱和</td></tr><tr><td>内存持续上涨</td><td>free -h；ps aux --sort=-%mem | head</td><td>分清是进程内存泄漏，还是页缓存正常占用</td></tr><tr><td>怀疑是网络问题</td><td>ss -s；ss -tunlp；iftop</td><td>看连接总数、TIME_WAIT 堆积、带宽占用与重传</td></tr><tr><td>服务起不来、端口被占</td><td>systemctl status；ss -tunlp | grep 端口；journalctl -p err -b</td><td>看报错栈与端口占用进程，先确认是崩溃还是启动冲突</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-4">
 <h2>可照着执行的十分钟排查流程</h2>
 <p>按下面顺序执行，每步把输出记下来。通常到第三步就能锁定到具体 PID，第四、五步定位到具体文件或目录。</p>
 <ul><li>① 记录现场：date；uptime；nproc；df -h；free -h。留一份基线，避免排查过程中状态已经变化。</li><li>② 找耗 CPU 的进程：top -c 按 P 排序，或 ps aux --sort=-%cpu | head -10，记下 PID 与完整命令行。</li><li>③ 看进程细节：pidstat -p &lt;PID&gt; 1 5 看趋势，top -H -p &lt;PID&gt; 定位到具体线程；必要时 strace -p &lt;PID&gt; -c 统计系统调用，生产环境不宜长时间挂着。</li><li>④ 查磁盘：df -h 与 df -i 都要看，再用 du -xh --max-depth=1 / 逐层下钻；删除后空间没释放用 lsof +L1 找句柄。</li><li>⑤ 查 IO：iostat -xz 1 5 关注 %util 与 await，配合 vmstat 1 5 的 wa、bi/bo 两列交叉验证。</li><li>⑥ 查内存：free -h 看 available；ps aux --sort=-%mem | head；dmesg -T | grep -i oom 确认有无 OOM。</li><li>⑦ 查网络：ss -s 看总连接数，ss -tunlp 看监听进程，ss -tan | awk &#39;{print $1}&#39; | sort | uniq -c 看状态分布。</li><li>⑧ 查日志量：ls -lhS /var/log 与 journalctl --disk-usage；日志暴涨往往同时占满磁盘并拖高 IO。</li><li>⑨ 处置：优先重启异常进程或滚动日志（logrotate、truncate），扩容放到最后考虑。</li><li>⑩ 收尾：把本次异常时的命令输出存档，下次复发时直接对比基线，省掉一半时间。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-5">
 <h2>最容易误判的五个坑</h2>
 
 <ul><li>load 很高但 CPU 空闲：多半是进程卡在 D 状态（不可中断睡眠），用 ps -eo pid,stat,wchan:30,cmd | awk &#39;$2 ~ /^D/&#39; 找，再查 iostat、NFS 挂载或 dmesg 里的 IO 报错。</li><li>df -h 显示满但 du 找不到大文件：先看 df -i 是否 inode 耗尽，再看 lsof +L1 是否有已删除未释放的句柄，最后确认挂载点没有被上层目录覆盖。</li><li>buff/cache 占内存很多不等于内存泄漏：那是内核页缓存，看 available 才算实数，不要靠手动清 cache 来“解决”。</li><li>进程被 OOM 但 free 看起来还有内存：cgroup 限制是单独计数的，查 /sys/fs/cgroup/ 下的 memory.max 与 memory.events。</li><li>top 里 %CPU 超过 100% 是正常的：top 默认按单核计数，100% 表示一个核跑满，4 核机器全满会看到 400%；判断是否超载要看它和核数的比例。</li></ul>
+
+
 
 </section>
 
@@ -99,9 +129,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：一份配置管理多容器项目（带实战示例）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：一份配置管理多容器项目（带实战示例）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/git-workflow-solo.html">个人开发者 Git 分支规范：单人项目也要有章法</a></li></ul>
 </div>
 
 </main>

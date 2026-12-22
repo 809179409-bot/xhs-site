@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,41 +66,55 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>从零写 MCP Server 接入 AI Agent</h1>
 <p class="meta">更新于 2026-12-15</p>
+
 <p>很多人卡在同一处：官方示例能跑，但一旦换到自己的本地工具就失灵，或端到端没有报错、Agent 就是不调用工具；日志一打，连接又断。根源在协议细节、传输选择和工具描述设计这三件事没有对齐。下面按可执行顺序讲。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">协议要点：无状态核心与三个方法</a></li><li><a href="#sec-3">最小可用骨架：从零跑通的六步</a></li><li><a href="#sec-4">工具怎么设计，Agent 才用得对</a></li><li><a href="#sec-5">上线前检查清单与安全边界</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mcp-server-build-guide_diagram.png" alt="从零写 MCP Server 接入 AI Agent 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先说结论</h2>
 <p>如果工具只跑在自己电脑上、只服务本机一个客户端，直接用 stdio 传输：客户端按配置拉起你的子进程，用官方 SDK 注册两三个工具，很快就能跑通。等到需要多人共享、跨设备访问或长期常驻时，再改成 Streamable HTTP，把鉴权和会话补上。</p><p>真正决定 Agent 用得好不好的，是工具数量、工具描述和返回值设计，协议只是通道。模型只能靠工具名称、描述和 inputSchema 决定要不要调用、怎么传参；这三样没写好，协议实现再标准也不会被选中。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>协议要点：无状态核心与三个方法</h2>
 <p>MCP 基于 JSON-RPC 2.0。2026-07-28 版规范把协议改成了无状态核心：官方已取消 initialize/initialized 握手和 Mcp-Session-Id 会话，每个请求自带协议版本、客户端身份与能力（放在 params._meta 里）。最小可用的 Server 仍然只要实现三段：可选的 server/discover（想提前了解服务端能力时才调）、tools/list（返回工具定义，带 ttlMs 与 cacheScope 缓存提示）、tools/call（执行并返回结果）。resources 和 prompts 仍是可选能力，多数个人项目先不做也能用。</p><p>Streamable HTTP 请求必须带 MCP-Protocol-Version、Mcp-Method、Mcp-Name 三个请求头，网关和限流器可以直接按头路由、鉴权，不用解析 JSON 请求体；也正因为无状态，任意请求都能落到负载均衡后的任意实例。工具返回内容统一放在 content 数组里，失败时用 isError 标记而不是抛出异常，让模型能读懂错误并换参数重试。如果工具执行中途需要用户确认或补参数，用 MRTR（Multi Round-Trip Requests）：服务端返回 resultType: &#34;input_required&#34;，客户端把答案放进 inputResponses 重试原调用，不再依赖长连接。</p>
 
 <table><thead><tr><th>维度</th><th>stdio</th><th>Streamable HTTP</th></tr></thead><tbody><tr><td>适用场景</td><td>本机进程、单用户、一次性脚本式工具</td><td>远程或多人共享、需要跨设备与常驻运行</td></tr><tr><td>启动方式</td><td>客户端按 command/args/env 拉起子进程</td><td>独立部署的服务，客户端连 URL；任意请求可落到任意实例</td></tr><tr><td>通信形式</td><td>stdin/stdout 上按行分隔的 JSON-RPC 消息</td><td>HTTP POST 发送消息，需要流式时用请求级 SSE</td></tr><tr><td>鉴权</td><td>依赖本机进程权限与环境变量传密钥</td><td>按 Mcp-Method / Mcp-Name 请求头路由与鉴权，推荐 OAuth；DCR 已转向 CIMD</td></tr><tr><td>日志位置</td><td>只能写 stderr，写 stdout 会直接破坏协议</td><td>写服务端日志系统，不要混进响应体</td></tr><tr><td>状态管理</td><td>进程内自然有状态</td><td>协议层无状态：跨调用状态由工具显式返回句柄，让模型作为参数传回</td></tr><tr><td>调试方式</td><td>用 MCP Inspector 以命令方式拉起</td><td>用 Inspector 直接连 URL</td></tr><tr><td>常见坑</td><td>调试 print、第三方库往 stdout 输出导致消息解析失败</td><td>漏传必需请求头、网关超时与凭据误配</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>最小可用骨架：从零跑通的六步</h2>
 <p>建议先用官方 SDK 跑通，再决定是否需要手写 JSON-RPC 层。2026-07-28 版起 TypeScript、Python、Go、C# 四个一等 SDK 都已跟进无状态核心（Python 与 TypeScript SDK 月下载量均已破十亿）；版本协商、错误码、MRTR 和弃用迁移都有人替你处理，手写只会增加维护负担。</p>
 <ul><li>确定传输与入口：stdio 模式从 stdin 逐行读取 JSON-RPC 消息，写入 stdout 前保证只输出协议消息；远程模式用 Streamable HTTP，并带上 MCP-Protocol-Version、Mcp-Method、Mcp-Name 请求头</li><li>处理请求元信息：不需要写 initialize 握手，从每个请求的 _meta 读取客户端身份与能力；想提前声明能力时实现可选的 server/discover</li><li>实现 tools/list：返回 name、description、inputSchema 三件套，inputSchema 用 JSON Schema 写明必填项与类型，并按规范带 ttlMs 与 cacheScope 方便客户端缓存</li><li>实现 tools/call：校验参数、执行、按 content 数组返回；捕获异常并转为 isError 结果</li><li>需要中途补参数或请用户确认时用 MRTR：返回 resultType: &#34;input_required&#34;，客户端在 inputResponses 里带上答案重试原调用</li><li>用 MCP Inspector 自测：先列工具、再调一次成功路径和一次参数错误路径，最后写入客户端的 mcpServers 配置</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-4">
 <h2>工具怎么设计，Agent 才用得对</h2>
 <p>一个 Server 放 3 到 5 个工具通常够用；把选择空间留给模型之前，先问自己：模型只看名字和描述，能否判断何时该用它、何时不该用。描述要写清用途、边界和返回什么，而不是复述函数作用。</p><p>返回值要小。把整个目录或整份文件塞回上下文，会占用大量上下文窗口，还会干扰后续推理。返回摘要、关键字段、总数，以及需要时的分页游标。</p>
 <ul><li>名称统一成动词加名词的短标识，只使用字母、数字、下划线和连字符，避免缩写</li><li>description 写清三件事：做什么、什么时候用、什么时候别用（例如只读不改写）</li><li>参数尽量扁平，类型和枚举写清楚，必填项显式声明，能不用嵌套对象就不用</li><li>破坏性操作要单独一个工具并显式确认参数；不要把读取和删除合成一个工具靠参数切换</li><li>失败信息要可操作，如“路径不存在，检查相对根目录”而不是“error 500”</li><li>分页接口给出 limit、cursor 和 total，避免一次返回上千行</li><li>结果采用纯文本或结构化字段，不要返回只有你自己懂的格式字符串</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-5">
 <h2>上线前检查清单与安全边界</h2>
 <p>本地工具接入后，模型生成什么参数就会把它们传进来，执行者是你，责任也是你。安全边界要在服务端实现，无法靠提示词约束。</p>
 <ul><li>访问范围限定在某个根目录内，并对路径做规范化和越界校验，拒绝 .. 和符号链接逃逸</li><li>禁止直接拼接 shell 字符串，用参数数组或受限白名单执行</li><li>写操作先在临时目录验证，再原子替换；删除类操作建议先支持试运行</li><li>对单次结果大小和运行时间设上限，超时主动中止并返回可读错误</li><li>日志只写 stderr，同时过滤掉密钥、令牌与用户数据的完整原文</li><li>不在工具输出中回显环境变量和配置文件内容，防止密钥进入上下文</li><li>检查是否误用已废弃的 SSE 传输，远程场景统一走 Streamable HTTP</li><li>验证客户端重启、子进程崩溃、网络中断后能干净重连，不残留僵尸进程</li><li>避开已弃用能力：Roots、Sampling、Logging 已被标记弃用（至少保留 12 个月），新实现不要再依赖它们；长任务用 io.modelcontextprotocol/tasks 扩展</li><li>远程鉴权走 OAuth，并留意动态客户端注册 DCR 已正式弃用，新实现优先用 CIMD 客户端元数据文档</li></ul>
+
+
 
 </section>
 
@@ -244,6 +274,8 @@ for op, path in [(&#34;read&#34;, &#34;README.md&#34;), (&#34;read&#34;, &#34;..
 <h2>常见问题</h2>
 <h3>必须手写 JSON-RPC 吗，用软件包算不算“从零写”？</h3><p>不必手写。官方和各语言的社区 SDK 已经封装了传输层、协议版本与客户端信息处理，直接用 SDK 注册工具是最省事的做法。理解 JSON-RPC 消息的调用顺序在调试时很有价值，但为了“从零”去重写协议层，只会给自己增加维护负担。</p><h3>stdio 模式下加了一行日志后，连接就完全失败了，是什么原因？</h3><p>stdout 是协议通道，只能输出按行分隔的 JSON-RPC 消息。任何多余的输出，包括调试打印和某些库的警告，都会让客户端解析失败甚至断开。日志统一写到 stderr：大多数客户端会收集它，供你排查问题。</p><h3>一个 MCP Server 里放多少工具合适？</h3><p>个人项目建议控制在 3 到 5 个。工具越多，描述越长，模型选错的概率越高。功能多时优先按领域拆分，并保证每个工具目的单一、边界清晰，而不是加一个 mode 参数，把所有操作塞进一个大工具里。</p><h3>接本地文件、数据库这类工具时，怎么防止模型误删误改？</h3><p>四层防护：限定根目录并校验路径；删除和覆盖类操作单独建工具，并带显式确认参数；默认开启试运行，或先做临时文件加原子替换；对单次调用加执行超时，并限制输出大小。把关在代码层，不要指望提示词约束。</p>
 </section>
+
+
 
 
 

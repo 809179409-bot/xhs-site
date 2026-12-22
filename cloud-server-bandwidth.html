@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,76 +66,100 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>云服务器1M带宽能撑多少访问？日访问量估算公式与瓶颈分析（2026）</h1>
 <p class="meta">更新于 2026-12-21</p>
+
 <p>很多人买云服务器时随手勾个 1M 带宽，买完才开始慌：这够不够用？会不会一上线就卡成幻灯片？问题在于大家只知道「1M」这个数字，却不知道它对应多少 QPS、多少 PV。下面把换算方法和判断标准拆开讲，讲到你能自己算。全文只讲可验证的换算关系，不编造价格，也不给「感觉够用」这种结论。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">先把 1M 带宽换算成能感知的数字</a></li><li><a href="#sec-3">带宽、并发、QPS、PV 到底是什么关系</a></li><li><a href="#sec-4">不同站点类型，1M 带宽大概能撑多少</a></li><li><a href="#sec-5">从日 PV 反推带宽：三个完整算例</a></li><li><a href="#sec-6">带宽没跑满也卡？常见瓶颈在哪里</a></li><li><a href="#sec-7">选固定带宽还是按流量计费</a></li><li><a href="#sec-8">1M 带宽下的优化手段与效果量级</a></li><li><a href="#sec-9">几个容易踩的认知误区</a></li><li><a href="#sec-10">上线前检查清单</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/cloud-server-bandwidth_diagram.png" alt="云服务器1M带宽能撑多少访问？日访问量估算公式与瓶颈分析（2026） 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先说结论</h2>
 <p>1M 带宽的理论峰值是 128 KB/s，实际能稳定跑到 100 KB/s 左右，满跑一天约 10GB、一个月约 300GB 流量。它撑不住高并发，也撑不住大图页面：轻量博客、个人主页、纯接口类服务完全够用；图文站稍紧张；图库、下载站、视频直接不考虑。判断标准只有两条：单次访问下载多大、峰值并发多少。</p><p>把这套标准落成一条可执行的判断线：单次访问总下载量不超过 80KB、峰值并发不超过 3，1M 带宽基本不用操心；单次访问在 100–600KB 之间，就必须靠压缩、浏览器缓存和 CDN 把回源体积压下来，否则随便来几个人刷新页面就会卡；单次访问超过 1MB，1M 带宽在物理上就不成立，先把图片和视频挪走，再谈升带宽。注意这里说的是「回源体积」而不是「页面原图体积」，两者的差距就是缓存和 CDN 的价值。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>先把 1M 带宽换算成能感知的数字</h2>
 <p>1Mbps ÷ 8 = 128 KB/s，这是理论峰值。扣掉 TCP 握手、协议头和偶尔的重传，实际能稳定用到约 100 KB/s。按满载算，每小时约 360MB，一天约 10GB，一个月约 300GB，这就是 1M 带宽的流量上限。</p><p>估算带宽用这个公式：所需带宽(Mbps) ≈ 峰值 QPS × 平均单次响应大小(KB) × 8 ÷ 1024。注意「平均单次响应大小」要算上 HTML、CSS、JS 和图片，只估 HTML 会严重低估。举例：峰值 5 QPS、每次响应 100KB，就是 5×100×8÷1024 ≈ 3.9 Mbps，说明 1M 带宽撑不住 5 QPS 的 100KB 页面。</p><p>估算月流量用这个公式：月流量 ≈ 月 PV × 单次访问总下载量 ×（1 − 缓存命中率）。开了浏览器缓存和 CDN，命中率往往能到八成以上，回源流量比账面数字小得多，这也是 1M 带宽能撑住小站的关键。</p><p>顺带纠正一个高频误解：带宽单位是小写 b 的 bit，文件大小单位是大写 B 的 Byte，1 Byte = 8 bit，所以「1M 带宽」永远不等于「1MB/s」，两者差 8 倍。控制台里写的 1Mbps、测速软件显示的 MB/s、下载器显示的 KB/s，是同一件事的三种表述，换算时先把单位统一再套公式，就不会算出离谱的结论。下面这张表把两个口径放在一起，方便直接对照。</p>
 
 <table><thead><tr><th>时间尺度</th><th>理论峰值（128 KB/s）</th><th>实际可用（约 100 KB/s）</th></tr></thead><tbody><tr><td>1 秒</td><td>约 128 KB</td><td>约 100 KB</td></tr><tr><td>1 分钟</td><td>约 7.5 MB</td><td>约 6 MB</td></tr><tr><td>1 小时</td><td>约 450 MB</td><td>约 360 MB</td></tr><tr><td>1 天</td><td>约 10.8 GB</td><td>约 8.6 GB（工程上按 10 GB 估）</td></tr><tr><td>1 个月（30 天）</td><td>约 324 GB</td><td>约 260 GB（工程上按 300 GB 估）</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>带宽、并发、QPS、PV 到底是什么关系</h2>
 <p>很多人把「同时在线人数」「并发连接数」「QPS」当成同一个词用，算出来的结果自然对不上。在线人数是保活状态，一个人挂着页面不产生流量；并发连接数是同一瞬间服务器正在处理的请求数；QPS 是每秒新进来的请求数；PV 是一整天累计的页面访问量。真正吃掉带宽的是并发请求和每个请求的体积，而不是在线人数。</p><p>利特尔法则给出了这三个量的桥梁：并发连接数 ≈ QPS × 平均响应时间（秒）。同样是 10 QPS，响应时间 0.2 秒时只占用约 2 个并发，响应时间拖到 2 秒就变成 20 个并发，服务器要同时撑住的连接和缓冲区都翻了十倍。这就是为什么在 1M 带宽下，把接口从 1 秒优化到 200 毫秒，比换更大的带宽往往更有效。</p><p>从 PV 推 QPS 时，别只算 HTML。一个页面的请求数是 HTML、CSS、JS、字体、图片、接口响应的总和，未优化的页面几十个请求很常见，而其中绝大多数本可以被浏览器缓存命中，只有首访或缓存过期时才真正占用服务器带宽。所以估算时要把「页面总下载量」和「回源量」分开：前者决定用户体感，后者决定服务器带宽账单。</p><p>把三条公式串起来用，就是一套完整的估算链路：</p>
 <ul><li>并发连接数 ≈ QPS × 平均响应时间（秒），用来判断服务器要同时撑多少连接。</li><li>日均 QPS ≈ 日 PV × 每个 PV 的请求数 ÷ 86400；峰值 QPS ≈ 日均 QPS × 峰值系数（常见 3–5，被推荐或做活动时可能更高）。</li><li>所需带宽(Mbps) ≈ 峰值 QPS × 平均单次回源响应大小(KB) × 8 ÷ 1024。</li><li>月回源流量 ≈ 月 PV × 单次访问回源量(KB) ×（1 − 静态资源 CDN/浏览器缓存命中率）。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-4">
 <h2>不同站点类型，1M 带宽大概能撑多少</h2>
 <p>下表按「峰值并发 ÷ 10 ≈ 日均 QPS」折算，并假设静态资源已开启压缩和缓存。没做压缩和缓存的话，实际承载能力会明显低于表里数字。</p><p>读表时注意两点。第一，表里的「日均 PV 量级」是把峰值并发摊平后的数量级估计，真实流量是波动的，一篇内容被转发就可能瞬间冲到峰值，所以量级估计只能用来排除明显不合适的方案，不能当作承诺。第二，「纯 API」一项看着很美，但它对响应体大小极其敏感：返回 10KB 的 JSON 和返回 200KB 的列表接口，承载能力差 20 倍，接口分页和字段裁剪比升带宽便宜得多。</p><p>如果你的站点介于两类之间，比如博客带几张配图，最稳的做法是先把页面总传输量测出来再套公式，而不是照着表格硬套。测法很简单：浏览器 F12 → Network → 勾上 Disable cache 后刷新，看底部的 transferred 总量和请求数，这两个数字就是你自己的真实输入。</p>
 
 <table><thead><tr><th>站点类型</th><th>一次访问大致下载量</th><th>1M 带宽可承受的峰值并发</th><th>折合日均 PV 量级</th></tr></thead><tbody><tr><td>纯 API / JSON 接口</td><td>1–10 KB</td><td>十几到几十 QPS</td><td>十万级</td></tr><tr><td>轻量博客 / 静态页面（已压缩+缓存）</td><td>30–80 KB</td><td>1.5–4 QPS</td><td>万级</td></tr><tr><td>图文资讯 / 企业官网（每页 3–5 张图）</td><td>200–600 KB</td><td>0.2–0.6 QPS</td><td>千级</td></tr><tr><td>图库 / 下载站 / 短视频</td><td>1 MB 以上</td><td>几乎跑不动</td><td>不适用</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-5">
 <h2>从日 PV 反推带宽：三个完整算例</h2>
 <p>把公式落到具体场景，才看得清 1M 到底处在什么位置。下面的数字都是算术推导，用来说明量级关系，不代表任何厂商的性能承诺。</p><p>例一，个人技术博客。日 PV 3000，每 PV 只有一个 HTML 需要回源，图片全部走 CDN 和对象存储，回源体积按 12KB 算。日均 QPS ≈ 3000 × 1 ÷ 86400 ≈ 0.035，峰值按 10 倍也只有 0.35 QPS；就算峰值瞬间同时来 3 个首屏请求，带宽 ≈ 3 × 12 × 8 ÷ 1024 ≈ 0.28 Mbps。日回源流量 3000 × 12KB ≈ 36MB，一个月约 1.1GB。结论是 1M 带宽相当宽裕，预算应该花在 CDN 和备份上，而不是升级带宽。</p><p>例二，企业官网。日 PV 2000，每页含 3–5 张图，图片直连服务器时单次访问 400KB。峰值同时 2 个首屏请求，需要 2 × 400 × 8 ÷ 1024 ≈ 6.25 Mbps，1M 直接不够；如果图片全部挪到对象存储加 CDN，回源只剩 20KB 的 HTML 和少量接口，2 × 20 × 8 ÷ 1024 ≈ 0.31 Mbps，1M 又够用了。同一个站点，结论完全取决于静态资源放在哪。</p><p>例三，图库或下载站。单页 2MB 起步，即使接了 CDN、假设回源只剩 800KB，一个并发也要 800 × 8 ÷ 1024 ≈ 6.25 Mbps。这类站点不该讨论 1M 够不够，而应该先问「这些文件为什么要经过服务器」。</p><p>三个例子指向同一个判断顺序：先减体积（压缩、转格式、分页），再拆流量（CDN、对象存储、图床），最后才考虑升带宽。前两步基本是一次性配置成本，第三步是每月持续付费；顺序反过来做，往往花了钱也没解决体感问题。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-6">
 <h2>带宽没跑满也卡？常见瓶颈在哪里</h2>
 <p>带宽只是链路里的第一道闸门。它跑满了，问题一定出在带宽；但它没跑满，也不代表服务器没问题。线上最常见的卡顿，往往不是带宽不够，而是下面几类。</p><p>第一类是方向搞反。云服务器的公网带宽通常限制的是出方向，也就是服务器发给用户的数据；入方向往往更大。所以别用「我在服务器上上传文件很快」来证明「用户打开页面也很快」，这两个方向不是一回事。</p><p>第二类是响应时间拖长导致连接被占住。并发 = QPS × 响应时间，接口 TTFB 从 100 毫秒涨到 1 秒，同样 QPS 下占用的连接数和带宽时间就放大 10 倍。1M 带宽下最典型的现象是「带宽曲线没贴顶，但用户都在转圈」，此时该查的是后端和数据库，不是带宽。</p><p>第三类是大文件队头阻塞。1M 带宽相当于一根很细的管子，一个 50MB 的下载请求就能独占整条管子几十秒，期间其他人的 HTML 请求只能排队或超时。所以下载包、视频、备份导出这类流量必须从主站剥离，而不是指望带宽自动扩容。</p>
 
 <table><thead><tr><th>瓶颈类型</th><th>典型表现</th><th>快速判断方法</th><th>处理方向</th></tr></thead><tbody><tr><td>公网出带宽打满</td><td>整站变慢，一个大文件拖慢所有人</td><td>监控里出带宽曲线长时间贴顶</td><td>压缩、上 CDN、对象存储分流、升带宽</td></tr><tr><td>单连接速度慢 / RTT 高</td><td>首屏白屏久，跨地区用户更明显</td><td>抓包看握手耗时和首字节时间</td><td>接 CDN、开启 HTTP/2 或 HTTP/3、就近节点</td></tr><tr><td>后端处理慢（TTFB 高）</td><td>接口偶发超时，带宽没满但没人打开页面</td><td>看服务器处理时间与慢查询日志</td><td>加缓存、优化 SQL、异步化</td></tr><tr><td>连接数 / 文件句柄耗尽</td><td>报 502、连接被拒绝</td><td>查连接数与系统 ulimit 限制</td><td>调大限制、加连接池、做限流</td></tr><tr><td>图片或静态资源过大</td><td>首屏传输量几 MB，手机端尤其明显</td><td>F12 里按 transferred 大小排序</td><td>转 WebP/AVIF、按展示尺寸裁剪、懒加载</td></tr><tr><td>爬虫或恶意刷量</td><td>流量突增，来源集中，UA 异常</td><td>分析访问日志里的 IP 与路径分布</td><td>robots 限制、限流、封禁、加验证</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-7">
 <h2>选固定带宽还是按流量计费</h2>
 <p>两种计费方式没有绝对优劣，要看你的流量形状。固定带宽是按带宽上限包时段，超了就跑满、不会额外计费，费用可控，适合流量平稳、怕账单失控的个人站；按流量计费是用了多少算多少，空闲时几乎不花钱，但被爬虫扫、被恶意刷或者链接被转发到热门社区时，账单可能突然抬高。</p><p>判断思路：日均流量波动小、能接受偶尔被限速，选固定带宽；访问集中在少数几天、平时几乎没人，选按流量计费，但一定要同时设置流量包、费用告警和带宽上限。无论选哪种，具体单价和套餐档位以各云厂商官网为准，不要拿旧活动价做长期规划。</p><p>另外要区分带宽和流量不是一回事：带宽决定「同时能跑多快」，流量决定「一共传了多少」。1M 带宽满跑一月的 300GB 是理论上限，实际还受你配置的带宽峰值限制，超过带宽上限的请求只会排队或超时，并不会自动变成更多流量。</p><p>一个常见的折中方案是「小固定带宽 + 流量包 + CDN」：源站只留 1–3M 保证动态接口和回源，静态资源交给 CDN 按量计费，既能挡住突发账单，又不用为大量闲置带宽长期付费。是否划算取决于你站点的静态与动态比例，建议先用监控跑两周真实数据再决定，不要凭感觉选。</p>
 <ul><li>日均流量曲线平稳、波动在 2 倍以内：固定带宽更省心。</li><li>流量集中在少数活动日、平时几乎没人访问：按流量计费，但必须配费用告警。</li><li>存在大文件下载、视频、数据备份外发：优先放对象存储和 CDN，别让这些流量走云服务器。</li><li>站点公开可见、可能被爬：无论哪种计费，都要设置带宽上限、接口限流和访问日志留存。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-8">
 <h2>1M 带宽下的优化手段与效果量级</h2>
 <p>在 1M 这个量级上，优化不是锦上添花，而是决定生死的变量。下面这些手段都是通用做法，收益量级取决于站点内容结构，最终效果请以你自己 F12 里测到的 transferred 数字为准。</p><p>建议的执行顺序是：先改配置就能生效的（压缩、缓存头），再改内容生产的（图片格式与尺寸、接口字段），最后才动架构（CDN、对象存储）。每一步做完都复测一次，确认收益再进下一步，避免一次改十项导致问题定位不清。</p>
 
 <table><thead><tr><th>优化手段</th><th>大致收益</th><th>注意事项</th></tr></thead><tbody><tr><td>开启 gzip 或 brotli 压缩</td><td>HTML/JS/CSS 通常能压掉七成以上</td><td>图片、视频、已压缩包不要再压，纯属浪费 CPU</td></tr><tr><td>图片转 WebP 或 AVIF 并按展示尺寸裁剪</td><td>同类图片常见缩小 25%–35% 甚至更多</td><td>原图保留在对象存储，页面只用衍生尺寸</td></tr><tr><td>静态资源长缓存 + 文件名带哈希</td><td>二次访问几乎不产生回源请求</td><td>资源更新要靠文件名变化，而不是让用户清缓存</td></tr><tr><td>接入 CDN</td><td>回源流量与源站带宽大幅下降</td><td>动态接口和带登录态的请求仍回源，需单独估算</td></tr><tr><td>大文件放对象存储或图床</td><td>源站带宽压力基本归零</td><td>注意跨域配置、防盗链以及对象存储侧的流量费用</td></tr><tr><td>启用 HTTP/2 或 HTTP/3</td><td>多请求并发时减少队头阻塞</td><td>需要 HTTPS，极老客户端不支持</td></tr><tr><td>接口分页与字段裁剪</td><td>单次响应体积可成倍下降</td><td>避免前端一次拉全量列表再本地筛选</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-9">
 <h2>几个容易踩的认知误区</h2>
 <p>很多关于带宽的争论，本质是概念没对齐。下面这些说法在社区里反复出现，逐条拆开会省掉不少试错成本。</p>
 <ul><li>「1M 带宽就是 1MB/s」：单位差 8 倍，按这个算会把需求高估 8 倍或低估 8 倍。</li><li>「同时在线 100 人就得 100M 带宽」：在线人数不等于并发请求，真正占用服务器带宽的是未被缓存命中的回源请求。</li><li>「带宽跑满服务器就挂了」：跑满只意味着新请求排队变慢，CPU 和内存充足时服务本身不会崩，先看监控再下结论。</li><li>「估带宽只算 HTML」：CSS、JS、字体、图片、接口响应都在同一根管子里。</li><li>「买了大带宽就不用优化」：10M 也扛不住一个原图直出的图库，体积问题不会因为带宽变大而消失，只会更晚暴露。</li><li>「按流量计费一定更便宜」：被刷量或被转载到热门社区时账单会失控，必须同时有带宽上限和费用告警。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-10">
 <h2>上线前检查清单</h2>
 <p>下面这份清单按「改配置 → 改内容 → 加监控 → 留后路」的顺序排列，上线前逐条过一遍，能挡掉大部分 1M 带宽翻车场景。</p>
 <ul><li>开启 gzip 或 brotli 压缩，HTML/JS/CSS 通常能压掉七成以上。</li><li>图片转 WebP 或 AVIF，并按展示尺寸裁剪，不要原图直出。</li><li>静态资源加长缓存头，配 CDN 或至少让浏览器缓存生效。</li><li>限制单页请求数，合并小图标，图标优先用字体或 SVG。</li><li>压测一次：用本机工具模拟并发，看 1M 带宽下响应时间是否超过 2 秒。</li><li>配置带宽监控和费用告警，给异常流量留出反应时间。</li><li>把可下载的大文件、视频放到对象存储或第三方图床，不占服务器带宽。</li><li>确认是否需要 IPv6、是否需要备案，避免上线当天才发现限制。</li><li>清缓存后实测一次首屏，把单页 transferred 总量压到 100KB 以内为目标。</li><li>给接口加基本限流，避免单个慢请求长时间占住带宽和连接。</li><li>确认带宽上限、流量包与费用告警都已配置，并留出至少一倍余量。</li><li>准备降级预案：突发流量时先关图片、关评论、切静态页，而不是临时改配置。</li></ul>
+
+
 
 </section>
 
@@ -136,9 +176,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
 
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/hongkong-vs-mainland-server.html">香港服务器和国内地域怎么选？备案、延迟与访问速度对比（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-server-config.html">学Docker和Linux买什么云服务器配置？2核2G够不够一次讲清</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/hongkong-vs-mainland-server.html">香港服务器和国内地域怎么选？备案、延迟与访问速度对比（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/docker-server-config.html">学Docker和Linux买什么云服务器配置？2核2G够不够一次讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li></ul>
 </div>
 
 </main>

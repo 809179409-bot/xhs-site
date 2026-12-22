@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,56 +66,40 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限</h1>
 <p class="meta">更新于 2026-12-22</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 16 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>桌宠如果隔十分钟就冒一句话，用户第一天就会把它关掉。主动搭话需要一个“该不该开口”的调度器：什么情况算时机、什么时候必须闭嘴、一天最多说几次。这篇拆星璃 proactive 模块的判定规则。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四类触发：按优先级一次只触发一个</a></li><li><a href="#sec-2">默认阈值：45 分钟空闲、90 分钟久坐、20 分钟冷却</a></li><li><a href="#sec-3">统一闸门：静默、冷却、日上限</a></li><li><a href="#sec-4">定时档位与跨天重置</a></li><li><a href="#sec-5">重启恢复与时钟回拨保护</a></li><li><a href="#sec-6">怎么调参数</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-proactive_diagram.png" alt="主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>四类触发：按优先级一次只触发一个</h2>
 <p>主进程每 60 秒调用一次 tick，模块按固定优先级依次判断四类触发，一个 tick 最多触发一次：return 是离开一段时间后回来；scheduled 是到点的定时问候；sit 是连续在电脑前坐太久；idle 是在场但很久没主动聊天。</p><p>优先级顺序很重要。用户刚回到座位时，久坐提醒和定时问候可能同时满足，先给“欢迎回来”最自然；如果这一轮已经触发了别的原因，其余原因等下一个 tick 再判断，不会一次弹出多条气泡。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>默认阈值：45 分钟空闲、90 分钟久坐、20 分钟冷却</h2>
 <p>默认参数写在代码里，config.json 里用 proactive 字段可以覆盖。idle 判定为 45 分钟没聊天，sit 判定为连续在场 90 分钟，离开判定为 10 分钟无输入，两次主动搭话之间至少间隔 20 分钟冷却，每日上限 8 次。</p><p>静默时段默认是 23 点到次日 8 点，支持跨零点判断。只要当前小时落在静默区间，任何触发都不能开口。无输入少于 60 秒视为用户正在用电脑，这个阈值影响离开与在场的判断。</p>
 
 <table><thead><tr><th>触发原因</th><th>默认阈值</th><th>说明</th></tr></thead><tbody><tr><td>return</td><td>离开超过 10 分钟</td><td>回来后问候一次</td></tr><tr><td>scheduled</td><td>9 / 12 / 15 / 18 / 22 点</td><td>每天每个档位最多一次</td></tr><tr><td>sit</td><td>连续在场 90 分钟</td><td>久坐关怀，每次坐姿周期一次</td></tr><tr><td>idle</td><td>45 分钟没聊天</td><td>在场但安静太久时搭话</td></tr><tr><td>冷却 / 日上限</td><td>20 分钟 / 8 次</td><td>统一闸门，所有原因共用</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>统一闸门：静默、冷却、日上限</h2>
 <p>所有触发最后都要过 canFire 闸门：功能被关闭、处于静默时段、距上次主动搭话不足冷却时间、当天次数已达上限，任一条件满足都拒绝触发。参数在初始化时做数值兜底，非法值回落到默认，避免 NaN 让判断全部失效。</p><p>真正触发时先更新冷却时间与当天计数，并把已触发的定时档位一起落盘，然后再调用投递回调。两个状态一起写，避免中间态被重启读到，出现“计数加了但档位没记、重启后再发一遍”的问题。</p><p>tick 里的离开与回来是一条状态机：无输入超过 awayMinutes 就记为离开并清空坐姿计时；从离开状态回来时先触发一次 return，并把坐姿起点重置为当前时间；刚回到电脑前但还不活跃的 60 秒内只观望不打扰。久坐提醒每个在场时段只提一次，而且只有在真正触发成功后才置位，否则被静默期或冷却拒绝后，这段时段的久坐关怀会被永久吞掉。</p>
 
 
-</section>
 
-<section>
-<h2>定时档位与跨天重置</h2>
-<p>定时问候固定五个整点档位：9 点早上、12 点中午、15 点下午、18 点傍晚、22 点晚上。每个档位的键由日期和小时组成，触发后加入已触发集合，当天不会重复；跨天后日期键变化，清空当日计数与已触发档位。</p><p>上午 10 点才打开电脑时，9 点的档位已经错过，不会补发，避免一开机连续弹两条问候。</p><p>匹配档位时先检查当前日期是否与状态里的 dayKey 一致，不一致就清零当日计数与已触发档位；再找当前小时等于档位小时、且尚未触发过的档位。冷却、次数和档位都在真正投递前一起更新，避免投递失败留下中间态。配置补丁通过 configure 热更新，托盘开关和配置改动不需要重启调度器。</p>
-
-
-</section>
-
-<section>
-<h2>重启恢复与时钟回拨保护</h2>
-<p>冷却与日计数必须跨重启保留，否则重启就能绕过每日上限，或把当天已发过的定时问候再发一遍。加载状态时只认同一天的计数与档位；冷却时间也沿用，但如果系统时间被回拨导致记录的触发时间落在未来，就按没记过处理，别让冷却卡死。</p><p>落盘失败不会静默吞掉：模块累计失败次数并只告警一次，同时通过状态接口把 persistError 暴露给界面，否则用户只会看到“重启后计数归零”，却不知道根本没写进去。</p>
-
-
-</section>
-
-<section>
-<h2>怎么调参数</h2>
-<p>默认值适合大多数桌面场景，但不同人的节奏差异很大。</p>
-<ul><li>怕打扰：把 maxPerDay 降到 2 到 3，cooldownMinutes 提到 60</li><li>办公提醒：保留 sitMinutes 90，静默时段按作息调整</li><li>测试时：传入全新的 config 与内存状态，不读写真实状态文件</li><li>触发文案和投递由主进程回调负责，调度模块不生成文案也不碰界面</li></ul>
-
-</section>
-
-
-
-<section>
-<h2>关键代码</h2>
-
+<div class="codeblock">
 <h3>默认参数与统一闸门（app/proactive/index.js）</h3>
 <pre><code class="language-js">const DEFAULTS = {
   enabled: true,
@@ -119,8 +119,39 @@ function canFire(now) {
   return true;
 }</code></pre>
 <p>所有触发共用同一道闸门，规则集中在一处才不容易在新增触发类型时漏掉限制。</p>
+</div>
+
 
 </section>
+
+<section id="sec-4">
+<h2>定时档位与跨天重置</h2>
+<p>定时问候固定五个整点档位：9 点早上、12 点中午、15 点下午、18 点傍晚、22 点晚上。每个档位的键由日期和小时组成，触发后加入已触发集合，当天不会重复；跨天后日期键变化，清空当日计数与已触发档位。</p><p>上午 10 点才打开电脑时，9 点的档位已经错过，不会补发，避免一开机连续弹两条问候。</p><p>匹配档位时先检查当前日期是否与状态里的 dayKey 一致，不一致就清零当日计数与已触发档位；再找当前小时等于档位小时、且尚未触发过的档位。冷却、次数和档位都在真正投递前一起更新，避免投递失败留下中间态。配置补丁通过 configure 热更新，托盘开关和配置改动不需要重启调度器。</p>
+
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>重启恢复与时钟回拨保护</h2>
+<p>冷却与日计数必须跨重启保留，否则重启就能绕过每日上限，或把当天已发过的定时问候再发一遍。加载状态时只认同一天的计数与档位；冷却时间也沿用，但如果系统时间被回拨导致记录的触发时间落在未来，就按没记过处理，别让冷却卡死。</p><p>落盘失败不会静默吞掉：模块累计失败次数并只告警一次，同时通过状态接口把 persistError 暴露给界面，否则用户只会看到“重启后计数归零”，却不知道根本没写进去。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>怎么调参数</h2>
+<p>默认值适合大多数桌面场景，但不同人的节奏差异很大。</p>
+<ul><li>怕打扰：把 maxPerDay 降到 2 到 3，cooldownMinutes 提到 60</li><li>办公提醒：保留 sitMinutes 90，静默时段按作息调整</li><li>测试时：传入全新的 config 与内存状态，不读写真实状态文件</li><li>触发文案和投递由主进程回调负责，调度模块不生成文案也不碰界面</li></ul>
+
+
+
+</section>
+
+
 
 
 
@@ -131,9 +162,21 @@ function canFire(now) {
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-memory-tiers.html">长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期</a> — 桌面 Agent 的长期记忆怎么不变成垃圾场：按会话分片、事实/状态/推测三层分级、查询相关的 2200 字注入预算、相似合并与过期归档。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html">任务看板不串条目：稳定 ID、整份替换认领与只读降级</a> — Agent 任务看板的数据层设计：稳定 ID、模型整份替换时的认领规则、条目级操作、12 条未完成上限、验收条件与读取失败时的只读降级。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html">后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted</a> — 桌面 Agent 的后台任务队列设计：六种状态、FIFO 串行约束、幂等收尾、队列与终态裁剪，以及进程重启后把运行中任务如实标成 interrupted。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html">后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-budget.html">长工具结果别把上下文撑爆：头尾保留、hash 回取与配对保护</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html">后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html">二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html">桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</a></li></ul>
 </div>
 
 </main>

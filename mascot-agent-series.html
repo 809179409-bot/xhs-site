@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星璃桌面 Agent 实战系列：27 篇真实项目拆解 | 云选笔记</title>
+<meta name="description" content="星璃桌面 AI Agent 实战系列总览：按架构、记忆与检索、任务协作、桌宠素材分组，附推荐阅读顺序，全部基于真实源码、实拍截图与实测数据。">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:820px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:28px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 14px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.group{border:1px solid var(--line);border-radius:10px;padding:6px 18px 12px;margin:18px 0}
+.group h2{font-size:17px;margin:14px 0 8px}
+.group ol{margin:0;padding-left:22px}
+.group li{margin:12px 0}
+.group a{font-weight:600;text-decoration:none}
+.group a:hover{text-decoration:underline}
+.desc{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+a{color:var(--link)}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>星璃桌面 Agent 实战系列</h1>
+<p class="meta">共 27 篇 · 最近更新 2026-12-22</p>
+<p>这里记录我从零手搓一个桌面 AI Agent 时做过的设计取舍、踩过的坑和验证方式。每篇只讲清一个问题：为什么普通做法不够、实现上怎么取舍、真实运行结果是什么、有哪些已知限制。</p>
+<p>建议按下面的分组顺序阅读：先看架构与权限建立整体印象，再看记忆与检索，随后是任务协作与审批，最后是技能、评测和桌宠素材管线。也可以直接挑感兴趣的一篇跳读。</p>
+
+<div class="group">
+<h2>先读：整体架构与权限边界</h2>
+<ol>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a><span class="desc">拆解星璃的 Electron 多窗口架构：三个常驻主窗口加一个临时浮层、4 份 preload 白名单、126 个 ipcMain 通道，以及 main.js 的模块拆分边界。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a><span class="desc">桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a><span class="desc">拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a><span class="desc">拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。</span></li>
+
+</ol>
+</div>
+
+<div class="group">
+<h2>记忆、经验与检索</h2>
+<ol>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html">本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习</a><span class="desc">本地 RAG 不一定要向量数据库：500 字切块、0.45 阈值重排、经验卡与 FSRS 复习、三库召回融合，以及不引向量数据库的取舍。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-experience-network.html">236 张经验卡怎么管：三份备份、原子写与 3D 星图的工程取舍</a><span class="desc">拆解本地桌面 Agent 的经验网络：236 张经验卡的原子写与三份轮转备份、损坏只读保护、DUE_PER_DAY=3 的复习上限，以及 3D 星图与纯列表双视图的取舍。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anchors.html">经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型</a><span class="desc">拆解经验网络的锚点模型：卡片为什么通过锚点聚合、归一化为何只做精确归并、星图为何锚点优先，以及锚点如何影响检索、复习与周报。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-memory-tiers.html">长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期</a><span class="desc">桌面 Agent 的长期记忆怎么不变成垃圾场：按会话分片、事实/状态/推测三层分级、查询相关的 2200 字注入预算、相似合并与过期归档。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html">三库融合检索：为什么经验卡不参加 RRF 混排</a><span class="desc">经验卡、知识库、代码库三路召回怎么合并：RRF 按名次融合、单库最多占七成配额、跨库去重与失败隔离，以及经验卡为何单独成一节。</span></li>
+
+</ol>
+</div>
+
+<div class="group">
+<h2>任务、并发与审批</h2>
+<ol>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html">任务看板不串条目：稳定 ID、整份替换认领与只读降级</a><span class="desc">Agent 任务看板的数据层设计：稳定 ID、模型整份替换时的认领规则、条目级操作、12 条未完成上限、验收条件与读取失败时的只读降级。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a><span class="desc">多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html">子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</a><span class="desc">Agent 子代理并发的工程约束：3 个并发、6 个任务、单任务 8 轮，以及 token、费用、墙钟、工具调用四维共享预算与 60% 降级串行。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a><span class="desc">Agent 写文件的撤销机制：写前基线、逐块撤销要求文件未被改动、整份回滚跳过外部修改、按会话分账与内存上限淘汰。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a><span class="desc">AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html">后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted</a><span class="desc">桌面 Agent 的后台任务队列设计：六种状态、FIFO 串行约束、幂等收尾、队列与终态裁剪，以及进程重启后把运行中任务如实标成 interrupted。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-proactive.html">主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限</a><span class="desc">桌面桌宠的主动提醒调度：四类触发按优先级判定、静默时段与冷却闸门、每日 8 次上限、定时档位跨天重置与重启状态恢复。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-budget.html">长工具结果别把上下文撑爆：头尾保留、hash 回取与配对保护</a><span class="desc">Agent 工具结果的上下文治理：micro-compact 短桩与 recall 回取、硬预算下的头尾保留、多模态 token 估算、tool_call 配对保护与落盘失败退化。</span></li>
+
+</ol>
+</div>
+
+<div class="group">
+<h2>技能、规则与评测</h2>
+<ol>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a><span class="desc">拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html">规则、提示词与自定义智能体：把 AI 行为当代码来管</a><span class="desc">把提示词、项目规则和子代理角色文件化：规则四种生效方式、提示词版本与 SHA-1 指纹校验、自定义智能体 frontmatter 与权限收窄。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</a><span class="desc">独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html">桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</a><span class="desc">桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。</span></li>
+
+</ol>
+</div>
+
+<div class="group">
+<h2>桌宠、语音与素材</h2>
+<ol>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a><span class="desc">拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html">二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</a><span class="desc">桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html">桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</a><span class="desc">桌宠动作素材生产管线：960 母版画布、固定打包框对齐、循环动作接缝处理、脚底阴影清理，以及 VP9 带透明通道 WebM 的编码参数与缺帧校验。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</a><span class="desc">桌宠语音与 PPT 管线：本地与 edge 双通道回退、渲染层播放、内容契约与 18 种版式，以及超框自检与字段回退的工程取舍。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html">本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截</a><span class="desc">桌面 Agent 的离线语音输入链路：唤醒词去标点归一化、按原文下标切出指令、繁简与同音别名容错，以及 Whisper ONNX 的 30 秒上限、静音拦截与模型释放。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html">PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式</a><span class="desc">PPT 生成管线的配图实现：图库检索与文生图降级、统一风格锁、磁盘缓存、90 秒总时限与限流间隔、按文件头识别真实图片格式。</span></li>
+
+</ol>
+</div>
+
+<p>站内所有截图来自隔离演示环境，不包含真实用户数据；数据规模类数字会随版本变化，正文中更关注阈值、上限等结构性参数。</p>
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+</body>
+</html>

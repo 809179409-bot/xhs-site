@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,63 +66,42 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期</h1>
 <p class="meta">更新于 2026-12-22</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 8 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>Agent 记住用户越多，越容易把过期的状态、模型的猜测和真正的长期事实混在一起。星璃的记忆模块用三层层级、按需注入和过期归档，把每轮注入控制在 2200 字以内，同时让“推测”不会被当成事实使用。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先按会话分片，再谈长期记忆</a></li><li><a href="#sec-2">三层分级：事实、状态、推测各自有前缀和寿命</a></li><li><a href="#sec-3">2200 字按需注入：核心事实兜底，相关条目优先</a></li><li><a href="#sec-4">四路决策与防乱写：每轮最多 6 个操作、最多删 2 条</a></li><li><a href="#sec-5">截断与矛盾：让模型知道记忆只是参考</a></li><li><a href="#sec-6">已知限制</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-memory-tiers_diagram.png" alt="长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>先按会话分片，再谈长期记忆</h2>
 <p>所有记忆混在一个文件里，很快会出现“A 项目的状态跑到 B 项目的对话里”。记忆模块按会话 ID 分片，每个会话有自己的 memory 文件，旧的全量文件只作为新会话的底稿导入一次。</p><p>被删除、被改写或过期归档的条目不会直接消失，而是追加到 archive 归档文件；归档最多保留 2000 行，超过后淘汰最旧内容。这样误删还能找回，又不会让归档无限膨胀。</p>
 
 
-</section>
 
-<section>
-<h2>三层分级：事实、状态、推测各自有前缀和寿命</h2>
-<p>记忆条目来自三种层级：长期事实（fact）、临时状态（state）和推测（guess）。写入时用明显的文字前缀区分，“状态”和“推测”在渲染时也会带上标记，模型看到后知道哪些是用户的明确信息，哪些只是自己的推断。</p><p>不同层级的容量和寿命不同：长期事实最多 120 条；临时状态最多 40 条、超过 14 天视为过期；推测最多 30 条、30 天仍未被确认就归档。注入顺序固定为事实在前、状态其次、推测垫底。</p>
-
-<table><thead><tr><th>层级</th><th>上限</th><th>过期规则</th><th>注入顺序</th></tr></thead><tbody><tr><td>fact 长期事实</td><td>120 条</td><td>不自动过期，超出后按权重淘汰</td><td>第 1 位</td></tr><tr><td>state 临时状态</td><td>40 条</td><td>14 天未更新视为过期</td><td>第 2 位</td></tr><tr><td>guess 推测</td><td>30 条</td><td>30 天未被确认归档</td><td>最后，并带“推测”前缀</td></tr></tbody></table>
-</section>
-
-<section>
-<h2>2200 字按需注入：核心事实兜底，相关条目优先</h2>
-<p>不传用户消息时，记忆全量注入上限是 4000 字。实际对话里每轮都带上这份长文本，既能省 token 又能减少干扰，所以传入本轮消息后改走精简模式：预算降到 2200 字，先按遗忘曲线权重取前 8 条核心事实兜底，保证用户身份和偏好不会因为“没提到”而被省掉。</p><p>剩下的名额按“权重 + 5 倍词面相关度”排序填满，放不下就跳过，既不截断半句话，也让短条目有机会进入。真正被注入的条目还会在侧车文件里累计引用次数，获得 0.2 的保留加成。</p>
-
-
-</section>
-
-<section>
-<h2>四路决策与防乱写：每轮最多 6 个操作、最多删 2 条</h2>
-<p>记忆维护不是“抽取完直接追加”，而是一次模型调用同时完成抽取与整理，输出 ADD、UPDATE、DELETE 或保持不变四种操作。为了防止模型一次大改，单轮最多应用 6 个操作、最多删除 2 条，删除采取保守策略：宁可漏删，不可误删。</p><p>同一层级内两条记忆的 trigram 相似度达到 0.75 时视为同一件事，合并而不是新增。写入前还会做两件事：先用脱敏函数过滤对话里粘贴过的密钥与 token；再用模糊词正则检查，如果一条内容本质上是“可能、估计、或许”这类猜测，就不能被写成长久事实。</p><p>写入前还会对照用户原话判断证据：vetFact 检查一条内容是否能在用户最近的表达里找到依据，找不到依据又带着不确定口吻的会被降级为推测或直接拒绝。维护调用的输入同样有上限，现有条目清单最多 3000 字按权重截取，避免记忆越多提示词越长、整理一次反而更慢。</p>
-<ul><li>OPS_MAX=6：单轮操作数上限，防止一次性重写记忆</li><li>DELETES_MAX=2：单轮最多删除两条，偏保守</li><li>FACT_CHARS=80：单条事实字符上限，逼模型提炼</li><li>HEDGE_RE：带不确定措辞的内容会被降级为推测</li><li>redact：沉淀前脱敏，密钥不会进入长期记忆</li></ul>
-
-</section>
-
-<section>
-<h2>截断与矛盾：让模型知道记忆只是参考</h2>
-<p>注入内容并不是裸文本，开头会附上三段说明：推测只是模型自己的推断，使用时必须说明或先确认；状态有日期，只在上下文对得上时才当真；如果用户这次说的和旧记忆矛盾，要先温和指出不一致，再按最新说法继续，而不是默默二选一。</p><p>超出预算时整条取舍，只有第一条都放不下时才在行内截断并追加省略标记。这样模型不会读到半句含义不明的事实，也避免了“为了省钱截断关键信息”的常见问题。</p>
-
-
-</section>
-
-<section>
-<h2>已知限制</h2>
-<p>这套机制假设会话数量可控、单条记忆不长；它没有做跨用户隔离，也没有做复杂的实体图谱。</p>
-<ul><li>抽取质量取决于模型，整理操作仍可能出错，需要归档文件兜底</li><li>状态 14 天过期是时间规则，不感知事项是否真的结束</li><li>引用计数存在独立的侧车文件里，文件损坏会退回纯权重排序</li><li>记忆注入只是提示，不保证模型 100% 遵守“推测要说明”的约定</li></ul>
-
-</section>
-
-
-<section>
-<h2>实机截图</h2>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-memory.png" alt="控制台记忆库页：左侧是当前会话的长期记忆条目，右侧展示待复习经验卡与本地知识库索引" loading="lazy"><figcaption>控制台记忆库页：左侧是当前会话的长期记忆条目，右侧展示待复习经验卡与本地知识库索引</figcaption></figure>
 
 </section>
 
+<section id="sec-2">
+<h2>三层分级：事实、状态、推测各自有前缀和寿命</h2>
+<p>记忆条目来自三种层级：长期事实（fact）、临时状态（state）和推测（guess）。写入时用明显的文字前缀区分，“状态”和“推测”在渲染时也会带上标记，模型看到后知道哪些是用户的明确信息，哪些只是自己的推断。</p><p>不同层级的容量和寿命不同：长期事实最多 120 条；临时状态最多 40 条、超过 14 天视为过期；推测最多 30 条、30 天仍未被确认就归档。注入顺序固定为事实在前、状态其次、推测垫底。</p>
 
-<section>
-<h2>关键代码</h2>
+<table><thead><tr><th>层级</th><th>上限</th><th>过期规则</th><th>注入顺序</th></tr></thead><tbody><tr><td>fact 长期事实</td><td>120 条</td><td>不自动过期，超出后按权重淘汰</td><td>第 1 位</td></tr><tr><td>state 临时状态</td><td>40 条</td><td>14 天未更新视为过期</td><td>第 2 位</td></tr><tr><td>guess 推测</td><td>30 条</td><td>30 天未被确认归档</td><td>最后，并带“推测”前缀</td></tr></tbody></table>
 
+
+</section>
+
+<section id="sec-3">
+<h2>2200 字按需注入：核心事实兜底，相关条目优先</h2>
+<p>不传用户消息时，记忆全量注入上限是 4000 字。实际对话里每轮都带上这份长文本，既能省 token 又能减少干扰，所以传入本轮消息后改走精简模式：预算降到 2200 字，先按遗忘曲线权重取前 8 条核心事实兜底，保证用户身份和偏好不会因为“没提到”而被省掉。</p><p>剩下的名额按“权重 + 5 倍词面相关度”排序填满，放不下就跳过，既不截断半句话，也让短条目有机会进入。真正被注入的条目还会在侧车文件里累计引用次数，获得 0.2 的保留加成。</p>
+
+
+
+<div class="codeblock">
 <h3>按需注入的思路（app/memory/index.js）</h3>
 <pre><code class="language-js">const INJECT_CHARS = 4000;       // 无 query 时的全量注入预算
 const QUERY_INJECT_CHARS = 2200; // 知道本轮在问什么时的精简预算
@@ -118,8 +113,39 @@ const picked = new Set(
 );
 // 其余条目按 score 从高到低尝试放入预算，放不下就跳过</code></pre>
 <p>预算不够时优先保住核心事实与强相关条目，牺牲的是无关旧条目。</p>
+</div>
+
 
 </section>
+
+<section id="sec-4">
+<h2>四路决策与防乱写：每轮最多 6 个操作、最多删 2 条</h2>
+<p>记忆维护不是“抽取完直接追加”，而是一次模型调用同时完成抽取与整理，输出 ADD、UPDATE、DELETE 或保持不变四种操作。为了防止模型一次大改，单轮最多应用 6 个操作、最多删除 2 条，删除采取保守策略：宁可漏删，不可误删。</p><p>同一层级内两条记忆的 trigram 相似度达到 0.75 时视为同一件事，合并而不是新增。写入前还会做两件事：先用脱敏函数过滤对话里粘贴过的密钥与 token；再用模糊词正则检查，如果一条内容本质上是“可能、估计、或许”这类猜测，就不能被写成长久事实。</p><p>写入前还会对照用户原话判断证据：vetFact 检查一条内容是否能在用户最近的表达里找到依据，找不到依据又带着不确定口吻的会被降级为推测或直接拒绝。维护调用的输入同样有上限，现有条目清单最多 3000 字按权重截取，避免记忆越多提示词越长、整理一次反而更慢。</p>
+<ul><li>OPS_MAX=6：单轮操作数上限，防止一次性重写记忆</li><li>DELETES_MAX=2：单轮最多删除两条，偏保守</li><li>FACT_CHARS=80：单条事实字符上限，逼模型提炼</li><li>HEDGE_RE：带不确定措辞的内容会被降级为推测</li><li>redact：沉淀前脱敏，密钥不会进入长期记忆</li></ul>
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>截断与矛盾：让模型知道记忆只是参考</h2>
+<p>注入内容并不是裸文本，开头会附上三段说明：推测只是模型自己的推断，使用时必须说明或先确认；状态有日期，只在上下文对得上时才当真；如果用户这次说的和旧记忆矛盾，要先温和指出不一致，再按最新说法继续，而不是默默二选一。</p><p>超出预算时整条取舍，只有第一条都放不下时才在行内截断并追加省略标记。这样模型不会读到半句含义不明的事实，也避免了“为了省钱截断关键信息”的常见问题。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>已知限制</h2>
+<p>这套机制假设会话数量可控、单条记忆不长；它没有做跨用户隔离，也没有做复杂的实体图谱。</p>
+<ul><li>抽取质量取决于模型，整理操作仍可能出错，需要归档文件兜底</li><li>状态 14 天过期是时间规则，不感知事项是否真的结束</li><li>引用计数存在独立的侧车文件里，文件损坏会退回纯权重排序</li><li>记忆注入只是提示，不保证模型 100% 遵守“推测要说明”的约定</li></ul>
+
+
+
+</section>
+
+
 
 
 
@@ -130,9 +156,21 @@ const picked = new Set(
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-experience-network.html">236 张经验卡怎么管：三份备份、原子写与 3D 星图的工程取舍</a> — 拆解本地桌面 Agent 的经验网络：236 张经验卡的原子写与三份轮转备份、损坏只读保护、DUE_PER_DAY=3 的复习上限，以及 3D 星图与纯列表双视图的取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html">三库融合检索：为什么经验卡不参加 RRF 混排</a> — 经验卡、知识库、代码库三路召回怎么合并：RRF 按名次融合、单库最多占七成配额、跨库去重与失败隔离，以及经验卡为何单独成一节。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a> — 拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anchors.html">经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html">三库融合检索：为什么经验卡不参加 RRF 混排</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-experience-network.html">236 张经验卡怎么管：三份备份、原子写与 3D 星图的工程取舍</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html">三库融合检索：为什么经验卡不参加 RRF 混排</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html">任务看板不串条目：稳定 ID、整份替换认领与只读降级</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a></li></ul>
 </div>
 
 </main>

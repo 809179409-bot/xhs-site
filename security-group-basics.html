@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,76 +66,100 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）</h1>
 <p class="meta">更新于 2026-12-21</p>
+
 <p>买了云服务器，安全组里几十行规则看不懂，索性全放开；或者只留了个 22，结果网站打不开。这两种情况都很常见，后果却完全相反。这篇只讲一件事：个人开发者的机器，入方向到底该放行哪些端口、源地址怎么写、改完怎么验证，以及连不上时按什么顺序排查。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">全放开与只留 22：两种方向相反的误配</a></li><li><a href="#sec-2">安全组在替你做的四件事，以及一条容易忽略的规则</a></li><li><a href="#sec-3">最小开放端口清单：用两个问题决定一个端口</a></li><li><a href="#sec-4">一条规则的四栏怎么写：端口、源地址、策略、描述</a></li><li><a href="#sec-5">源地址整栏最容易写松，以及 80-443 的坑</a></li><li><a href="#sec-6">改规则前先想清楚退路：一份顺序固定的检查清单</a></li><li><a href="#sec-7">端口不通时的六层排查：从最外层往内查</a></li><li><a href="#sec-8">现象对照表：用一条命令定位在哪一层出问题</a></li><li><a href="#sec-9">数据库端口不给公网之后，本地怎么连：隧道写法</a></li><li><a href="#sec-10">多实例与后续扩容：用安全组互引替代写死内网 IP</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/security-group-basics_diagram.png" alt="云服务器安全组怎么配？个人开发者最小开放端口清单（避坑） 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>全放开与只留 22：两种方向相反的误配</h2>
 <p>买下第一台服务器，控制台弹出安全组配置页，几十行规则看不懂，不少人干脆把入方向删干净，加一条 0.0.0.0/0、端口 1-65535 的放行规则，先把服务跑起来再说。跑起来确实顺利，问题出现在两三周后：登录日志里堆出上万条来自各地的 SSH 失败记录，机器负载莫名升高，数据库里多出不认识的库。</p><p>另一头的误配方向刚好相反：只留了一条 22 端口规则，服务在系统里明明跑得好好的，浏览器打开域名却一直转圈，申请证书也失败，于是开始怀疑镜像有问题、怀疑网络故障、甚至怀疑买错了规格。真实原因往往只是 80 和 443 没有放行。</p><p>这篇文章只解决一件事：个人开发者的机器，入方向该放行哪些端口，规则里每一栏怎么写，改完怎么验证，连不上时按什么顺序排查。给的是判断依据和验证方法，不是一份抄完就忘的规则模板。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>安全组在替你做的四件事，以及一条容易忽略的规则</h2>
 <p>很多人把安全组当成一个「防火墙开关」，其实它是一套有状态、以白名单方式工作的流量过滤器。理解下面几条特性，基本能解释大部分「我明明配了却不生效」的情况。</p>
 <ul><li>默认拒绝：新建安全组通常只有极少量默认规则，其余入站流量全部丢弃。连不上时先怀疑这一层没放行，而不是机器坏了。</li><li>白名单制：你写的是「允许哪些」，不是「禁止哪个 IP」。部分厂商支持拒绝规则，但优先级逻辑各家不同，别把它当安全边界。</li><li>有状态：放行入站 22 后，这条连接的返回流量自动通过，不需要为临时端口额外加规则。真正要留意的是服务器主动发起的出站，比如拉镜像、调外部接口。</li><li>两层结构：流量先过安全组（网络层），再到系统防火墙 ufw / firewalld / iptables（主机层），两层都通才连得上。只改一层属于高频踩坑点。</li><li>绑定在实例或弹性网卡上：换实例、换网卡、重建实例后，规则绑定关系要重新确认，规则不会跟着你的项目自动走。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>最小开放端口清单：用两个问题决定一个端口</h2>
 <p>判断某个端口要不要对公网开放，问两个问题就够了：这个端口上的服务，是否需要我从一台不在同一内网的设备上直接访问？如果需要，访问者的来源地址能不能限定到极少数？两个问题都能给出明确答案的，才写进规则。</p><p>按这个标准，个人服务器的入方向清单可以收得很短。下表是常见端口的最小开放版本，也是这套方案的核心结论。</p>
 
 <table><thead><tr><th>端口/协议</th><th>用途</th><th>建议源地址</th><th>是否必开</th></tr></thead><tbody><tr><td>22/TCP</td><td>SSH 登录运维</td><td>你的固定公网 IP/32，或公司出口 IP</td><td>必开，能限源就限源</td></tr><tr><td>自定义高位端口</td><td>改过端口的 SSH</td><td>你的固定 IP/32</td><td>改端口后必须同步放行</td></tr><tr><td>80/TCP</td><td>HTTP、证书签发、跳转</td><td>0.0.0.0/0</td><td>建议开，只做 301 跳转</td></tr><tr><td>443/TCP</td><td>HTTPS 网站与 API</td><td>0.0.0.0/0</td><td>必开</td></tr><tr><td>ICMP Echo</td><td>ping 排查连通性</td><td>0.0.0.0/0 或你的 IP</td><td>可选，调试期开</td></tr><tr><td>8080/3000 等</td><td>应用监听端口</td><td>不开放，走 Nginx 反代</td><td>不开</td></tr><tr><td>3306/5432/6379/27017</td><td>MySQL/PostgreSQL/Redis/MongoDB</td><td>不开放，走内网或 SSH 隧道</td><td>不开</td></tr><tr><td>3389/TCP</td><td>Windows 远程桌面</td><td>仅你的 IP/32</td><td>非必要不开</td></tr><tr><td>25/TCP 出方向</td><td>发邮件</td><td>多数云厂商默认封禁，需申请解封</td><td>个人项目一般用不到</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-4">
 <h2>一条规则的四栏怎么写：端口、源地址、策略、描述</h2>
 <p>以放行 HTTPS 为例，一条入方向规则真正有信息量的只有四栏：方向、协议与端口、源地址、授权策略。下面这张表把正确的写法和对应栏位的高频错法放在一起对照，照着检查一遍就能排掉大部分低级问题。</p>
 
 <table><thead><tr><th>字段</th><th>本例写法</th><th>含义</th><th>高频错法</th></tr></thead><tbody><tr><td>方向</td><td>入方向</td><td>只控制从外部进来的流量</td><td>把出方向规则当入方向配，改完毫无变化</td></tr><tr><td>授权策略</td><td>允许</td><td>白名单语义，命中即放行</td><td>指望用拒绝规则做安全边界</td></tr><tr><td>协议与端口</td><td>TCP / 443</td><td>协议类型与端口范围</td><td>填 80-443 图省事，实际放行了几百个端口</td></tr><tr><td>源地址</td><td>0.0.0.0/0</td><td>允许来自任意 IPv4 的访问</td><td>写 “*” 或留空，不同平台解析结果不一致</td></tr><tr><td>源地址（SSH）</td><td>203.0.113.7/32</td><td>只匹配这一台机器</td><td>写 203.0.113.0/24，实际放行了 256 个地址</td></tr><tr><td>描述</td><td>ssh-from-office</td><td>三个月后你还认得出这条规则</td><td>留空，规则多了分不清能不能删</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-5">
 <h2>源地址整栏最容易写松，以及 80-443 的坑</h2>
 <p>源地址的掩码后缀决定了「放行多大范围」。/32 表示只匹配这一个地址，/24 表示匹配同一网段内的 256 个地址，/0 就是全互联网。只为一台设备写规则，写 /32；写 /24 相当于顺手把同网段的邻居也放了进来，而你根本不知道那 255 个地址后面是谁。</p><p>家庭宽带出口 IP 会变，写死固定 IP 的规则某天开始失效，表现就是「昨天还能连、今天连不上」。遇到这种情况，先在本地查一下自己当前的出口 IP，再决定是更新成新的 /32，还是临时改用跳板机或 VPN 入口。把安全组当长期资产维护的话，值得为这一步留个记录。</p><p>「填 80-443 省事」也是高频误操作。端口范围是闭区间放行，80-443 会把中间三百多个端口一并打开，包括那些你压根没打算用、但以后可能被某个程序随手监听的端口。规则应当一条一个端口，宁可多敲几行。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-6">
 <h2>改规则前先想清楚退路：一份顺序固定的检查清单</h2>
 <p>安全组变更通常没有「撤销上一步」这种按钮，所以执行顺序比规则内容更重要。下面这份清单按先后排列，每次动规则都过一遍，尤其是远程操作、身边没有带外连接的时候。</p>
 <ul><li>先加后删：调整 SSH 端口前，先放行新端口并实测能登录，再删掉旧规则，避免把自己锁在门外。</li><li>密钥优先：安全组放行 22 只是第一层，把 sshd 的 PasswordAuthentication 关掉是第二层，两者要一起做。</li><li>改端口不是安全措施：它只减少扫描噪音。真正有用的是源地址限制、禁用密码登录、必要时加登录失败封禁。</li><li>确认监听地址：用 ss -lntp 看进程监听的是 127.0.0.1 还是 0.0.0.0。只监听本机时，安全组放开也没用。</li><li>同步检查系统防火墙：ufw status 或 firewall-cmd --list-all，别只改一边。</li><li>数据库只监听内网或本机：本地开发通过 SSH 隧道连，比开公网端口省心得多。</li><li>多实例用安全组互引：Web 层访问数据库时，把 Web 安全组作为源，而不是写死某个内网 IP。</li><li>定期清理临时规则：为测试放行的 0.0.0.0/0 端口，用完当天删掉。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-7">
 <h2>端口不通时的六层排查：从最外层往内查</h2>
 <p>排查原则是从外向内，而不是从服务日志看起。先确认「是不是只有我连不上」，再确认「卡在哪一层」，最后才怀疑进程本身。下面这张清单覆盖了个人服务器的大多数连不通场景，按顺序走，通常十分钟内能定位。</p>
 <ul><li>本地到服务器：nc -zv 你的IP 443 或 telnet 你的IP 443，先确认是不是只有你连不上。</li><li>安全组：核对实例绑定的安全组、入方向规则、源地址写法。固定 IP/32 的规则突然失效，多半是你的出口 IP 变了。</li><li>子网 ACL：部分厂商在子网层还有一层独立的网络 ACL，容易漏看。</li><li>系统防火墙：ufw status、firewall-cmd --list-all、iptables -L -n 逐条对。</li><li>服务本身：看进程是否存活、是否监听 0.0.0.0、端口是否被别的程序占用。</li><li>平台限制：部分国内厂商对未备案域名的 80/443 有拦截，25 端口默认封禁，需要单独确认。</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-8">
 <h2>现象对照表：用一条命令定位在哪一层出问题</h2>
 <p>为了少走弯路，把常见现象和可疑层做成对照表更实用。表里的命令都在服务器上或本地执行，不依赖任何第三方工具。</p>
 
 <table><thead><tr><th>现象</th><th>可疑层</th><th>一条命令验证</th></tr></thead><tbody><tr><td>本地超时，换手机热点能连</td><td>源地址限制写死了旧 IP</td><td>在服务器外换网络重试 nc -zv IP 端口</td></tr><tr><td>任何网络都超时</td><td>安全组或子网 ACL</td><td>控制台核对实例绑定的安全组与子网 ACL</td></tr><tr><td>端口能连上但立刻断开</td><td>系统防火墙或 sshd 限流</td><td>ufw status / journalctl -u ssh</td></tr><tr><td>外部 ping 不通但网页能开</td><td>ICMP 被禁</td><td>以端口探测结果为准，不必纠结 ping</td></tr><tr><td>端口通但返回 502</td><td>反代到后端失败</td><td>curl -I 127.0.0.1:8080 在服务器本机测</td></tr><tr><td>本机 curl 通、外部不通</td><td>服务只监听 127.0.0.1</td><td>ss -lntp | grep 端口</td></tr></tbody></table>
+
+
 </section>
 
-<section>
+<section id="sec-9">
 <h2>数据库端口不给公网之后，本地怎么连：隧道写法</h2>
 <p>清单里把 3306、5432、6379、27017 全部标为不开，落地需要两件事：先让服务只监听本机或内网地址，再在需要时用 SSH 隧道把远端端口映射到本地。MySQL 可在配置文件里把 bind-address 写成 127.0.0.1；Redis 用 bind 127.0.0.1 并配合 requirepass；PostgreSQL 在 postgresql.conf 中把 listen_addresses 设为 localhost。改完重启服务，用 ss -lntp 确认监听地址不是 0.0.0.0。</p>
 <ul><li>ssh -N -L 3306:127.0.0.1:3306 user@服务器IP：本地客户端连 127.0.0.1:3306，等价于连远端 MySQL</li><li>ssh -N -L 5432:127.0.0.1:5432 user@服务器IP：PostgreSQL 同理，端口号换成实际端口</li><li>ssh -N -L 6379:127.0.0.1:6379 user@服务器IP：本地 Redis 客户端可直接连本地端口</li><li>ssh -o ExitOnForwardFailure=yes -N -L ...：映射失败时立刻报错退出，而不是静默留在后台</li><li>ss -lntp | grep 3306：在服务器上核对监听地址，确认没有退回 0.0.0.0</li></ul>
 
+
+
 </section>
 
-<section>
+<section id="sec-10">
 <h2>多实例与后续扩容：用安全组互引替代写死内网 IP</h2>
 <p>单机阶段规则很少，等 Web 和数据库拆成两台，麻烦就来了：Web 要访问数据库的 3306，但这个端口不该对公网开放。可行的做法是按角色建安全组，在数据库安全组的入方向规则里，把源地址填成 Web 安全组的标识，而不是写死 Web 的内网 IP，这样新增的 Web 实例自动获得权限，不用再手动补规则。</p><p>另一个容易被忽略的点是：安全组只解决「谁能连」，不解决「连上之后能干什么」。22 端口放给你的 IP，同时还应该关掉 sshd 的密码登录、只留密钥，有条件的再加一层登录失败封禁。网络层的门和系统内的账号权限是两道门，两道都关上才算配置完整。</p>
 <ul><li>按角色建组：web-sg、db-sg、bastion-sg，不要所有实例共用一个默认安全组</li><li>组间引用：db-sg 的 3306 只允许来自 web-sg，扩容时新增 Web 实例自动生效</li><li>跨可用区、跨账号的组间引用支持程度各家不同，配置前先确认控制台是否提供该选项</li><li>内网不通时先查组间引用是否漏配，再查两个实例是否在同一 VPC 与路由表内</li><li>临时规则在描述栏写清用途和日期，到期删除，避免规则越攒越多</li><li>迁移实例或更换弹性网卡后重新确认规则绑定，安全组不会自动跟随</li></ul>
+
+
 
 </section>
 
@@ -136,9 +176,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
 
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问？日访问量估算公式与瓶颈分析（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/hongkong-vs-mainland-server.html">香港服务器和国内地域怎么选？备案、延迟与访问速度对比（2026）</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/self-host-mysql-vs-rds.html">个人项目自建 MySQL 还是买 RDS？成本、运维与备份对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a></li><li><a href="https://809179409-bot.github.io/xhs-site/oss-vs-server-bandwidth.html">图片站用服务器带宽还是OSS？成本与架构怎么选（2026）</a></li><li><a href="https://809179409-bot.github.io/xhs-site/server-disk-size.html">云服务器系统盘买40G还是100G？够不够用一次算清</a></li></ul>
 </div>
 
 </main>

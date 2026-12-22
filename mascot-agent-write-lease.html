@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,56 +66,31 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>并行写不打架：写租约、文件快照与 git worktree 的合并边界</h1>
 <p class="meta">更新于 2026-12-22</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 11 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>让几个子代理同时改代码很诱人，但两个任务写同一个文件、或者 A 任务还没写完 B 任务就基于旧内容修改，结果就是静默覆盖。星璃先做了写租约，后来又补上 git worktree 隔离，这一篇讲清两者的边界和合并规则。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">并行写的两种冲突</a></li><li><a href="#sec-2">写租约：全有或全无的原子占租</a></li><li><a href="#sec-3">守住租约：每次写之前校验，失败只回滚自己的文件</a></li><li><a href="#sec-4">租约的局限，以及为什么还要 worktree</a></li><li><a href="#sec-5">worktree 的基线不是 HEAD，而是当前工作区</a></li><li><a href="#sec-6">合并：逐文件对基线，主工作区被改过就报冲突</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-write-lease_diagram.png" alt="并行写不打架：写租约、文件快照与 git worktree 的合并边界 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>并行写的两种冲突</h2>
 <p>第一种冲突是文件归属不清：两个子代理都声明要改 utils.js，谁后写谁覆盖前者。第二种更隐蔽——子代理在工具循环里可能临时改道，声明只改 A 文件，实际却调用了写 B 文件的工具。</p><p>传统的做法是让所有写任务串行，或者只让子代理产出补丁、主代理统一应用。前者浪费了并行度，后者把大量合并工作压回主代理。星璃的选择是：先声明文件、原子占租，能隔离时再上 git worktree。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>写租约：全有或全无的原子占租</h2>
 <p>写任务在开始前必须声明要改的 files 列表，寄存器一次性检查所有文件是否被别人持有，有冲突就把冲突清单整个返回，任务直接拒绝启动，而不是改到一半才发现冲突。</p><p>单任务最多声明 20 个文件，超过就说明该拆任务；单个文件超过 2MB 不接，因为要读进内存做快照，不拿内存换一个不确定的回滚。路径会先相对项目根解析并拒绝越界；Windows 下路径大小写不敏感，统一转小写后再判重。</p>
 
 
-</section>
 
-<section>
-<h2>守住租约：每次写之前校验，失败只回滚自己的文件</h2>
-<p>占租成功不代表子代理会一直守规矩。每次写类工具执行前都会调用 holds 校验目标文件是否在任务名下，防止模型临时改道去写别人的文件。</p><p>任务失败或被停止时，restore 只回滚这个任务名下的文件：原来不存在的文件删除，原来存在的文件用快照原子写回。别的任务租约与改动完全不受影响。任务成功后再逐字节对比快照，把真正改过的文件清单交给主代理汇总，没改的文件不算数。</p>
-<ul><li>targetsOf：只从 write_file、edit_file、apply_patch 等写类工具提取目标文件</li><li>resolveInside：拒绝 .. 跑出项目根的路径</li><li>holds：执行前逐次校验，模型改道也会被拦下</li><li>restore：只回滚当前 owner，不影响其他并行任务</li><li>changed：成功后用快照逐字节比对，区分真正改动</li></ul>
-
-</section>
-
-<section>
-<h2>租约的局限，以及为什么还要 worktree</h2>
-<p>租约是原地写：直接改真实工作区，靠内存快照兜底。它解决了“谁改哪些文件”，但挡不住中途崩溃、快照 2MB 上限，以及子代理在真实目录里误读别人的半成品。</p><p>git worktree 把每个写任务关进独立目录：主工作区在任务成功前一个字节都不动，失败直接丢弃副本。一个任务一个工作树与分支，文件系统层面彻底隔离。</p>
-
-
-</section>
-
-<section>
-<h2>worktree 的基线不是 HEAD，而是当前工作区</h2>
-<p>直接 git worktree add 出来的目录停在 HEAD，但真实项目里通常有大量未提交或已暂存的改动，子代理若基于 HEAD 工作，等于看不到用户刚写的内容。星璃用 --no-checkout 建空工作树，再把主工作区的索引内容和未被忽略的未跟踪文件复制进去，保证基线和工作区一致。</p><p>复制而不是硬链接，是因为硬链接下任何非原子写都会直接改到主工作区；工作区总量不大，用一点复制时间换“主工作区绝对不受影响”。任务仍然只能写声明过的文件，其他文件只读共享，越权写会被租约拦下。</p>
-
-
-</section>
-
-<section>
-<h2>合并：逐文件对基线，主工作区被改过就报冲突</h2>
-<p>任务结束后逐文件与创建时的基线比较，只写回真正改过的声明文件。写回前会读取主工作区当前内容，如果对应文件在任务期间被外部修改过，不覆盖，直接报冲突交回主代理决定。</p><p>非 git 工作区或者环境里没有 git 命令时返回 ok:false，调用方自动回退到写租约的原地模式。两种模式对外接口一致，上层不需要关心底层用了哪种隔离。</p>
-
-<table><thead><tr><th>模式</th><th>是否真能写</th><th>隔离手段</th><th>适用场景</th></tr></thead><tbody><tr><td>read</td><td>否，只读调查</td><td>无</td><td>查代码、查资料、给结论</td></tr><tr><td>propose</td><td>否，产出补丁</td><td>主代理确认后串行应用</td><td>改动小、需要人把关的提案</td></tr><tr><td>write + 租约</td><td>是，改真实工作区</td><td>按文件占租 + 内存快照</td><td>非 git 项目或轻量并行</td></tr><tr><td>write + worktree</td><td>是，先改独立副本</td><td>独立目录与分支，成功后合并</td><td>多任务并行改不同模块</td></tr></tbody></table>
-</section>
-
-
-
-<section>
-<h2>关键代码</h2>
-
+<div class="codeblock">
 <h3>原子占租与快照先行（app/agent/writelease.js）</h3>
 <pre><code class="language-js">const MAX_FILES = 20;                 // 单任务最多声明 20 个文件
 const MAX_SNAPSHOT = 2 * 1024 * 1024; // 单文件快照上限 2MB
@@ -119,8 +110,48 @@ for (const p of uniq) {
   snaps.set(keyOf(p), { exists: true, buf: fs.readFileSync(p) });
 }</code></pre>
 <p>占租快照必须原子完成，失败就整体不进入写阶段。</p>
+</div>
+
 
 </section>
+
+<section id="sec-3">
+<h2>守住租约：每次写之前校验，失败只回滚自己的文件</h2>
+<p>占租成功不代表子代理会一直守规矩。每次写类工具执行前都会调用 holds 校验目标文件是否在任务名下，防止模型临时改道去写别人的文件。</p><p>任务失败或被停止时，restore 只回滚这个任务名下的文件：原来不存在的文件删除，原来存在的文件用快照原子写回。别的任务租约与改动完全不受影响。任务成功后再逐字节对比快照，把真正改过的文件清单交给主代理汇总，没改的文件不算数。</p>
+<ul><li>targetsOf：只从 write_file、edit_file、apply_patch 等写类工具提取目标文件</li><li>resolveInside：拒绝 .. 跑出项目根的路径</li><li>holds：执行前逐次校验，模型改道也会被拦下</li><li>restore：只回滚当前 owner，不影响其他并行任务</li><li>changed：成功后用快照逐字节比对，区分真正改动</li></ul>
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>租约的局限，以及为什么还要 worktree</h2>
+<p>租约是原地写：直接改真实工作区，靠内存快照兜底。它解决了“谁改哪些文件”，但挡不住中途崩溃、快照 2MB 上限，以及子代理在真实目录里误读别人的半成品。</p><p>git worktree 把每个写任务关进独立目录：主工作区在任务成功前一个字节都不动，失败直接丢弃副本。一个任务一个工作树与分支，文件系统层面彻底隔离。</p>
+
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>worktree 的基线不是 HEAD，而是当前工作区</h2>
+<p>直接 git worktree add 出来的目录停在 HEAD，但真实项目里通常有大量未提交或已暂存的改动，子代理若基于 HEAD 工作，等于看不到用户刚写的内容。星璃用 --no-checkout 建空工作树，再把主工作区的索引内容和未被忽略的未跟踪文件复制进去，保证基线和工作区一致。</p><p>复制而不是硬链接，是因为硬链接下任何非原子写都会直接改到主工作区；工作区总量不大，用一点复制时间换“主工作区绝对不受影响”。任务仍然只能写声明过的文件，其他文件只读共享，越权写会被租约拦下。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>合并：逐文件对基线，主工作区被改过就报冲突</h2>
+<p>任务结束后逐文件与创建时的基线比较，只写回真正改过的声明文件。写回前会读取主工作区当前内容，如果对应文件在任务期间被外部修改过，不覆盖，直接报冲突交回主代理决定。</p><p>非 git 工作区或者环境里没有 git 命令时返回 ok:false，调用方自动回退到写租约的原地模式。两种模式对外接口一致，上层不需要关心底层用了哪种隔离。</p>
+
+<table><thead><tr><th>模式</th><th>是否真能写</th><th>隔离手段</th><th>适用场景</th></tr></thead><tbody><tr><td>read</td><td>否，只读调查</td><td>无</td><td>查代码、查资料、给结论</td></tr><tr><td>propose</td><td>否，产出补丁</td><td>主代理确认后串行应用</td><td>改动小、需要人把关的提案</td></tr><tr><td>write + 租约</td><td>是，改真实工作区</td><td>按文件占租 + 内存快照</td><td>非 git 项目或轻量并行</td></tr><tr><td>write + worktree</td><td>是，先改独立副本</td><td>独立目录与分支，成功后合并</td><td>多任务并行改不同模块</td></tr></tbody></table>
+
+
+</section>
+
+
 
 
 
@@ -131,9 +162,21 @@ for (const p of uniq) {
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html">任务看板不串条目：稳定 ID、整份替换认领与只读降级</a> — Agent 任务看板的数据层设计：稳定 ID、模型整份替换时的认领规则、条目级操作、12 条未完成上限、验收条件与读取失败时的只读降级。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html">子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</a> — Agent 子代理并发的工程约束：3 个并发、6 个任务、单任务 8 轮，以及 token、费用、墙钟、工具调用四维共享预算与 60% 降级串行。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a> — Agent 写文件的撤销机制：写前基线、逐块撤销要求文件未被改动、整份回滚跳过外部修改、按会话分账与内存上限淘汰。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html">任务看板不串条目：稳定 ID、整份替换认领与只读降级</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html">子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html">任务看板不串条目：稳定 ID、整份替换认领与只读降级</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html">子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html">三库融合检索：为什么经验卡不参加 RRF 混排</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a></li></ul>
 </div>
 
 </main>

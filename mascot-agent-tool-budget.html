@@ -21,8 +21,17 @@ header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32p
 header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
 h1{font-size:26px;line-height:1.4;margin:0 0 8px}
 h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
 table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 th{background:var(--soft)}
@@ -32,6 +41,11 @@ ul,ol{padding-left:22px}
 .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
 .more h2{font-size:16px;margin:0 0 10px}
 .more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 a{color:var(--link)}
 figure{margin:20px 0}
@@ -39,6 +53,8 @@ figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
 code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
 .demo{margin:26px 0}
 .demo h3{font-size:16px;margin:0 0 10px}
 .demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
@@ -50,56 +66,40 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <main>
 <h1>长工具结果别把上下文撑爆：头尾保留、hash 回取与配对保护</h1>
 <p class="meta">更新于 2026-12-22</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 17 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
 <p>一次读文件或跑命令的输出可能有几万字符，而工具循环每多一轮就要把全部历史重发一次。直接截断会丢关键行，不截断又会撑爆上下文。星璃做了两级压缩：先用可回取短桩压旧轮次，真到硬预算才头尾保留。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么不能直接删掉旧工具消息</a></li><li><a href="#sec-2">第一级：micro-compact 可回取短桩</a></li><li><a href="#sec-3">第二级：硬预算下的头尾保留</a></li><li><a href="#sec-4">可回取缓存：落盘失败就绝不发假 hash</a></li><li><a href="#sec-5">token 估算里的多模态与思维链</a></li><li><a href="#sec-6">适用边界</a></li></ol></nav>
+
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-tool-budget_diagram.png" alt="长工具结果别把上下文撑爆：头尾保留、hash 回取与配对保护 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
-<section>
+<section id="sec-1">
 <h2>为什么不能直接删掉旧工具消息</h2>
 <p>很多人第一反应是“旧消息删掉不就行了”。但工具调用协议要求 assistant 的 tool_calls 与后续 role 为 tool 的结果成对出现，删了结果或删了调用方都会让服务端直接报 400。更糟的是，报错发生在请求阶段，这一轮已经查到的所有内容都会一起丢掉。</p><p>所以压缩模块的边界写得很清楚：只改 tool 消息的正文，不增删消息，不拆散配对，并且最近一轮原样保留，因为它通常是下一步决策的直接依据。逻辑抽成独立模块，不依赖 Electron，可以直接用单元测试验证“压缩后配对仍完整”。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-2">
 <h2>第一级：micro-compact 可回取短桩</h2>
 <p>第一级压缩发生在请求偏大但还没到硬预算时，叫 micro-compact。最近两轮工具结果原样保留；更早的结果如果超过 800 字符，就把全文按内容 hash 存到本地，上下文里只留开头 200 字加 hash 和一句回取提示。模型真需要细节时调用 recall_tool_result 按 hash 取回，不影响协议配对。</p><p>太短的结果不值得走“存文件换 hash”，因为省下的 token 还不够多一句提示；只有超过 800 字符才进入这一档。压缩标记与硬截断标记分开，模型能区分“还能取回”和“真的被省略了”。</p>
 
 
+
+
 </section>
 
-<section>
+<section id="sec-3">
 <h2>第二级：硬预算下的头尾保留</h2>
 <p>如果压缩后估算仍超预算，就进入第二级，对早期轮次的 tool 消息做头尾保留：开头留 600 字符，结尾留 200 字符，中间换成“早期工具结果已省略”的提示。失败前缀、来源列表、退出码都在开头，总结与结论大多在结尾，中间通常是重复的行。</p><p>第一遍只动“保留轮次”之外的旧结果；仍然超预算才把结果压到一句标记，连最近一轮也允许被压缩。思路是宁可丢细节让模型重新查，也不能让请求因为超窗 400 把整轮进度全部丢光。另有一个判定函数 isContextOverflow 只把明确说上下文或 token 过多的错误当作超窗，普通参数错误不会触发重试。</p>
 
 
-</section>
 
-<section>
-<h2>可回取缓存：落盘失败就绝不发假 hash</h2>
-<p>toolcache 把超长工具结果按内容 SHA-256 前 16 位存成文本文件，默认超过 3000 字符才值得存，保留头 1200 与尾 400 字符作为摘要。相同内容重复进入上下文不会重复写盘，而是刷新文件修改时间，避免仍被引用的原文被清理任务当成旧文件删掉。</p><p>写盘用临时文件加 rename，防止写一半崩溃留下半截缓存；如果磁盘满或权限不足导致保存失败，返回值是 null，上下文里直接改成“本地暂存失败，无法回取”的纯截断提示，不会给模型一个取不回来的 hash 让它白调一次。取回接口只接受 8 到 64 位十六进制 hash，避免路径穿越。</p>
-
-
-</section>
-
-<section>
-<h2>token 估算里的多模态与思维链</h2>
-<p>估算函数最容易漏算的不是正文。工具调用的参数本身就是输入，例如 write_file 的文件内容挂在 tool_calls 里；推理模型回传的 reasoning_content 也占输入 token，不计数会系统性低估整轮上下文。这两种在 estimateMessages 里都显式计入。</p><p>多模态消息内容如果是数组，直接 String() 会变成 [object Object] 被算成 0 token。代码按类型拆开：文本段按字数估，图片段按约 2500 token 粗估，不把 base64 当普通文本数。这个估算不追求精确到个位，但方向不能错，否则预算判断会失真。</p>
-
-<table><thead><tr><th>项目</th><th>处理方式</th><th>原因</th></tr></thead><tbody><tr><td>旧轮次 tool 结果</td><td>先 micro-compact 存 hash 短桩</td><td>可回取，基本无损</td></tr><tr><td>接近硬预算</td><td>头尾保留 + 省略标记</td><td>最坏还能重新调用工具</td></tr><tr><td>tool_calls 参数</td><td>计入 token 估算</td><td>写文件正文是实打实输入</td></tr><tr><td>reasoning_content</td><td>计入 token 估算</td><td>思维链随工具链回传</td></tr><tr><td>图片内容</td><td>按约 2500 token 粗估</td><td>避免 base64 被当成文本或按 0 计</td></tr></tbody></table>
-</section>
-
-<section>
-<h2>适用边界</h2>
-
-<ul><li>压缩只针对 role 为 tool 的消息，系统提示与用户原话不裁剪</li><li>头尾截断会丢中间内容，模型需要时得重新调用工具</li><li>估算基于字数启发式，不调用真实 tokenizer</li><li>回取缓存有总量与时间清理策略，过期后 hash 会取不到</li></ul>
-
-</section>
-
-
-
-<section>
-<h2>关键代码</h2>
-
+<div class="codeblock">
 <h3>两级压缩的关键常量（app/toolbudget.js）</h3>
 <pre><code class="language-js">const MSG_OVERHEAD = 8;       // 每条消息框架开销粗估 token
 const TOOL_KEEP_ROUNDS = 1;   // 硬预算阶段最近一轮原样保留
@@ -111,8 +111,39 @@ const MICRO_KEEP_ROUNDS = 2;  // 最近两轮原样保留
 const MICRO_MIN_CHARS = 800;  // 太短不值得存文件换 hash
 const MICRO_HEAD = 200;       // 压缩后保留的开头</code></pre>
 <p>压缩只改正文不删消息，是工具调用协议下最关键的约束。</p>
+</div>
+
 
 </section>
+
+<section id="sec-4">
+<h2>可回取缓存：落盘失败就绝不发假 hash</h2>
+<p>toolcache 把超长工具结果按内容 SHA-256 前 16 位存成文本文件，默认超过 3000 字符才值得存，保留头 1200 与尾 400 字符作为摘要。相同内容重复进入上下文不会重复写盘，而是刷新文件修改时间，避免仍被引用的原文被清理任务当成旧文件删掉。</p><p>写盘用临时文件加 rename，防止写一半崩溃留下半截缓存；如果磁盘满或权限不足导致保存失败，返回值是 null，上下文里直接改成“本地暂存失败，无法回取”的纯截断提示，不会给模型一个取不回来的 hash 让它白调一次。取回接口只接受 8 到 64 位十六进制 hash，避免路径穿越。</p>
+
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>token 估算里的多模态与思维链</h2>
+<p>估算函数最容易漏算的不是正文。工具调用的参数本身就是输入，例如 write_file 的文件内容挂在 tool_calls 里；推理模型回传的 reasoning_content 也占输入 token，不计数会系统性低估整轮上下文。这两种在 estimateMessages 里都显式计入。</p><p>多模态消息内容如果是数组，直接 String() 会变成 [object Object] 被算成 0 token。代码按类型拆开：文本段按字数估，图片段按约 2500 token 粗估，不把 base64 当普通文本数。这个估算不追求精确到个位，但方向不能错，否则预算判断会失真。</p>
+
+<table><thead><tr><th>项目</th><th>处理方式</th><th>原因</th></tr></thead><tbody><tr><td>旧轮次 tool 结果</td><td>先 micro-compact 存 hash 短桩</td><td>可回取，基本无损</td></tr><tr><td>接近硬预算</td><td>头尾保留 + 省略标记</td><td>最坏还能重新调用工具</td></tr><tr><td>tool_calls 参数</td><td>计入 token 估算</td><td>写文件正文是实打实输入</td></tr><tr><td>reasoning_content</td><td>计入 token 估算</td><td>思维链随工具链回传</td></tr><tr><td>图片内容</td><td>按约 2500 token 粗估</td><td>避免 base64 被当成文本或按 0 计</td></tr></tbody></table>
+
+
+</section>
+
+<section id="sec-6">
+<h2>适用边界</h2>
+
+<ul><li>压缩只针对 role 为 tool 的消息，系统提示与用户原话不裁剪</li><li>头尾截断会丢中间内容，模型需要时得重新调用工具</li><li>估算基于字数启发式，不调用真实 tokenizer</li><li>回取缓存有总量与时间清理策略，过期后 hash 会取不到</li></ul>
+
+
+
+</section>
+
+
 
 
 
@@ -123,9 +154,21 @@ const MICRO_HEAD = 200;       // 压缩后保留的开头</code></pre>
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a> — 拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a> — 拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html">子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</a> — Agent 子代理并发的工程约束：3 个并发、6 个任务、单任务 8 轮，以及 token、费用、墙钟、工具调用四维共享预算与 60% 降级串行。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-proactive.html">主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a> →</span>
+</div>
+
+
 <div class="more">
 <h2>继续阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html">从零写一个 MCP Server：把本地工具接进 AI Agent</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html">MCP、Function Calling、Agent Skills 有什么区别？一张表讲清</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a></li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html">本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html">桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html">PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式</a></li></ul>
 </div>
 
 </main>
