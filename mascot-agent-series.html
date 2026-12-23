@@ -42,7 +42,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <h2>先读：整体架构与权限边界</h2>
 <ol>
 
-<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a><span class="desc">拆解星璃的 Electron 多窗口架构：三个常驻主窗口加一个临时浮层、4 份 preload 白名单、126 个 ipcMain 通道，以及 main.js 的模块拆分边界。</span></li>
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a><span class="desc">拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</span></li>
 
 <li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a><span class="desc">桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</span></li>
 
@@ -101,7 +101,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 
 <li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html">规则、提示词与自定义智能体：把 AI 行为当代码来管</a><span class="desc">把提示词、项目规则和子代理角色文件化：规则四种生效方式、提示词版本与 SHA-1 指纹校验、自定义智能体 frontmatter 与权限收窄。</span></li>
 
-<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</a><span class="desc">独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。</span></li>
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：1032 个测试、黄金轨迹与三平台 CI</a><span class="desc">独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。</span></li>
 
 <li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html">桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</a><span class="desc">桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。</span></li>
 

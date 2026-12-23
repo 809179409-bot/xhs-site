@@ -119,9 +119,9 @@ const MIN_SCORE = 0.45; // 归一化内积（cosine）阈值，低于视为不�
 <table><thead><tr><th>来源</th><th>内容形态</th><th>在召回里的角色</th></tr></thead><tbody><tr><td>经验卡（anchor）</td><td>236 张、8 个领域，带复习调度</td><td>压缩过的判断，叠加 FSRS-5 复习</td></tr><tr><td>知识库（rag/store.json）</td><td>184 块，169 active / 15 deprecated</td><td>原文片段，向量检索 + 重排去重</td></tr><tr><td>代码库</td><td>当前工作区源码片段（.mascotignore 控制忽略文件）</td><td>第三路召回，与上两路融合</td></tr></tbody></table>
 
 
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-memory.png" alt="控制台「记忆 · 知识」页：本地知识库 184 个切块、54 个文档，以及长期记忆、锚点知识卡与 FSRS 待复习队列" loading="lazy"><figcaption>控制台「记忆 · 知识」页：本地知识库 184 个切块、54 个文档，以及长期记忆、锚点知识卡与 FSRS 待复习队列</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-memory.png" alt="控制台「记忆库 · 知识库」页（隔离演示环境）：长期记忆 9 条、经验卡 43 张、今日待复习 18 张，以及本地知识库 6 个文档 13 个切块" loading="lazy"><figcaption>控制台「记忆库 · 知识库」页（隔离演示环境）：长期记忆 9 条、经验卡 43 张、今日待复习 18 张，以及本地知识库 6 个文档 13 个切块</figcaption></figure>
 
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-network.png" alt="控制台「经验网络」页：按锚点标签（MCP / stdio / Streamable HTTP / SSE）组织的经验卡片与 FSRS 待复习队列" loading="lazy"><figcaption>控制台「经验网络」页：按锚点标签（MCP / stdio / Streamable HTTP / SSE）组织的经验卡片与 FSRS 待复习队列</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-network.png" alt="控制台「经验网络」页（隔离演示环境）：43 张演示卡按 7 个领域分组，可按锚点、待复习与新存筛选" loading="lazy"><figcaption>控制台「经验网络」页（隔离演示环境）：43 张演示卡按 7 个领域分组，可按锚点、待复习与新存筛选</figcaption></figure>
 
 </section>
 

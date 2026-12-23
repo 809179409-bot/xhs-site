@@ -71,7 +71,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <p>让几个子代理同时改代码很诱人，但两个任务写同一个文件、或者 A 任务还没写完 B 任务就基于旧内容修改，结果就是静默覆盖。星璃先做了写租约，后来又补上 git worktree 隔离，这一篇讲清两者的边界和合并规则。</p>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">并行写的两种冲突</a></li><li><a href="#sec-2">写租约：全有或全无的原子占租</a></li><li><a href="#sec-3">守住租约：每次写之前校验，失败只回滚自己的文件</a></li><li><a href="#sec-4">租约的局限，以及为什么还要 worktree</a></li><li><a href="#sec-5">worktree 的基线不是 HEAD，而是当前工作区</a></li><li><a href="#sec-6">合并：逐文件对基线，主工作区被改过就报冲突</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">并行写的两种冲突</a></li><li><a href="#sec-2">写租约：全有或全无的原子占租</a></li><li><a href="#sec-3">守住租约：每次写之前校验，失败只回滚自己的文件</a></li><li><a href="#sec-4">租约的局限，以及为什么还要 worktree</a></li><li><a href="#sec-5">worktree 的基线不是 HEAD，而是当前工作区</a></li><li><a href="#sec-6">合并前先验收：只跑相关测试，失败自动修两轮</a></li><li><a href="#sec-7">合并：逐文件对基线，主工作区被改过就报冲突</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-write-lease_diagram.png" alt="并行写不打架：写租约、文件快照与 git worktree 的合并边界 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -143,6 +143,15 @@ for (const p of uniq) {
 </section>
 
 <section id="sec-6">
+<h2>合并前先验收：只跑相关测试，失败自动修两轮</h2>
+<p>合并回主工作区之前，先在隔离副本里跑一轮验证：testimpact.verify 根据改动文件挑选相关测试（按目录约定与引用关系匹配），没有相关测试就退回项目自带的 check/test 脚本，两者都不存在则返回 skipped，不假装通过。执行命令默认超时 120 秒，失败返回结构化结果而不是抛异常。</p><p>如果验证失败，worktreeFix.verifyWithAutoFix 会派子代理在副本里修复并重新验证，默认最多 2 轮、硬上限 3 轮；遇到中断或预算耗尽等 fatal 标记立即停止，不会无限循环。只有验证通过才进入合并，仍失败则把失败输出交给主代理决定，主工作区始终没被碰过。</p>
+<ul><li>验证在隔离副本内完成，失败不污染主工作区</li><li>只挑相关测试降低并行任务的等待时间，匹配不到时回退项目脚本</li><li>自动修复回环默认 2 轮、最多 3 轮，每轮都重新跑验证</li><li>验证结果保留 label、output 与 skipped 标记，跳过和通过不会混为一谈</li></ul>
+
+
+
+</section>
+
+<section id="sec-7">
 <h2>合并：逐文件对基线，主工作区被改过就报冲突</h2>
 <p>任务结束后逐文件与创建时的基线比较，只写回真正改过的声明文件。写回前会读取主工作区当前内容，如果对应文件在任务期间被外部修改过，不覆盖，直接报冲突交回主代理决定。</p><p>非 git 工作区或者环境里没有 git 命令时返回 ok:false，调用方自动回退到写租约的原地模式。两种模式对外接口一致，上层不需要关心底层用了哪种隔离。</p>
 

@@ -71,7 +71,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <p>一个桌宠动作从 AI 生成的视频变成能流畅播放的网页素材，要经过抽帧、抠图、统一对齐、裁紧打包、再编码成带透明通道的 WebM。星璃的 anim_build.py 有 810 行，这篇挑出决定画面稳定性的几组关键参数。</p>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">960 母版画布与固定打包框</a></li><li><a href="#sec-2">循环动作的接缝与轻微抖动</a></li><li><a href="#sec-3">打包：只裁紧不缩放与 256 色量化</a></li><li><a href="#sec-4">清掉脚底烤进画面的阴影</a></li><li><a href="#sec-5">编码：带透明通道的 VP9 与 32 CRF</a></li><li><a href="#sec-6">清单合并与增量编译</a></li><li><a href="#sec-7">这套管线的限制</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">960 母版画布与固定打包框</a></li><li><a href="#sec-2">循环动作的接缝与轻微抖动</a></li><li><a href="#sec-3">打包：只裁紧不缩放与 256 色量化</a></li><li><a href="#sec-4">清掉脚底烤进画面的阴影</a></li><li><a href="#sec-5">编码：带透明通道的 VP9 与 32 CRF</a></li><li><a href="#sec-6">清单合并与增量编译</a></li><li><a href="#sec-7">第五批感知动作：143 帧反应与 265 帧持续循环</a></li><li><a href="#sec-8">这套管线的限制</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-anim-webm_diagram.png" alt="桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -162,6 +162,15 @@ if (missing.length) throw new Error(`${g.action} 缺帧 ${missing.slice(0, 8).jo
 </section>
 
 <section id="sec-7">
+<h2>第五批感知动作：143 帧反应与 265 帧持续循环</h2>
+<p>最新一批动作清单从 49 个扩展到 54 个，新增 doze、glance、listen、notice、rest 五个：前四个是一次性反应，取 6 秒 145 帧源片丢掉前 2 帧后得到 143 帧；rest 是闭眼后的持续循环，取 265 帧首尾相接。它们都按同一套 960 母版与打包框产出，所以切换时人物位置不跳。</p><p>清单文件 manifest.js 只负责列出可用动作，由渲染层决定什么时候播：sit 对应打瞌睡 doze，idle 对应张望 glance，return 对应注意到你 notice，message 对应侧耳倾听 listen，away 则进入闭目养神 rest 持续状态，用户拖动、点击或来消息时唤醒退出。</p>
+
+
+
+
+</section>
+
+<section id="sec-8">
 <h2>这套管线的限制</h2>
 
 <ul><li>依赖 ffmpeg 与 Python 图像处理环境，不能在纯前端完成</li><li>循环接缝依赖帧序列本身质量，原视频抖动过大时仍需人工筛片</li><li>256 色量化对渐变丰富的特效立绘可能产生色带</li><li>960 母版与固定打包框是经验值，换画风或角色比例需要重调</li></ul>

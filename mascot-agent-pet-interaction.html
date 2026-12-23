@@ -71,7 +71,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <p>透明桌宠最容易被忽略的不是立绘好不好看，而是它会不会挡住你点桌面：矩形窗口里大片透明区域如果也吃鼠标事件，桌面就废了。星璃的渲染层用 alpha 像素命中测试、自定义拖拽和迷你态解决了这件事，这篇拆其中的实现细节。</p>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">窗口布局：上方气泡带，下方 530px 立绘区</a></li><li><a href="#sec-2">为什么不用 -webkit-app-region: drag</a></li><li><a href="#sec-3">alpha 命中测试：读像素，但只读缩小版</a></li><li><a href="#sec-4">点不同部位给不同反应：按归一化 y 分区</a></li><li><a href="#sec-5">透明窗口里只动 opacity：避开白块与合成层</a></li><li><a href="#sec-6">迷你态：120px 圆球的独立菜单与命中规则</a></li><li><a href="#sec-7">限制与权衡</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">窗口布局：上方气泡带，下方 530px 立绘区</a></li><li><a href="#sec-2">为什么不用 -webkit-app-region: drag</a></li><li><a href="#sec-3">alpha 命中测试：读像素，但只读缩小版</a></li><li><a href="#sec-4">点不同部位给不同反应：按归一化 y 分区</a></li><li><a href="#sec-5">透明窗口里只动 opacity：避开白块与合成层</a></li><li><a href="#sec-6">迷你态：120px 圆球的独立菜单与命中规则</a></li><li><a href="#sec-7">感知行为：打盹、张望、倾听与闭目养神</a></li><li><a href="#sec-8">限制与权衡</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-pet-interaction_diagram.png" alt="透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -146,6 +146,15 @@ function hitMascot(e) {
 </section>
 
 <section id="sec-7">
+<h2>感知行为：打盹、张望、倾听与闭目养神</h2>
+<p>第五批新增的五个动作不只是随机表情，而是接在感知信号上的状态反馈：PERCEPTION_REACTIONS 把 sit 映射到 doze（打瞌睡）、idle 映射到 glance（张望）、return 映射到 notice（注意到你）、message 映射到 listen（侧耳倾听）；away 则进入 rest 持续循环，取闭眼后的 265 帧反复播放。</p><p>rest 被排除在随机情绪池之外，只由感知信号或菜单手动进入；一旦进入持续状态，用户拖动、点击、发来消息或外部情绪动作都会先唤醒退出，再处理后续动作。若 rest 自身播放失败，会退回普通待机，不会卡在一个播不出来的持续态里。</p>
+
+<table><thead><tr><th>感知信号</th><th>动作</th><th>播放方式</th></tr></thead><tbody><tr><td>sit（久坐）</td><td>doze 打瞌睡</td><td>一次性，143 帧</td></tr><tr><td>idle（空闲）</td><td>glance 张望</td><td>一次性，143 帧</td></tr><tr><td>return（回来）</td><td>notice 注意到你</td><td>一次性，143 帧</td></tr><tr><td>message（新消息）</td><td>listen 侧耳倾听</td><td>一次性，143 帧</td></tr><tr><td>away（离开）</td><td>rest 闭目养神</td><td>持续循环，265 帧，用户操作时唤醒退出</td></tr></tbody></table>
+
+
+</section>
+
+<section id="sec-8">
 <h2>限制与权衡</h2>
 
 <ul><li>收缩略图命中在极端细发丝处可能偏几个像素，换来按下不卡顿</li><li>自定义拖拽要自己处理多屏缩放与边界，不能白拿系统行为</li><li>只改 opacity 放弃了 transform 动效，视觉表现更克制</li><li>迷你态与常态是两套布局，改菜单结构时两处都要同步</li></ul>

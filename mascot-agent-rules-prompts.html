@@ -71,7 +71,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <p>提示词散落在代码各处、项目规范靠每次对话重复交代、子代理永远只会一句话回答——这些问题都可以用“文件化”解决。星璃把规则、提示词和自定义智能体都做成 Markdown 或结构化条目，像管理代码一样校验它们。</p>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四种规则生效方式：不是所有规则都该常驻</a></li><li><a href="#sec-2">提示词登记册：每条有 ID、版本与指纹</a></li><li><a href="#sec-3">自定义智能体：一个 Markdown 文件就是一个角色</a></li><li><a href="#sec-4">tools 与 dirs：在提示词之外收窄权限</a></li><li><a href="#sec-5">在控制台里一起管理</a></li><li><a href="#sec-6">局限与维护建议</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四种规则生效方式：不是所有规则都该常驻</a></li><li><a href="#sec-2">提示词登记册：每条有 ID、版本与指纹</a></li><li><a href="#sec-3">自定义智能体：一个 Markdown 文件就是一个角色</a></li><li><a href="#sec-4">tools 与 dirs：在提示词之外收窄权限</a></li><li><a href="#sec-5">斜杠命令也是提示词：fix 与 impact 的边界</a></li><li><a href="#sec-6">在控制台里一起管理</a></li><li><a href="#sec-7">局限与维护建议</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-rules-prompts_diagram.png" alt="规则、提示词与自定义智能体：把 AI 行为当代码来管 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -136,8 +136,17 @@ function contentHash(e) {
 </section>
 
 <section id="sec-5">
+<h2>斜杠命令也是提示词：fix 与 impact 的边界</h2>
+<p>commands 目录下的 Markdown 文件定义了斜杠命令，frontmatter 写 name、description 和 argument-hint，正文里的 $ARGUMENTS 由用户输入替换。它们和系统提示词一样管理版本：统一二期之后，任何文案改动都必须把 version 加 1 并把 updatedAt 改成当天，不能只改 text 不动版本，否则评测与排查就对不上是哪一版行为。</p><p>新增的两个命令刻意把边界写死。fix 面向“修到测试通过”：先跑已有检查复现失败、只改相关文件、最多尝试 5 轮，仍失败就报告真实错误、已试改动与怀疑的根因，且禁止 git commit / push / reset；impact 面向“先别改代码”：先用 find_symbol 与 grep_content 找调用方和相关测试，按高风险、需要回归、仅样式文案分组，给改动顺序与最小回归命令，目标不明确时先停下来确认。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
 <h2>在控制台里一起管理</h2>
-<p>控制台的“扩展 · 生态”页把项目规则、斜杠命令、子智能体、生命周期钩子和权限清单放在同一屏，每个块都可以新建、打开目录或查看空态说明。截图来自隔离演示环境，几个块都还没有配置内容，展示的是引导态。</p>
+<p>控制台的“扩展 · 生态”页把项目规则、斜杠命令、子智能体、生命周期钩子和权限清单放在同一屏，每个块都可以新建、打开目录或查看空态说明。截图来自隔离演示环境：项目规则、子智能体和钩子还是空态引导，斜杠命令区已经列出新增的 /fix 与 /impact。</p>
 
 
 
@@ -146,7 +155,7 @@ function contentHash(e) {
 
 </section>
 
-<section id="sec-6">
+<section id="sec-7">
 <h2>局限与维护建议</h2>
 
 <ul><li>规则按 frontmatter 解析，不支持复杂嵌套结构</li><li>description 规则靠关键词打分，语义相近但用词不同的提问可能不命中</li><li>自定义智能体文件改完需要等缓存签名变化后生效</li><li>提示词版本号靠人维护，指纹只用于比对变化，不会自动递增版本</li></ul>
@@ -168,13 +177,13 @@ function contentHash(e) {
 
 <div class="see-also">
 <h2>相关阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a> — 拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</a> — 独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a> — 拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：1032 个测试、黄金轨迹与三平台 CI</a> — 独立维护桌面 Agent 的测试与评测体系：分层测试、黄金轨迹门禁、83 个 bench 任务与三平台 CI，以及改提示词和工具名时踩过的坑。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li></ul>
 </div>
 
 
 <div class="pager">
 <span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a></span>
-<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：944 个测试、黄金轨迹与三平台 CI</a> →</span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-eval-ci.html">桌面 Agent 的回归门禁：1032 个测试、黄金轨迹与三平台 CI</a> →</span>
 </div>
 
 

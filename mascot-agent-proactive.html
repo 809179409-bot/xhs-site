@@ -71,7 +71,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <p>桌宠如果隔十分钟就冒一句话，用户第一天就会把它关掉。主动搭话需要一个“该不该开口”的调度器：什么情况算时机、什么时候必须闭嘴、一天最多说几次。这篇拆星璃 proactive 模块的判定规则。</p>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四类触发：按优先级一次只触发一个</a></li><li><a href="#sec-2">默认阈值：45 分钟空闲、90 分钟久坐、20 分钟冷却</a></li><li><a href="#sec-3">统一闸门：静默、冷却、日上限</a></li><li><a href="#sec-4">定时档位与跨天重置</a></li><li><a href="#sec-5">重启恢复与时钟回拨保护</a></li><li><a href="#sec-6">怎么调参数</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四类触发：按优先级一次只触发一个</a></li><li><a href="#sec-2">默认阈值：45 分钟空闲、90 分钟久坐、20 分钟冷却</a></li><li><a href="#sec-3">统一闸门：静默、冷却、日上限</a></li><li><a href="#sec-4">定时档位与跨天重置</a></li><li><a href="#sec-5">重启恢复与时钟回拨保护</a></li><li><a href="#sec-6">被忽略会退避：连续 3 次没回应就拉长冷却</a></li><li><a href="#sec-7">怎么调参数</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-proactive_diagram.png" alt="主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -143,6 +143,15 @@ function canFire(now) {
 </section>
 
 <section id="sec-6">
+<h2>被忽略会退避：连续 3 次没回应就拉长冷却</h2>
+<p>主动搭话发出后进入 pendingAck，等冷却期过去仍然没等到用户回应，就记一次“被忽略”，同一条只记一次。ignoredStreak 默认达到 maxIgnored=3 后进入退避：冷却时间按 2 倍起步逐级拉长，超过阈值后按 2/4/8 倍封顶，当日上限同步下调到 max(1, ceil(maxPerDay / 2^指数))。</p><p>用户只要说一句话，ignoredStreak 与 pendingAck 立即清零，第二天也随日状态重置。退避指数与待确认标记都会落盘，重启不会“忘掉被忽略记录”而导致第一次主动搭话又变回高频。</p>
+<ul><li>maxIgnored 默认 3：连续 3 次无回应才进入退避</li><li>退避指数封顶 3，即冷却最多放大 8 倍，当日上限最多按同样倍率下调</li><li>用户任意发言立即清零忽略计数并恢复默认冷却</li><li>进入退避时写日志，便于排查“为什么今天几乎不主动说话”</li></ul>
+
+
+
+</section>
+
+<section id="sec-7">
 <h2>怎么调参数</h2>
 <p>默认值适合大多数桌面场景，但不同人的节奏差异很大。</p>
 <ul><li>怕打扰：把 maxPerDay 降到 2 到 3，cooldownMinutes 提到 60</li><li>办公提醒：保留 sitMinutes 90，静默时段按作息调整</li><li>测试时：传入全新的 config 与内存状态，不读写真实状态文件</li><li>触发文案和投递由主进程回调负责，调度模块不生成文案也不碰界面</li></ul>
