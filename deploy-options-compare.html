@@ -99,6 +99,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <table><thead><tr><th>维度</th><th>GitHub Pages</th><th>云服务器</th><th>Serverless</th></tr></thead><tbody><tr><td>能跑什么</td><td>纯静态文件：HTML/CSS/JS、静态生成的博客与文档站</td><td>任何东西：Node/Python/Java、Docker、数据库、WebSocket、常驻定时任务</td><td>单个函数或容器化服务，以无状态为主，按事件触发</td></tr><tr><td>成本结构</td><td>零固定支出，含一定站点流量与构建额度，以官网为准</td><td>按月或按年固定支出，配置越高越贵，闲置时间照常计费</td><td>按调用次数与执行时长计费，没有调用时基本不产生费用</td></tr><tr><td>运维负担</td><td>几乎为零，push 即发布，构建由平台执行</td><td>系统更新、安全组、证书续期、备份、监控全部自管</td><td>平台管机器，你管代码和依赖；需要理解冷启动、超时与并发上限</td></tr><tr><td>性能与延迟</td><td>走 CDN，静态资源访问路径短</td><td>取决于机房位置和带宽，可长期运行重任务，峰值受带宽限制</td><td>首次调用存在冷启动，长任务受单次执行时长上限约束</td></tr><tr><td>数据持久化</td><td>没有，只能存静态文件与构建产物</td><td>本地磁盘加自建数据库，数据位置可自己控制</td><td>本地磁盘不持久，状态必须外接数据库或对象存储</td></tr><tr><td>备案与访问</td><td>无需备案，国内访问速度与稳定性波动</td><td>中国大陆机房绑定域名需 ICP 备案</td><td>国内厂商绑定自定义域名同样需备案，海外区域不涉及</td></tr><tr><td>典型上限</td><td>仓库体积、站点体积、构建时长有额度限制</td><td>受实例配置和公网带宽限制，可随时升配</td><td>单次执行时长、并发数、函数包体积有硬上限</td></tr><tr><td>迁移成本</td><td>低，本质是一堆静态文件，换的是托管位置</td><td>中，换机器需要重建运行环境与依赖</td><td>高，代码要适配运行时和事件模型，重试语义需重新设计</td></tr></tbody></table>
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/shot-deploy-headers.png" alt="对部署在 GitHub Pages 的 xhs-site 执行 curl -I 的真实终端输出：HTTP/1.1 200，Server 为 GitHub.com，并带有缓存与安全响应头" loading="lazy"><figcaption>对部署在 GitHub Pages 的 xhs-site 执行 curl -I 的真实终端输出：HTTP/1.1 200，Server 为 GitHub.com，并带有缓存与安全响应头</figcaption></figure>
+
 </section>
 
 <section id="sec-3">

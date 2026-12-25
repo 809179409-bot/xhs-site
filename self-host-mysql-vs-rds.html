@@ -108,6 +108,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <table><thead><tr><th>维度</th><th>云数据库 RDS</th><th>服务器自建 MySQL</th></tr></thead><tbody><tr><td>起步成本</td><td>无起付门槛但单价较高，含备份存储、公网流量等附加项，以官网为准</td><td>只需付服务器费用，磁盘和带宽可复用，短期支出较低</td></tr><tr><td>运维负担</td><td>版本升级、补丁、主从切换由平台处理，你负责账号、慢查询和连接数</td><td>安装、调参、升级、磁盘扩容、系统补丁都由自己处理</td></tr><tr><td>备份恢复</td><td>自动备份与按时间点恢复是标配，保留天数与恢复速度看规格</td><td>需要自己写脚本、传到对象存储并定期验证可恢复</td></tr><tr><td>可用性</td><td>可选多可用区，主库故障自动切换，切换时间有 SLA 承诺</td><td>单机即单点，做主从要自己搭、自己监控、自己切换</td></tr><tr><td>性能调优</td><td>关键参数常被限制或只能通过参数模板调整，内核细节不可见</td><td>可控程度高，可调 InnoDB 缓冲池、装插件、换存储引擎</td></tr><tr><td>迁移与退出</td><td>使用标准 MySQL 协议，导出导入基本平滑；跨云迁出可能有网络成本</td><td>可以打包带走，无厂商绑定，搬迁工作量自己承担</td></tr></tbody></table>
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/shot-rds-product.png" alt="阿里云云数据库 RDS 产品页公开介绍（2026-12-25 截取）：高性价比、安全稳定、便捷易用与自动驾驶，可与自建 MySQL 做能力对照" loading="lazy"><figcaption>阿里云云数据库 RDS 产品页公开介绍（2026-12-25 截取）：高性价比、安全稳定、便捷易用与自动驾驶，可与自建 MySQL 做能力对照</figcaption></figure>
+
 </section>
 
 <section id="sec-4">

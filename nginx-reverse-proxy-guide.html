@@ -122,6 +122,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <table><thead><tr><th>location 与 proxy_pass 写法</th><th>外部请求</th><th>上游实际收到的路径</th></tr></thead><tbody><tr><td>location /api/ + proxy_pass http://app:3000;（不带斜杠）</td><td>/api/user</td><td>/api/user，原样透传，最不容易出错</td></tr><tr><td>location /api/ + proxy_pass http://app:3000/;（带斜杠）</td><td>/api/user</td><td>/user，匹配到的 /api/ 被替换成 /</td></tr><tr><td>location /api/ + proxy_pass http://app:3000/v1/;</td><td>/api/user</td><td>/v1/user，前缀被替换后拼接</td></tr><tr><td>location / + proxy_pass http://app:3000;</td><td>/任意路径</td><td>原样透传，常用作整站兜底</td></tr></tbody></table>
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/shot-nginx-proxy-pass.png" alt="Nginx 官方文档 ngx_http_proxy_module 的 proxy_pass 指令段落（2026-12-25 截取），URI 替换规则以官方说明为准" loading="lazy"><figcaption>Nginx 官方文档 ngx_http_proxy_module 的 proxy_pass 指令段落（2026-12-25 截取），URI 替换规则以官方说明为准</figcaption></figure>
+
 </section>
 
 <section id="sec-4">

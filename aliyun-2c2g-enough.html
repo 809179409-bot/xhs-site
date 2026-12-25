@@ -99,6 +99,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <table><thead><tr><th>资源项</th><th>标称或常见值</th><th>实际可支配量</th><th>先出问题的信号</th><th>核对命令或方法</th></tr></thead><tbody><tr><td>内存</td><td>2GB</td><td>系统与组件先占几百MB，应用与数据库合计建议不超过可用内存70%</td><td>OOM、swap持续增长、free骤降</td><td>free -m、smem、docker stats</td></tr><tr><td>CPU</td><td>2核</td><td>受实例类型与积分约束，长期满载可能被限制</td><td>load average长期接近2、steal升高、P99抖动</td><td>top、uptime、pidstat</td></tr><tr><td>公网带宽</td><td>1Mbps约128KB/s</td><td>实际受TCP、TLS与并发影响</td><td>首屏超过2秒、图片加载慢</td><td>浏览器Network、iftop、nload</td></tr><tr><td>系统盘</td><td>按购买页所选规格</td><td>日志、镜像、备份会快速吃掉空间</td><td>df接近100%、写入失败</td><td>df -h、df -i、iostat -x</td></tr><tr><td>连接数与文件句柄</td><td>受系统默认limits限制</td><td>高并发短连接会耗尽</td><td>too many open files</td><td>ulimit -n、ss -s</td></tr></tbody></table>
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/shot-aliyun-2c2g.png" alt="阿里云 ECS 产品页公开实例卡片（2026-12-25 截取）：经济型 e 实例提供 2 核 2G 入门配置，适合个人开发者与轻量站点" loading="lazy"><figcaption>阿里云 ECS 产品页公开实例卡片（2026-12-25 截取）：经济型 e 实例提供 2 核 2G 入门配置，适合个人开发者与轻量站点</figcaption></figure>
+
 </section>
 
 <section id="sec-3">

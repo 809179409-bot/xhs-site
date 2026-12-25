@@ -99,6 +99,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <table><thead><tr><th>环节</th><th>判断标准</th><th>常见错误</th></tr></thead><tbody><tr><td>抓取</td><td>页面返回 200，robots.txt 未拦截该路径和静态资源，sitemap 可访问且列出了该 URL</td><td>测试环境留下的 Disallow: / 上线时忘了删；Sitemap 指令指向的地址 404</td></tr><tr><td>渲染</td><td>查看网页源代码时能直接看到正文文字、主标题和站内链接</td><td>正文靠客户端请求接口后再渲染，源码里只有一个空 div 或占位文案</td></tr><tr><td>索引</td><td>用站点搜索指令能查到该页，站长平台里显示已编入索引</td><td>多个 URL 指向同一内容却没有 canonical；误加了 noindex 的 meta 或响应头</td></tr><tr><td>信号</td><td>站内有链接指向该页，title 和 description 唯一且贴合搜索意图</td><td>全站 title 都是站点名；锚文本一律写“点击这里”或“了解更多”</td></tr></tbody></table>
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/shot-seo-robots.png" alt="终端直接读取站点构建产物 site/dist/robots.txt 与 sitemap.xml 前 6 行（2026-12-25 实拍，文件已同步部署到 GitHub Pages）" loading="lazy"><figcaption>终端直接读取站点构建产物 site/dist/robots.txt 与 sitemap.xml 前 6 行（2026-12-25 实拍，文件已同步部署到 GitHub Pages）</figcaption></figure>
+
 </section>
 
 <section id="sec-3">

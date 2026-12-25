@@ -142,6 +142,8 @@ a[small[labels]] = 0</code></pre>
 <table><thead><tr><th>参数 / 步骤</th><th>当前值</th><th>作用</th><th>调参方向</th></tr></thead><tbody><tr><td>NOISE</td><td>0.02</td><td>把概率低于该值的像素视作背景噪声</td><td>背景碎点多时略升</td></tr><tr><td>ALPHA_FLOOR</td><td>64</td><td>透明通道低于阈值直接清零</td><td>边缘残留多时提高</td></tr><tr><td>MIN_AREA</td><td>8</td><td>小于该面积的连通域按碎渣清除</td><td>小饰件被误删时降低</td></tr><tr><td>alpha 高斯模糊</td><td>1.0</td><td>平滑透明边缘，减少锯齿</td><td>边缘发硬或过软时微调</td></tr><tr><td>连通域清理</td><td>4 连通</td><td>清除独立碎点，保留主体与配饰</td><td>配饰被误删时检查阈值组合</td></tr></tbody></table>
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/shot-cutout-alpha.png" alt="对隔离素材运行 tooling/cutout.py 并用 PIL 统计输出 alpha 的真实终端：输出 1280x1920 RGBA，alpha=0 像素 1,665,655 个，alpha 分布 0–254" loading="lazy"><figcaption>对隔离素材运行 tooling/cutout.py 并用 PIL 统计输出 alpha 的真实终端：输出 1280x1920 RGBA，alpha=0 像素 1,665,655 个，alpha 分布 0–254</figcaption></figure>
+
 </section>
 
 <section id="sec-5">

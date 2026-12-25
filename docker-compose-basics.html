@@ -119,6 +119,8 @@ volumes:
 <table><thead><tr><th>配置项</th><th>作用</th><th>容易踩的坑</th></tr></thead><tbody><tr><td>image / build</td><td>指定用现成镜像，或用 Dockerfile 现场构建</td><td>两者同时写时以 build 为准，改了 Dockerfile 要加 --build 才会重建</td></tr><tr><td>ports</td><td>宿主机端口到容器端口的映射</td><td>只写容器端口会随机映射到宿主机；端口字符串建议加引号，避免被 YAML 误解析</td></tr><tr><td>volumes</td><td>持久化数据，分命名卷和绑定挂载</td><td>数据库目录不挂卷，容器一删数据全没</td></tr><tr><td>environment / env_file</td><td>注入环境变量</td><td>env_file 里的值不会自动参与 compose.yaml 中的 ${VAR} 插值，插值读的是 .env</td></tr><tr><td>depends_on</td><td>控制启动顺序</td><td>短语法只等容器启动，不等端口可连；要用长语法加 condition</td></tr><tr><td>healthcheck</td><td>定义服务是否就绪的判据</td><td>没有 healthcheck 时，service_healthy 无法判定，容器会被一直等下去</td></tr><tr><td>restart</td><td>容器退出后的重启策略</td><td>开发阶段建议用 no 或 on-failure，开 always 会让调试变麻烦</td></tr><tr><td>profiles</td><td>按需启用的可选服务</td><td>带 profile 的服务不会随 up 启动，必须显式 --profile 指定</td></tr></tbody></table>
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/shot-docker-compose.png" alt="Docker 官方 Compose 文档首页（2026-12-25 截取）：用一份 YAML 定义并运行多容器应用" loading="lazy"><figcaption>Docker 官方 Compose 文档首页（2026-12-25 截取）：用一份 YAML 定义并运行多容器应用</figcaption></figure>
+
 </section>
 
 <section id="sec-3">
