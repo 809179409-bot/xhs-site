@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,9 +69,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>个人项目自建 MySQL 还是买 RDS？成本、运维与备份对比</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <p>很多个人开发者第一次给项目配数据库时，会盯着两个数字：一台云服务器月费，和一个小规格 RDS 月费。但真正影响体验的往往不是这两个数字，而是数据误删后多久能恢复、磁盘写满时谁先发现、以及你愿不愿意在周末处理主从延迟。下面用成本账本、对比表和恢复能力指标，把这道选择题拆成可执行的判断步骤。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>自建 MySQL 成本低、可控，但备份、升级、慢查询和安全都要自己负责。</li><li>RDS 省运维、自带备份与监控，成本更高且受实例规格约束。</li><li>数据量小、能接受手工运维时自建够用；对恢复时间有要求就选托管。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先看一个判断问题：数据能不能在半天内重建</a></li><li><a href="#sec-2">把月账单拆开：六项成本账本与算例公式</a></li><li><a href="#sec-3">六个维度逐项对比：RDS 与自建 MySQL 的边界</a></li><li><a href="#sec-4">自建 MySQL 要补的运维课：四类能力与八项动作</a></li><li><a href="#sec-5">RDS 也不是买了就完事：平台负责边界与仍需自管的项</a></li><li><a href="#sec-6">备份与恢复：RPO/RTO、保留策略与演练清单</a></li><li><a href="#sec-7">三种方案的成本算例模板：全自建、全 RDS、混合</a></li><li><a href="#sec-8">混合方案、迁移与常见误区</a></li></ol></nav>
 
@@ -158,6 +165,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）</a> — 面向个人开发者的 MySQL 备份落地指南：从恢复目标倒推备份策略，讲清备什么、多久备一次、脚本怎么写、定时任务与自检怎么配、恢复演练怎么验证，附备份方式对比表、容量估算表与演练记录表。</li><li><a href="https://809179409-bot.github.io/xhs-site/lighthouse-image-choice.html">轻量应用服务器镜像怎么选？WordPress、宝塔、Docker 对比（2026）</a> — 面向个人开发者的轻量应用服务器镜像选型指南：对比 WordPress、宝塔面板、Docker 三类镜像的预装分层、多站点能力、资源占用与迁移工时，给出按场景判定的选择树、内存量级估算与下单前检查清单，价格与镜像版本以官网为准。</li><li><a href="https://809179409-bot.github.io/xhs-site/docker-server-config.html">学Docker和Linux买什么云服务器配置？2核2G够不够一次讲清</a> — 面向个人开发者的云服务器选型指南：从 Docker/Linux 练习项目倒推配置，讲清 2 核 2G 是否够用、内存为什么先告急、系统盘与实例类型怎么选，附配置梯度表、开机器检查清单与学习路线。</li></ul>
+</div>
+
 
 
 <div class="more">
@@ -168,6 +180,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 利益披露：文末链接含推广参数，通过链接购买不会增加你的费用，是否购买请按自身需求判断。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人项目自建 MySQL 还是买 RDS？成本、运维与备份对比", "description": "面向个人开发者的数据库选型指南：用成本账本、六个维度对比、RPO/RTO 备份恢复和决策清单，判断自建 MySQL 与云数据库 RDS 该怎么选；包含检查清单、迁移要点与常见问题，价格与计费方式以官网为准。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/self-host-mysql-vs-rds.html", "image": "https://809179409-bot.github.io/xhs-site/img/self-host-mysql-vs-rds_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "个人项目数据量很小，用 RDS 是不是浪费？", "acceptedAnswer": {"@type": "Answer", "text": "看数据可重建性。如果只是缓存、日志或可重爬的数据，自建或轻量方案更合适；如果是用户账号、订单、内容这类丢了补不回来的数据，即使量小也建议用 RDS，因为你需要的是备份和恢复能力，不是性能。小规格实例的月度支出通常仍在个人可接受范围，具体价格以官网为准。"}}, {"@type": "Question", "name": "自建 MySQL 需要做哪些 RDS 默认替我做掉的事？", "acceptedAnswer": {"@type": "Answer", "text": "主要是四类：一是自动备份与按时间点恢复，需要自己写定时任务、传对象存储并定期验证；二是监控告警，包括磁盘、连接数、慢查询、主从延迟；三是故障切换，做主从或采用托管高可用方案；四是版本与安全补丁的跟进。这四件事没做全之前，不建议把不可重建的数据放上去。"}}, {"@type": "Question", "name": "以后想从自建迁到 RDS，或者反过来，麻烦吗？", "acceptedAnswer": {"@type": "Answer", "text": "两边都是标准 MySQL 协议，逻辑导出导入一般能跑通，主要成本在停机窗口和数据量。建议从第一天起就用 mysqldump 或物理备份工具留一份可复现的导出脚本，并记录账号权限、字符集、时区、SQL 模式这些容易出问题的设置。迁移前先在目标环境完整恢复一次并跑通业务，再安排正式切换。"}}, {"@type": "Question", "name": "预算很紧，有没有折中的做法？", "acceptedAnswer": {"@type": "Answer", "text": "有几种：生产用低规格 RDS 只承载核心库，非核心数据放自建；备份保留天数按实际需要设置，不必追求最长；开发测试环境用本地或服务器自建，不常开就关机；先按量付费跑一两个月看真实账单，再决定是否转更长期的计费方式。所有价格与计费方式以官网为准，不要按宣传页的起始价做预算。"}}, {"@type": "Question", "name": "自建 MySQL 的备份多久做一次？", "acceptedAnswer": {"@type": "Answer", "text": "先确定业务能容忍丢多少数据，也就是 RPO。个人项目常见做法是每日全量逻辑备份，配合 binlog 归档，把 RPO 控制到小时级；数据变化频繁时缩短备份间隔。备份文件至少保留一份异地副本，并每季度做一次恢复演练。只看到备份任务成功不算完成，能恢复到临时实例并跑通业务才算。"}}, {"@type": "Question", "name": "RDS 的自动备份是不是就不用管了？", "acceptedAnswer": {"@type": "Answer", "text": "不是。自动备份只是平台提供了入口，你仍要确认保留天数、备份窗口、恢复目标，并实际做一次恢复演练。平台备份不等于业务可恢复，账号权限、慢查询、连接池和索引设计仍由你负责。若项目有对外承诺，建议把恢复步骤和负责人写进项目文档，避免临时手忙脚乱。"}}, {"@type": "Question", "name": "单机自建能不能撑住个人项目？", "acceptedAnswer": {"@type": "Answer", "text": "多数个人项目可以，但单机是单点。磁盘写满、实例宕机、误删数据都可能造成停机，所以至少要做好自动备份、异地保存和恢复演练。若数据不可重建、项目有对外承诺，或者你不愿在故障时手工切换，可以考虑 RDS 多可用区，或者核心库用 RDS、非核心数据自建的混合方案。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人项目自建 MySQL 还是买 RDS？成本、运维与备份对比", "description": "面向个人开发者的数据库选型指南：用成本账本、六个维度对比、RPO/RTO 备份恢复和决策清单，判断自建 MySQL 与云数据库 RDS 该怎么选；包含检查清单、迁移要点与常见问题，价格与计费方式以官网为准。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/self-host-mysql-vs-rds.html", "image": "https://809179409-bot.github.io/xhs-site/img/self-host-mysql-vs-rds_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "个人项目数据量很小，用 RDS 是不是浪费？", "acceptedAnswer": {"@type": "Answer", "text": "看数据可重建性。如果只是缓存、日志或可重爬的数据，自建或轻量方案更合适；如果是用户账号、订单、内容这类丢了补不回来的数据，即使量小也建议用 RDS，因为你需要的是备份和恢复能力，不是性能。小规格实例的月度支出通常仍在个人可接受范围，具体价格以官网为准。"}}, {"@type": "Question", "name": "自建 MySQL 需要做哪些 RDS 默认替我做掉的事？", "acceptedAnswer": {"@type": "Answer", "text": "主要是四类：一是自动备份与按时间点恢复，需要自己写定时任务、传对象存储并定期验证；二是监控告警，包括磁盘、连接数、慢查询、主从延迟；三是故障切换，做主从或采用托管高可用方案；四是版本与安全补丁的跟进。这四件事没做全之前，不建议把不可重建的数据放上去。"}}, {"@type": "Question", "name": "以后想从自建迁到 RDS，或者反过来，麻烦吗？", "acceptedAnswer": {"@type": "Answer", "text": "两边都是标准 MySQL 协议，逻辑导出导入一般能跑通，主要成本在停机窗口和数据量。建议从第一天起就用 mysqldump 或物理备份工具留一份可复现的导出脚本，并记录账号权限、字符集、时区、SQL 模式这些容易出问题的设置。迁移前先在目标环境完整恢复一次并跑通业务，再安排正式切换。"}}, {"@type": "Question", "name": "预算很紧，有没有折中的做法？", "acceptedAnswer": {"@type": "Answer", "text": "有几种：生产用低规格 RDS 只承载核心库，非核心数据放自建；备份保留天数按实际需要设置，不必追求最长；开发测试环境用本地或服务器自建，不常开就关机；先按量付费跑一两个月看真实账单，再决定是否转更长期的计费方式。所有价格与计费方式以官网为准，不要按宣传页的起始价做预算。"}}, {"@type": "Question", "name": "自建 MySQL 的备份多久做一次？", "acceptedAnswer": {"@type": "Answer", "text": "先确定业务能容忍丢多少数据，也就是 RPO。个人项目常见做法是每日全量逻辑备份，配合 binlog 归档，把 RPO 控制到小时级；数据变化频繁时缩短备份间隔。备份文件至少保留一份异地副本，并每季度做一次恢复演练。只看到备份任务成功不算完成，能恢复到临时实例并跑通业务才算。"}}, {"@type": "Question", "name": "RDS 的自动备份是不是就不用管了？", "acceptedAnswer": {"@type": "Answer", "text": "不是。自动备份只是平台提供了入口，你仍要确认保留天数、备份窗口、恢复目标，并实际做一次恢复演练。平台备份不等于业务可恢复，账号权限、慢查询、连接池和索引设计仍由你负责。若项目有对外承诺，建议把恢复步骤和负责人写进项目文档，避免临时手忙脚乱。"}}, {"@type": "Question", "name": "单机自建能不能撑住个人项目？", "acceptedAnswer": {"@type": "Answer", "text": "多数个人项目可以，但单机是单点。磁盘写满、实例宕机、误删数据都可能造成停机，所以至少要做好自动备份、异地保存和恢复演练。若数据不可重建、项目有对外承诺，或者你不愿在故障时手工切换，可以考虑 RDS 多可用区，或者核心库用 RDS、非核心数据自建的混合方案。"}}]}]}</script>
 </body>
 </html>

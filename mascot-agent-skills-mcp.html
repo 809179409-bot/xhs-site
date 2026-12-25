@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,11 +69,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 18 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>桌面 Agent 接外部能力，需要同时控制上下文开销和文件/密钥边界。本文拆解星璃的实现：约 330 行代码做 Skills 三层渐进披露；MCP 客户端不引第三方 SDK，同时支持 stdio 与 Streamable HTTP / HTTP+SSE；内置服务端统一管理允许根、只读根与密钥过滤。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>Skills 用三层渐进披露按需加载正文，避免把所有技能一次性塞进上下文。</li><li>MCP 客户端零依赖同时支持 stdio 与 Streamable HTTP / HTTP+SSE。</li><li>外部能力要经过白名单与只读根约束，技能和 MCP 各自走独立 IPC。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么技能正文不能一次性放进 system prompt</a></li><li><a href="#sec-2">三层渐进披露的具体实现</a></li><li><a href="#sec-3">停用名单，以及更轻量的规则与指令</a></li><li><a href="#sec-4">MCP 客户端：双传输与内置服务端边界</a></li><li><a href="#sec-5">可复用的几条经验</a></li></ol></nav>
 
@@ -164,6 +171,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界", "description": "拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills-mcp_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不把所有技能正文一次性塞进 system prompt？", "acceptedAnswer": {"@type": "Answer", "text": "有两处成本：一是 token 成本随技能数量线性增长，二是技能正文越多，模型注意力被稀释得越厉害。渐进披露把 system prompt 稳定在索引量级，只在命中时才引入完整执行指令。"}}, {"@type": "Question", "name": "MCP 客户端为什么要同时支持 stdio 和 HTTP？", "acceptedAnswer": {"@type": "Answer", "text": "两种形态都存在：本地进程型服务走 stdio 最直接，常驻或远程服务需要 Streamable HTTP / HTTP+SSE。只支持一种就会有一类服务接不进来，所以 mcp/client.js 用 Node 内置模块把两者都实现了。"}}, {"@type": "Question", "name": "停用技能为什么要用 .disabled.json，而不是在 SKILL.md 里加开关？", "acceptedAnswer": {"@type": "Answer", "text": "为了让技能文件保持原样。停用是运行期状态，写在外部清单里既不污染 SKILL.md，也不影响三层披露的扫描逻辑，启停只改一个清单文件。"}}, {"@type": "Question", "name": "内置服务端的安全边界靠什么兜底？", "acceptedAnswer": {"@type": "Answer", "text": "三件事：允许访问的根 = 项目根 + config.json 的 allowedRoots（额外根可标 readonly: true 变成只读），READ_DENY 让 config.json / .env 等不可读，safeEnv() 过滤密钥类环境变量。通道上，skills、mcp 各有独立 IPC 文件；权限清单只认控制台 sender，改动快照聊天窗与控制台都可以触发。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界", "description": "拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills-mcp_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不把所有技能正文一次性塞进 system prompt？", "acceptedAnswer": {"@type": "Answer", "text": "有两处成本：一是 token 成本随技能数量线性增长，二是技能正文越多，模型注意力被稀释得越厉害。渐进披露把 system prompt 稳定在索引量级，只在命中时才引入完整执行指令。"}}, {"@type": "Question", "name": "MCP 客户端为什么要同时支持 stdio 和 HTTP？", "acceptedAnswer": {"@type": "Answer", "text": "两种形态都存在：本地进程型服务走 stdio 最直接，常驻或远程服务需要 Streamable HTTP / HTTP+SSE。只支持一种就会有一类服务接不进来，所以 mcp/client.js 用 Node 内置模块把两者都实现了。"}}, {"@type": "Question", "name": "停用技能为什么要用 .disabled.json，而不是在 SKILL.md 里加开关？", "acceptedAnswer": {"@type": "Answer", "text": "为了让技能文件保持原样。停用是运行期状态，写在外部清单里既不污染 SKILL.md，也不影响三层披露的扫描逻辑，启停只改一个清单文件。"}}, {"@type": "Question", "name": "内置服务端的安全边界靠什么兜底？", "acceptedAnswer": {"@type": "Answer", "text": "三件事：允许访问的根 = 项目根 + config.json 的 allowedRoots（额外根可标 readonly: true 变成只读），READ_DENY 让 config.json / .env 等不可读，safeEnv() 过滤密钥类环境变量。通道上，skills、mcp 各有独立 IPC 文件；权限清单只认控制台 sender，改动快照聊天窗与控制台都可以触发。"}}]}]}</script>
 </body>
 </html>

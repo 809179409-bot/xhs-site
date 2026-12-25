@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,9 +69,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <p>刚写完一个项目，卡在部署这一步：静态托管不执行服务端代码，云服务器每月有固定支出，Serverless 听着轻但又担心计费随调用量放大。这篇不铺概念，先拆三种路线的能力边界和计费触发点，再给按场景判断的标准、动手前的检查清单和迁移信号，用来回答一个具体问题：手上这个项目应该落在哪一层。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>GitHub Pages 适合纯静态站，零服务器运维；需要后端或定时任务再考虑云服务器。</li><li>Serverless 适合低并发、事件驱动的接口，但要评估冷启动和厂商绑定。</li><li>个人项目优先按“是否需要常驻进程 + 是否需要数据库”来做决定。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先别急着买机器：三个问题决定你落在哪一层</a></li><li><a href="#sec-2">方案矩阵：三种路线能做什么、不能做什么</a></li><li><a href="#sec-3">成本结构拆解：按计量方式算，而不是按感觉选</a></li><li><a href="#sec-4">性能与延迟：CDN、带宽峰值与冷启动的三条边界</a></li><li><a href="#sec-5">按场景对号入座：五类项目的落点</a></li><li><a href="#sec-6">动手前的检查清单：三条路线各自的必查项</a></li><li><a href="#sec-7">三个高频坑：静态当后端、只算机器不算带宽、函数没有上限</a></li><li><a href="#sec-8">迁移判断：哪些信号出现时该换方案</a></li><li><a href="#sec-9">把判断压缩成一页流程，再用告警兜底</a></li></ol></nav>
 
@@ -167,6 +174,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/github-actions-deploy.html">GitHub Actions 自动部署静态站：从零配置到上线</a> — 对比 GitHub Pages、对象存储加 CDN、自建服务器三种部署目标，给出 GitHub Actions 工作流骨架、权限与密钥检查清单，以及部署不生效、缓存不刷新等问题的排查思路，个人开发者可照着做。</li><li><a href="https://809179409-bot.github.io/xhs-site/docker-server-config.html">学Docker和Linux买什么云服务器配置？2核2G够不够一次讲清</a> — 面向个人开发者的云服务器选型指南：从 Docker/Linux 练习项目倒推配置，讲清 2 核 2G 是否够用、内存为什么先告急、系统盘与实例类型怎么选，附配置梯度表、开机器检查清单与学习路线。</li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a> — 从计费、网络、控制台、扩展性四个维度对比轻量应用服务器和 ECS，结合迁移成本公式、场景阈值表和迁移步骤，帮个人开发者判断第一台服务器与换配置时机。</li></ul>
+</div>
+
 
 
 <div class="more">
@@ -177,6 +189,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 利益披露：文末链接含推广参数，通过链接购买不会增加你的费用，是否购买请按自身需求判断。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比", "description": "个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/deploy-options-compare.html", "image": "https://809179409-bot.github.io/xhs-site/img/deploy-options-compare_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "GitHub Pages 能跑后端接口吗？", "acceptedAnswer": {"@type": "Answer", "text": "不能。它只提供静态文件托管，不执行服务端代码。需要接口就另外接 Serverless 函数或自己的服务器，前端通过 HTTPS 调用，密钥只放在服务端，前端只持有受限的会话凭证。"}}, {"@type": "Question", "name": "Serverless 会不会突然产生高额账单？", "acceptedAnswer": {"@type": "Answer", "text": "按量计费确实会随调用量放大，但可控。做三件事基本够用：设置费用告警和预算上限、给函数配并发上限、对外接口加简单限流或鉴权。同时把日志留存周期收短，避免存储费用随调用量线性增长。具体额度以官网为准。"}}, {"@type": "Question", "name": "国内访问一定要备案吗？", "acceptedAnswer": {"@type": "Answer", "text": "域名解析到中国大陆机房的服务器（包括国内厂商的 Serverless）需要完成 ICP 备案，未备案会被拦截。用 GitHub Pages 或海外区域的 Serverless 不涉及备案，但国内访问速度和稳定性会有波动，按你的受众构成取舍。"}}, {"@type": "Question", "name": "以后想换方案，迁移成本高吗？", "acceptedAnswer": {"@type": "Answer", "text": "静态站几乎零成本，换的只是托管位置。云服务器迁移要重建环境，建议用 Docker 编排并把数据定期导出。函数迁移成本相对高，尽量把业务逻辑写成不依赖运行时的事件处理函数，部署层保持薄，配置与状态都外置。"}}, {"@type": "Question", "name": "Next.js、Nuxt 这类项目能直接部署到 GitHub Pages 吗？", "acceptedAnswer": {"@type": "Answer", "text": "只有在使用静态导出模式时才可以，此时动态渲染、服务端接口和增量再生能力都不可用。如果需要 SSR，要么选支持该框架的平台，要么放在云服务器上自行运行，别把静态导出当成完整替代。"}}, {"@type": "Question", "name": "云服务器选固定带宽还是按流量计费？", "acceptedAnswer": {"@type": "Answer", "text": "看流量形态。访问稳定、以接口和文字为主，固定带宽更好预期；图片、视频占比高或访问集中在少数几天，按流量计费可能更贴合实际用量，但要先给带宽峰值和总流量设上限告警，避免超出预期。"}}, {"@type": "Question", "name": "函数需要访问数据库，连接池怎么处理？", "acceptedAnswer": {"@type": "Answer", "text": "函数实例会被回收和并发扩容，长连接池难以复用。常见做法是改用短连接、在数据库侧提高最大连接数，或者通过连接代理统一管理连接；同时给查询加超时和重试上限，避免失败重试把调用量放大。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比", "description": "个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/deploy-options-compare.html", "image": "https://809179409-bot.github.io/xhs-site/img/deploy-options-compare_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "GitHub Pages 能跑后端接口吗？", "acceptedAnswer": {"@type": "Answer", "text": "不能。它只提供静态文件托管，不执行服务端代码。需要接口就另外接 Serverless 函数或自己的服务器，前端通过 HTTPS 调用，密钥只放在服务端，前端只持有受限的会话凭证。"}}, {"@type": "Question", "name": "Serverless 会不会突然产生高额账单？", "acceptedAnswer": {"@type": "Answer", "text": "按量计费确实会随调用量放大，但可控。做三件事基本够用：设置费用告警和预算上限、给函数配并发上限、对外接口加简单限流或鉴权。同时把日志留存周期收短，避免存储费用随调用量线性增长。具体额度以官网为准。"}}, {"@type": "Question", "name": "国内访问一定要备案吗？", "acceptedAnswer": {"@type": "Answer", "text": "域名解析到中国大陆机房的服务器（包括国内厂商的 Serverless）需要完成 ICP 备案，未备案会被拦截。用 GitHub Pages 或海外区域的 Serverless 不涉及备案，但国内访问速度和稳定性会有波动，按你的受众构成取舍。"}}, {"@type": "Question", "name": "以后想换方案，迁移成本高吗？", "acceptedAnswer": {"@type": "Answer", "text": "静态站几乎零成本，换的只是托管位置。云服务器迁移要重建环境，建议用 Docker 编排并把数据定期导出。函数迁移成本相对高，尽量把业务逻辑写成不依赖运行时的事件处理函数，部署层保持薄，配置与状态都外置。"}}, {"@type": "Question", "name": "Next.js、Nuxt 这类项目能直接部署到 GitHub Pages 吗？", "acceptedAnswer": {"@type": "Answer", "text": "只有在使用静态导出模式时才可以，此时动态渲染、服务端接口和增量再生能力都不可用。如果需要 SSR，要么选支持该框架的平台，要么放在云服务器上自行运行，别把静态导出当成完整替代。"}}, {"@type": "Question", "name": "云服务器选固定带宽还是按流量计费？", "acceptedAnswer": {"@type": "Answer", "text": "看流量形态。访问稳定、以接口和文字为主，固定带宽更好预期；图片、视频占比高或访问集中在少数几天，按流量计费可能更贴合实际用量，但要先给带宽峰值和总流量设上限告警，避免超出预期。"}}, {"@type": "Question", "name": "函数需要访问数据库，连接池怎么处理？", "acceptedAnswer": {"@type": "Answer", "text": "函数实例会被回收和并发扩容，长连接池难以复用。常见做法是改用短连接、在数据库侧提高最大连接数，或者通过连接代理统一管理连接；同时给查询加超时和重试上限，避免失败重试把调用量放大。"}}]}]}</script>
 </body>
 </html>

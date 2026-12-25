@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,9 +69,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>静态网站 SEO 入门：让搜索引擎收录你的内容（2026 实操）</h1>
-<p class="meta">更新于 2026-12-15</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <p>页面能在浏览器里打开，不等于搜索引擎能看到。静态站点最常出问题的地方是：构建产物里没有 sitemap、robots.txt 挡住了整站、canonical 指向了不存在的地址、全站 title 都用模板默认值。下面按抓取、渲染、索引、信号四个环节逐层排查，每一步都给出判断标准和具体改法。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>收录是“可抓取→可索引→可排序→可点击”的流水线，不是提交一次就结束。</li><li>先检查 robots.txt、sitemap、canonical、title/description 是否让页面能被看见。</li><li>用内链和持续更新把页面送进索引，再从搜索控制台看真实覆盖情况。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论：收录是流水线，不是一次性工作</a></li><li><a href="#sec-2">四个环节的判断标准和常见错误</a></li><li><a href="#sec-3">发布前检查清单</a></li><li><a href="#sec-4">内容与内链：决定能不能排上</a></li><li><a href="#sec-5">收录慢或一直不被收录时的排查顺序</a></li></ol></nav>
 
@@ -96,6 +103,23 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p>把下面这几条做成构建后的自检项，比上线后再补救省事得多。</p>
 <ul><li>每个需要被收录的页面都有唯一的 title 和 meta description，不要全站共用一套模板值</li><li>每个页面有自引用的 canonical 标签，指向带 https 的最终 URL，末尾斜杠的处理全站保持一致</li><li>构建时自动生成 sitemap.xml，只列最终 URL，排除 404 页、参数页、草稿和分页的重复项</li><li>robots.txt 放在根域名下，允许抓取 CSS、JS 和图片资源，只屏蔽后台、站内搜索结果等无价值路径</li><li>不想被收录的页面不要用 robots.txt 屏蔽，改为返回 noindex（屏蔽抓取后搜索引擎看不到 noindex）</li><li>canonical 和 sitemap 里一律用绝对地址，不要用相对路径或带参数的临时域名</li><li>图片补全 alt，正文不要依赖纯脚本渲染</li><li>上线后提交一次 sitemap，并用 URL 检查工具看一次渲染后的 DOM 是否符合预期</li><li>改路径或换域名时用 301 而不是 302，并保留旧链接的过渡期</li></ul>
 
+
+<div class="codeblock">
+<h3>静态站最小收录配置（robots.txt 与 sitemap）</h3>
+<pre><code class="language-html"># robots.txt
+User-agent: *
+Allow: /
+Sitemap: https://example.com/sitemap.xml
+
+&lt;!-- sitemap.xml 骨架 --&gt;
+&lt;urlset xmlns=&#34;http://www.sitemaps.org/schemas/sitemap/0.9&#34;&gt;
+  &lt;url&gt;
+    &lt;loc&gt;https://example.com/article.html&lt;/loc&gt;
+    &lt;lastmod&gt;2026-12-25&lt;/lastmod&gt;
+  &lt;/url&gt;
+&lt;/urlset&gt;</code></pre>
+<p>robots.txt 放站点根目录，sitemap 中的地址必须是最终可公开访问的规范 URL。</p>
+</div>
 
 
 </section>
@@ -129,6 +153,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/github-actions-deploy.html">GitHub Actions 自动部署静态站：从零配置到上线</a> — 对比 GitHub Pages、对象存储加 CDN、自建服务器三种部署目标，给出 GitHub Actions 工作流骨架、权限与密钥检查清单，以及部署不生效、缓存不刷新等问题的排查思路，个人开发者可照着做。</li><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a> — 个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。</li><li><a href="https://809179409-bot.github.io/xhs-site/git-workflow-solo.html">个人开发者 Git 分支规范：单人项目也要有章法</a> — 单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。</li></ul>
+</div>
+
 
 
 <div class="more">
@@ -139,6 +168,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "静态网站 SEO 入门：让搜索引擎收录你的内容（2026 实操）", "description": "静态站点上线后不被收录，多半不是内容问题，而是抓取、渲染和索引环节出错。本文给出四个环节的排查顺序、配置对照表和发布前检查清单，帮你把页面真正送进搜索引擎索引。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/seo-static-site.html", "image": "https://809179409-bot.github.io/xhs-site/img/seo-static-site_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "静态网站一定要有 sitemap.xml 吗？", "acceptedAnswer": {"@type": "Answer", "text": "建议有。sitemap 本身不是排名因素，但能帮搜索引擎更快发现新页面，对内链少的站点尤其有用。只放需要被收录的最终 URL，用绝对地址，在构建时自动生成，不要手工维护，否则一定会过期。"}}, {"@type": "Question", "name": "正文靠 JavaScript 渲染，搜索引擎能收录吗？", "acceptedAnswer": {"@type": "Answer", "text": "搜索引擎会执行 JS，但有排队和延迟，抓取资源也有限。稳妥做法是静态生成或预渲染，让源码里就有标题和正文。最低标准是：不执行 JS 时，主标题、正文、内链依然能在源代码里看到。"}}, {"@type": "Question", "name": "为什么 robots.txt 屏蔽的页面还会出现在搜索结果里？", "acceptedAnswer": {"@type": "Answer", "text": "robots.txt 只禁止抓取，不禁止索引。搜索引擎抓不到内容时仍可能根据外部链接把 URL 收录进去，而且因为读不到页面里的 noindex，无法把它从索引中移除。不想被收录的页面应该允许抓取，然后返回 noindex。"}}, {"@type": "Question", "name": "换域名或改版后收录掉了，怎么恢复？", "acceptedAnswer": {"@type": "Answer", "text": "旧 URL 逐条 301 到对应的新 URL，不要全部跳首页；同步更新 sitemap 和 canonical，在站长平台提交地址变更，并保留旧链接的可访问过渡期。恢复通常需要数周，观察索引数和流量的趋势即可，别频繁反复改结构。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "静态网站 SEO 入门：让搜索引擎收录你的内容（2026 实操）", "description": "静态站点上线后不被收录，多半不是内容问题，而是抓取、渲染和索引环节出错。本文给出四个环节的排查顺序、配置对照表和发布前检查清单，帮你把页面真正送进搜索引擎索引。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/seo-static-site.html", "image": "https://809179409-bot.github.io/xhs-site/img/seo-static-site_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "静态网站一定要有 sitemap.xml 吗？", "acceptedAnswer": {"@type": "Answer", "text": "建议有。sitemap 本身不是排名因素，但能帮搜索引擎更快发现新页面，对内链少的站点尤其有用。只放需要被收录的最终 URL，用绝对地址，在构建时自动生成，不要手工维护，否则一定会过期。"}}, {"@type": "Question", "name": "正文靠 JavaScript 渲染，搜索引擎能收录吗？", "acceptedAnswer": {"@type": "Answer", "text": "搜索引擎会执行 JS，但有排队和延迟，抓取资源也有限。稳妥做法是静态生成或预渲染，让源码里就有标题和正文。最低标准是：不执行 JS 时，主标题、正文、内链依然能在源代码里看到。"}}, {"@type": "Question", "name": "为什么 robots.txt 屏蔽的页面还会出现在搜索结果里？", "acceptedAnswer": {"@type": "Answer", "text": "robots.txt 只禁止抓取，不禁止索引。搜索引擎抓不到内容时仍可能根据外部链接把 URL 收录进去，而且因为读不到页面里的 noindex，无法把它从索引中移除。不想被收录的页面应该允许抓取，然后返回 noindex。"}}, {"@type": "Question", "name": "换域名或改版后收录掉了，怎么恢复？", "acceptedAnswer": {"@type": "Answer", "text": "旧 URL 逐条 301 到对应的新 URL，不要全部跳首页；同步更新 sitemap 和 canonical，在站长平台提交地址变更，并保留旧链接的可访问过渡期。恢复通常需要数周，观察索引数和流量的趋势即可，别频繁反复改结构。"}}]}]}</script>
 </body>
 </html>

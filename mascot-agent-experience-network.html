@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 6 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>给 AI 做经验库最难的不是存，而是别丢、别乱、别一次塞太多。星璃的经验网络现在有 236 张卡、8 个领域和 36 条语义向量，这一篇拆它怎么在本地 JSON 上做出可靠性，又为什么同时保留 3D 星图和纯列表两种视图。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先解决丢数据：三份轮转备份与原子替换</a></li><li><a href="#sec-2">读失败就只读：绝不把空库写回磁盘</a></li><li><a href="#sec-3">高频读取靠缓存：mtime 与 size 双键判断</a></li><li><a href="#sec-4">从 3D 星图到列表：两种视图各自解决什么问题</a></li><li><a href="#sec-5">复习与维护：DUE_PER_DAY=3 和领域管家</a></li><li><a href="#sec-6">向量是附件，不是真相：换卡必须换向量</a></li><li><a href="#sec-7">这套设计的适用边界</a></li></ol></nav>
 

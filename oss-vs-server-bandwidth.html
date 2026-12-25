@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-21</p>
 
 <p>图片站做到一定阶段，常会同时看到两条曲线：一条是图片目录占用磁盘的比例，另一条是晚高峰外网带宽的利用率。前者决定还能不能继续往本机放图，后者决定用户打开页面要不要等。到底该继续买服务器带宽，还是把图片迁到对象存储 OSS 并接 CDN，不能只看哪边单价低，而要看图片流量在总访问里的占比、峰值出现的频率，以及你愿不愿意维护多一套权限和缓存配置。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">带宽先满还是磁盘先满：图片站的两个临界点</a></li><li><a href="#sec-2">一次图片请求走了哪条路：带宽直出与 OSS 的链路差异</a></li><li><a href="#sec-3">把月账单拆成六项：成本模型与算例口径</a></li><li><a href="#sec-4">分界点不是感觉：四个可量化阈值与决策矩阵</a></li><li><a href="#sec-5">继续用服务器带宽的边界条件</a></li><li><a href="#sec-6">出现这些信号，就该把图片从计算节点剥离</a></li><li><a href="#sec-7">迁移到 OSS 的七步执行路径</a></li><li><a href="#sec-8">决策前的检查清单与三个容易忽略的细节</a></li></ol></nav>
 
@@ -157,6 +162,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问？日访问量估算公式与瓶颈分析（2026）</a> — 把 1M 带宽换算成能直接感知的并发数和日均 PV，给出带宽、流量与页面大小的估算公式、日 PV 反推算例、瓶颈分析表和场景对比表，附上线前检查清单与常见误区，帮个人开发者判断 1M 带宽够不够、该选固定带宽还是按流量计费，以及该怎么优化。</li><li><a href="https://809179409-bot.github.io/xhs-site/server-disk-size.html">云服务器系统盘买40G还是100G？够不够用一次算清</a> — 系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文用容量估算公式、三组场景算例、对比表与清理清单，给个人开发者一套能照着判断的标准，含扩容注意事项，价格与规则以官网文档为准。</li><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a> — 个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。</li></ul>
+</div>
 
 
 

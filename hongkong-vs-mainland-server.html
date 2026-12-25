@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-21</p>
 
 <p>准备买第一台服务器的个人开发者，常把地域选择简化成“香港和国内哪个快”。真正卡人的往往是三件事：能不能在预期时间上线、用户到机房要走多远、流量账单会不会在峰值月失控。下面把备案、延迟和访问速度拆成可验证的变量，给出对照表、估算公式与检查清单。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先拆三个变量：备案门槛、物理距离与带宽计费</a></li><li><a href="#sec-2">备案不是“免不免”，而是“谁能上线、域名归谁、平台认不认”</a></li><li><a href="#sec-3">延迟看物理距离与路由，不靠“香港一定快”</a></li><li><a href="#sec-4">访问速度不等于延迟：带宽、并发与计费方式才是账单变量</a></li><li><a href="#sec-5">一张表看完：备案、延迟、速度与合规的决策对照</a></li><li><a href="#sec-6">按场景归位：把项目塞进四类决策分支</a></li><li><a href="#sec-7">三个算例：博客、API 服务与双地镜像的规格和带宽估算</a></li><li><a href="#sec-8">迁移与上线前检查：别把域名解析和数据库绑死</a></li></ol></nav>
 
@@ -157,6 +162,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a> — 从用途倒推 CPU、内存、带宽、地域和计费周期，用五步选型法加一份买前买后检查清单，帮第一次买云服务器的个人开发者把配置选到刚好够用。</li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问？日访问量估算公式与瓶颈分析（2026）</a> — 把 1M 带宽换算成能直接感知的并发数和日均 PV，给出带宽、流量与页面大小的估算公式、日 PV 反推算例、瓶颈分析表和场景对比表，附上线前检查清单与常见误区，帮个人开发者判断 1M 带宽够不够、该选固定带宽还是按流量计费，以及该怎么优化。</li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a> — 面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。</li></ul>
+</div>
 
 
 

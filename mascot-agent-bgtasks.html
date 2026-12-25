@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,11 +69,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 15 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>把任务丢给桌宠去后台跑，自己继续聊别的，体验很好，但队列要回答几个问题：现在跑到哪了、能不能同时跑两件、崩溃重启后算什么状态。星璃把队列逻辑拆成零 Electron 依赖的模块，用 6 个状态和几条硬约束把它管住。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>后台任务用 queued/running/waiting-confirm/done/failed/interrupted 六个状态描述完整生命周期。</li><li>队列 FIFO 串行、原子落盘，重启后未完成任务标记为 interrupted，而不是假装还在跑。</li><li>需要确认的任务进入等待态，队列和终态历史会裁剪，避免文件无限增长。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么同一时刻只跑一件事</a></li><li><a href="#sec-2">六个状态与幂等收尾</a></li><li><a href="#sec-3">FIFO 与上限：20 条活跃、50 条终态</a></li><li><a href="#sec-4">落盘：临时文件加 rename，损坏先备份再重置</a></li><li><a href="#sec-5">状态怎么回到界面</a></li><li><a href="#sec-6">适用边界</a></li></ol></nav>
 
@@ -184,6 +191,6 @@ for (const t of tasks) {
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted", "description": "桌面 Agent 的后台任务队列设计：六种状态、FIFO 串行约束、幂等收尾、队列与终态裁剪，以及进程重启后把运行中任务如实标成 interrupted。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-bgtasks_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么后台任务不允许并发？", "acceptedAnswer": {"@type": "Answer", "text": "多个后台任务会共用同一套引擎、工作区和确认机制，并发会让确认卡难以归属、成本放大。因此模块内直接约束同一时刻只能有一个 running 或 waiting-confirm 任务。"}}, {"@type": "Question", "name": "程序重启后，之前正在跑的任务会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "工具循环的中间状态没有落盘，无法接着跑。加载时会把 running 与 waiting-confirm 统一标为 interrupted，原因记为 restart，等待用户决定是否重试；queued 任务保持待机。"}}, {"@type": "Question", "name": "bgtasks.json 损坏了怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "先备份成带时间戳的 corrupt 文件，再重置为空队列，不会直接覆盖原文件；坏的单条任务会在加载时被丢弃，不影响其他任务。"}}, {"@type": "Question", "name": "删除会话时排队中的任务会处理吗？", "acceptedAnswer": {"@type": "Answer", "text": "会。会话删除时会调用 clearForSession 级联清理该会话的排队与历史任务；正在执行的任务由主进程先中止，执行器收尾时找不到任务就不会写回。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted", "description": "桌面 Agent 的后台任务队列设计：六种状态、FIFO 串行约束、幂等收尾、队列与终态裁剪，以及进程重启后把运行中任务如实标成 interrupted。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-bgtasks_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么后台任务不允许并发？", "acceptedAnswer": {"@type": "Answer", "text": "多个后台任务会共用同一套引擎、工作区和确认机制，并发会让确认卡难以归属、成本放大。因此模块内直接约束同一时刻只能有一个 running 或 waiting-confirm 任务。"}}, {"@type": "Question", "name": "程序重启后，之前正在跑的任务会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "工具循环的中间状态没有落盘，无法接着跑。加载时会把 running 与 waiting-confirm 统一标为 interrupted，原因记为 restart，等待用户决定是否重试；queued 任务保持待机。"}}, {"@type": "Question", "name": "bgtasks.json 损坏了怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "先备份成带时间戳的 corrupt 文件，再重置为空队列，不会直接覆盖原文件；坏的单条任务会在加载时被丢弃，不影响其他任务。"}}, {"@type": "Question", "name": "删除会话时排队中的任务会处理吗？", "acceptedAnswer": {"@type": "Answer", "text": "会。会话删除时会调用 clearForSession 级联清理该会话的排队与历史任务；正在执行的任务由主进程先中止，执行器收尾时找不到任务就不会写回。"}}]}]}</script>
 </body>
 </html>

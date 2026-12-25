@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 4 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>上下文窗口和 token 账单是本地 Agent 绕不开的约束。我先后踩了两个坑：窗口一滑，缓存全废；工具结果一多，上下文就爆。本文把 compaction.js 的改动、工具结果的回取式压缩，以及 30 个有记录日的真实 token 数据摊开讲清楚。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先踩的坑：滑动窗口让前缀缓存整段失效</a></li><li><a href="#sec-2">重写 compaction.js：按预算累计，整批前移</a></li><li><a href="#sec-3">工具结果太多：压缩成可回取的短桩</a></li><li><a href="#sec-4">30 个有记录日：82.47% 命中率</a></li><li><a href="#sec-5">配套：记忆、断点和落盘</a></li></ol></nav>
 

@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 20 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>改提示词或工具名后，真正危险的是回归没有被发现：测试挂了但评测标准悄悄失效，或者离线门禁通过但真实模型能力下降。本文拆解星璃的四层检查：102 个测试文件、1032 个用例的测试套件；基于黄金轨迹、失败以退出码 1 收场的 eval:gate；base 33 / core40 40 / hard10 10 共 83 个任务的 bench 与夜间 core40 跑分；以及三平台 CI。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先分清脚本的分工：测试管行为，门禁管评测标准</a></li><li><a href="#sec-2">黄金轨迹门禁：改提示词和工具名时，标准最容易悄悄失效</a></li><li><a href="#sec-3">评测标准也要有测试：tests/eval-gate.test.js</a></li><li><a href="#sec-4">三平台 CI：不指望本地自觉，让检查自动发生</a></li><li><a href="#sec-5">可复用的经验：维护 Agent 的几个原则</a></li></ol></nav>
 

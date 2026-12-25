@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-21</p>
 
 <p>多数个人项目卡在同一处：知道该备份，但不确定备什么、多久备一次、文件存在哪、出事时怎么恢复。下面这套方案只覆盖最小可用范围，从恢复目标倒推，配脚本模板与演练步骤，照着做能在一次演练里把真实恢复时间量出来。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先回答三个问题：你拥有的是备份文件，还是恢复能力</a></li><li><a href="#sec-2">从 RPO 与 RTO 倒推：四个必要条件与判据</a></li><li><a href="#sec-3">备份方式怎么选：一张表看清适用边界</a></li><li><a href="#sec-4">备份账号：权限给到刚好够，凭据不落在代码里</a></li><li><a href="#sec-5">脚本模板：一次导出、压缩、校验、清理</a></li><li><a href="#sec-6">定时任务与自检：退出码为 0 不等于备份可用</a></li><li><a href="#sec-7">恢复演练：三种场景逐个走一遍</a></li><li><a href="#sec-8">五种让备份失效的写法，以及各自的改法</a></li></ol></nav>
 
@@ -155,6 +160,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/self-host-mysql-vs-rds.html">个人项目自建 MySQL 还是买 RDS？成本、运维与备份对比</a> — 面向个人开发者的数据库选型指南：用成本账本、六个维度对比、RPO/RTO 备份恢复和决策清单，判断自建 MySQL 与云数据库 RDS 该怎么选；包含检查清单、迁移要点与常见问题，价格与计费方式以官网为准。</li><li><a href="https://809179409-bot.github.io/xhs-site/server-disk-size.html">云服务器系统盘买40G还是100G？够不够用一次算清</a> — 系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文用容量估算公式、三组场景算例、对比表与清理清单，给个人开发者一套能照着判断的标准，含扩容注意事项，价格与规则以官网文档为准。</li><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</a> — 服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。</li></ul>
+</div>
 
 
 

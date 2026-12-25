@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,11 +69,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 23 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>给二次元立绘批量抠图，最烦的不是抠不干净，而是边缘一圈灰雾和零星碎点，放到透明桌宠窗口里特别明显。这篇基于星璃 tooling/cutout.py，讲 IS-Net 概率图的后处理参数为什么这样定。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>星璃用 onnxruntime 直接跑 IS-Net，绕开 rembg 的依赖冲突。</li><li>灰雾主要来自整幅 min-max 拉伸和 alpha 后处理，而不是模型本身。</li><li>NOISE 0.02、ALPHA_FLOOR 64、MIN_AREA 8 分别负责噪声、透明阈值和碎渣清理。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">绕开 rembg：直接用 onnxruntime 跑 IS-Net</a></li><li><a href="#sec-2">预处理照官方流程：max 归一化加 ImageNet 均值方差</a></li><li><a href="#sec-3">灰雾的第一处根因：整幅 min-max 拉伸</a></li><li><a href="#sec-4">三个参数分工：NOISE、ALPHA_FLOOR 与 MIN_AREA</a></li><li><a href="#sec-5">帧间稳定与画布保留</a></li><li><a href="#sec-6">什么时候需要调参</a></li></ol></nav>
 
@@ -129,7 +136,7 @@ a[small[labels]] = 0</code></pre>
 <h2>三个参数分工：NOISE、ALPHA_FLOOR 与 MIN_AREA</h2>
 <p>NOISE=0.02 在归一化前截断背景噪声；alpha 缩回原尺寸后做 1.0 的高斯模糊，模糊会把噪声抹成连续的低 alpha 雾，所以在最终 alpha 上再做一次抬底：小于等于 64 的一律归零，其余线性映射到 0 到 255。</p><p>最后用 OpenCV 做 4 连通域标记，面积小于 8 像素的孤立碎块全部清零，被运动切开的肢体等大块保留。用 OpenCV 替代 scipy.ndimage 省掉上百 MB 的依赖，连通判断口径与原来保持一致。</p>
 
-
+<table><thead><tr><th>参数 / 步骤</th><th>当前值</th><th>作用</th><th>调参方向</th></tr></thead><tbody><tr><td>NOISE</td><td>0.02</td><td>把概率低于该值的像素视作背景噪声</td><td>背景碎点多时略升</td></tr><tr><td>ALPHA_FLOOR</td><td>64</td><td>透明通道低于阈值直接清零</td><td>边缘残留多时提高</td></tr><tr><td>MIN_AREA</td><td>8</td><td>小于该面积的连通域按碎渣清除</td><td>小饰件被误删时降低</td></tr><tr><td>alpha 高斯模糊</td><td>1.0</td><td>平滑透明边缘，减少锯齿</td><td>边缘发硬或过软时微调</td></tr><tr><td>连通域清理</td><td>4 连通</td><td>清除独立碎点，保留主体与配饰</td><td>配饰被误删时检查阈值组合</td></tr></tbody></table>
 
 
 </section>
@@ -183,6 +190,6 @@ a[small[labels]] = 0</code></pre>
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾", "description": "桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-cutout_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不直接用 rembg？", "acceptedAnswer": {"@type": "Answer", "text": "rembg 依赖链重，容易和项目其他包冲突。模型本身就是 ONNX，直接用 onnxruntime 加载 isnet-anime.onnx 跑 CPU 推理更干净，也能控制后处理细节。"}}, {"@type": "Question", "name": "抠图边缘有灰雾是什么原因？", "acceptedAnswer": {"@type": "Answer", "text": "主因是概率图被整幅 min-max 拉伸，把背景 0.01 到 0.05 的低置信噪声放大成可见 alpha。现在先截断低于 0.02 的值，再做归一化与抬底。"}}, {"@type": "Question", "name": "为什么抠图完还要保留原来的画布不裁剪？", "acceptedAnswer": {"@type": "Answer", "text": "后续动作序列来自同一段生成视频，帧间位置本来一致；提前裁剪再打包会让坐标漂移，影响循环动作对齐。画布保留、统一缩放对齐由打包脚本负责。"}}, {"@type": "Question", "name": "一次批量抠图要跑多久？", "acceptedAnswer": {"@type": "Answer", "text": "模型会话只加载一次，后续每帧省约 2 秒加载时间。实际耗时主要取决于帧数和 CPU，脚本没有强制单帧超时，适合离线批量执行。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾", "description": "桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-cutout_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不直接用 rembg？", "acceptedAnswer": {"@type": "Answer", "text": "rembg 依赖链重，容易和项目其他包冲突。模型本身就是 ONNX，直接用 onnxruntime 加载 isnet-anime.onnx 跑 CPU 推理更干净，也能控制后处理细节。"}}, {"@type": "Question", "name": "抠图边缘有灰雾是什么原因？", "acceptedAnswer": {"@type": "Answer", "text": "主因是概率图被整幅 min-max 拉伸，把背景 0.01 到 0.05 的低置信噪声放大成可见 alpha。现在先截断低于 0.02 的值，再做归一化与抬底。"}}, {"@type": "Question", "name": "为什么抠图完还要保留原来的画布不裁剪？", "acceptedAnswer": {"@type": "Answer", "text": "后续动作序列来自同一段生成视频，帧间位置本来一致；提前裁剪再打包会让坐标漂移，影响循环动作对齐。画布保留、统一缩放对齐由打包脚本负责。"}}, {"@type": "Question", "name": "一次批量抠图要跑多久？", "acceptedAnswer": {"@type": "Answer", "text": "模型会话只加载一次，后续每帧省约 2 秒加载时间。实际耗时主要取决于帧数和 CPU，脚本没有强制单帧超时，适合离线批量执行。"}}]}]}</script>
 </body>
 </html>

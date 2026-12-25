@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-15</p>
 
 <p>本地跑一个项目要开三个终端，还要记一串 docker run 参数；改个端口或环境变量，又得重新敲一遍。Compose 解决的就是这件事：把镜像、端口、依赖和数据卷写进一个文件，一条命令拉起整套环境，也方便交给同事复现。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">compose.yaml 的结构：四个顶层键就够用</a></li><li><a href="#sec-3">depends_on 与健康检查：顺序不等于就绪</a></li><li><a href="#sec-4">网络与数据卷：出问题最多的两处</a></li><li><a href="#sec-5">照着做的检查清单与常用命令</a></li></ol></nav>
 
@@ -148,6 +153,11 @@ volumes:
 </section>
 
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/docker-server-config.html">学Docker和Linux买什么云服务器配置？2核2G够不够一次讲清</a> — 面向个人开发者的云服务器选型指南：从 Docker/Linux 练习项目倒推配置，讲清 2 核 2G 是否够用、内存为什么先告急、系统盘与实例类型怎么选，附配置梯度表、开机器检查清单与学习路线。</li><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a> — 面向个人开发者的 Nginx 反向代理实战清单：最小可用 server 配置、proxy_pass 四种写法路径对照表、上线前逐条检查项，以及 502/504、WebSocket 断连、上传 413 的排查顺序。</li><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a> — 个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。</li></ul>
+</div>
 
 
 

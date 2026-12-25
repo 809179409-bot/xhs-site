@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 24 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>一个桌宠动作从 AI 生成的视频变成能流畅播放的网页素材，要经过抽帧、抠图、统一对齐、裁紧打包、再编码成带透明通道的 WebM。星璃的 anim_build.py 有 810 行，这篇挑出决定画面稳定性的几组关键参数。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">960 母版画布与固定打包框</a></li><li><a href="#sec-2">循环动作的接缝与轻微抖动</a></li><li><a href="#sec-3">打包：只裁紧不缩放与 256 色量化</a></li><li><a href="#sec-4">清掉脚底烤进画面的阴影</a></li><li><a href="#sec-5">编码：带透明通道的 VP9 与 32 CRF</a></li><li><a href="#sec-6">清单合并与增量编译</a></li><li><a href="#sec-7">第五批感知动作：143 帧反应与 265 帧持续循环</a></li><li><a href="#sec-8">这套管线的限制</a></li></ol></nav>
 

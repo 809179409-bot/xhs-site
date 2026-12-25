@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-15</p>
 
 <p>很多人第一次配 Nginx 反向代理，是直接把教程里的 server 块复制过来，改一下域名就上线，结果要么 502，要么后端拿不到真实 IP，要么 WebSocket 一接就断。这篇不堆概念：先给结论，再给最小可用配置、一张 proxy_pass 写法对照表，以及上线前能逐条勾的检查清单。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论：三个判断标准</a></li><li><a href="#sec-2">最小可用配置：一个 server 块里必须有的几行</a></li><li><a href="#sec-3">proxy_pass 四种写法：路径到底被替换成什么</a></li><li><a href="#sec-4">上线前逐条勾的检查清单</a></li><li><a href="#sec-5">出问题按这个顺序查</a></li></ol></nav>
 
@@ -128,6 +133,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/docker-compose-basics.html">Docker Compose 入门：一份配置管理多容器项目（带实战示例）</a> — 用一份 compose.yaml 管起应用、数据库和缓存：讲清文件结构、depends_on 与健康检查的区别、网络与数据卷的持久化要点，附坑位对照表和常用命令清单。</li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a> — 面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。</li><li><a href="https://809179409-bot.github.io/xhs-site/security-group-basics.html">云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）</a> — 面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、规则字段写法对照、配置检查清单和连不上时的排查顺序。</li></ul>
+</div>
 
 
 

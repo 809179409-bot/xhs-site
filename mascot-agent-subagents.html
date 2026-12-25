@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 12 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>一句话拆成几件事并行去查，听起来能省很多时间。但并发是乘法：6 个子代理、每个 8 轮工具循环，成本和 token 都会成倍放大。这篇拆星璃子代理模块如何用三个硬上限和一套共享预算，把并行控制在可预期范围内。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">三个数字先钉死：3 并发、6 任务、8 轮</a></li><li><a href="#sec-2">次数上限不等于成本上限：四维共享预算</a></li><li><a href="#sec-3">60% 软阈值：降级串行而不是直接停</a></li><li><a href="#sec-4">角色与写模式：让不同子代理看不同角度</a></li><li><a href="#sec-5">输入归一与结论回传</a></li><li><a href="#sec-6">适用范围</a></li></ol></nav>
 

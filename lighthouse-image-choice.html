@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,9 +69,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>轻量应用服务器镜像怎么选？WordPress、宝塔、Docker 对比（2026）</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <p>镜像列表里 WordPress、宝塔面板、Docker 并排摆着，看起来都写着“一键部署”，但点下创建的那一刻，这台机器后续的变更成本就被定下来了。这篇不推荐某个镜像，而是按“你接下来要做什么”给出判断顺序、三张对照表和一份下单前清单，帮你把选型成本压在前十分钟内，价格与镜像版本以官网为准。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>轻量应用服务器镜像优先选干净的官方系统镜像，面板和预装环境按需再加。</li><li>镜像决定后续维护成本，不是功能越多越好；不熟悉的组件会变成攻击面。</li><li>选之前确认应用兼容的操作系统版本、数据盘挂载和快照备份方式。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">镜像选错的代价，通常在第二年才出现</a></li><li><a href="#sec-2">把“开箱可用”拆成四层：镜像到底预装了什么</a></li><li><a href="#sec-3">WordPress、宝塔、Docker 镜像逐项对照</a></li><li><a href="#sec-4">按接下来三个月要做的事判定：一张选择树</a></li><li><a href="#sec-5">迁移成本算例：从 WordPress 镜像搬到 Docker 要多久</a></li><li><a href="#sec-6">下单前的七项检查清单</a></li><li><a href="#sec-7">内存账：小配置机器上，镜像本身吃掉多少</a></li><li><a href="#sec-8">四个隐性成本，和对应的处理动作</a></li></ol></nav>
 
@@ -158,6 +165,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026）</a> — 2核2G云服务器到底够不够用？本文按个人博客、轻量API、小程序后端、定时采集、构建机五类场景，拆解内存、CPU调度、带宽、磁盘IO与同机耦合五类瓶颈，给出可量化判断标准、自测命令和升级信号，帮助个人开发者避免买小反复迁移或买大长期闲置。</li><li><a href="https://809179409-bot.github.io/xhs-site/self-host-mysql-vs-rds.html">个人项目自建 MySQL 还是买 RDS？成本、运维与备份对比</a> — 面向个人开发者的数据库选型指南：用成本账本、六个维度对比、RPO/RTO 备份恢复和决策清单，判断自建 MySQL 与云数据库 RDS 该怎么选；包含检查清单、迁移要点与常见问题，价格与计费方式以官网为准。</li><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a> — 个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。</li></ul>
+</div>
+
 
 
 <div class="more">
@@ -168,6 +180,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 利益披露：文末链接含推广参数，通过链接购买不会增加你的费用，是否购买请按自身需求判断。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "轻量应用服务器镜像怎么选？WordPress、宝塔、Docker 对比（2026）", "description": "面向个人开发者的轻量应用服务器镜像选型指南：对比 WordPress、宝塔面板、Docker 三类镜像的预装分层、多站点能力、资源占用与迁移工时，给出按场景判定的选择树、内存量级估算与下单前检查清单，价格与镜像版本以官网为准。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/lighthouse-image-choice.html", "image": "https://809179409-bot.github.io/xhs-site/img/lighthouse-image-choice_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "WordPress 镜像和宝塔面板装 WordPress，选哪个？", "acceptedAnswer": {"@type": "Answer", "text": "看你以后会不会加站点。只做一个站，WordPress 镜像开机即用、需要维护的东西最少；如果计划陆续上线多个站点，需要按站点分配目录、数据库和 PHP 版本，宝塔面板更灵活。建站效果本身没有差别，差别在后期管理成本，以及将来要在这台机器上加别的东西时的改动难度。"}}, {"@type": "Question", "name": "选了 Docker 镜像，是不是就不用管环境了？", "acceptedAnswer": {"@type": "Answer", "text": "不是。Docker 镜像通常只预装引擎，容器编排、端口映射、数据卷、反向代理与 HTTPS 都要自己配，镜像的安全更新也要自己跟进。它降低的是环境一致性和重建成本，不是运维成本；如果不愿意写 YAML，面板里的容器管理模块是一个折中方案。"}}, {"@type": "Question", "name": "创建实例之后还能换镜像吗？", "acceptedAnswer": {"@type": "Answer", "text": "一般需要重装系统或重建实例，系统盘数据会被清空。稳妥顺序是：先做快照，再在实例内把数据库和站点文件导出到外部存储，确认可恢复之后再重装。所以在创建阶段想清楚用途，比事后迁移省事得多；如果只是补装软件，多数情况下并不需要换镜像。"}}, {"@type": "Question", "name": "低配置实例应该避开哪些组合？", "acceptedAnswer": {"@type": "Answer", "text": "内存和 CPU 都紧张时，避开在面板之上再叠多个运行环境或多个容器。1 核 1G 级别优先考虑应用镜像或纯净镜像，把数据库和 Web 服务控制在必要范围内，同时下调数据库的内存参数。具体能跑多少，建议以官网规格说明为参考，再在实例里用实测数据校准。"}}, {"@type": "Question", "name": "选错了不想重装，能不能直接在机器上补装？", "acceptedAnswer": {"@type": "Answer", "text": "看情况。在纯净系统镜像上补装面板或 Docker 引擎最顺；在 WordPress 应用镜像上再装面板并不推荐，两套 Web 服务可能争抢 80 和 443 端口，目录与配置也容易互相干扰。如果只是加一个小脚本服务，挂在已有 Nginx 下做反向代理通常是成本较低的做法。"}}, {"@type": "Question", "name": "快照能不能当备份用？", "acceptedAnswer": {"@type": "Answer", "text": "快照解决的是整机回滚，适合变更前兜底；它不适合当长期备份，也不方便单独取回某个文件或某张表。建议快照与逻辑导出并用：变更前打快照，同时定期把数据库和上传目录导到实例之外。动手做一次恢复演练，比留十个快照更有用。"}}, {"@type": "Question", "name": "纯净系统镜像该选哪个发行版？", "acceptedAnswer": {"@type": "Answer", "text": "个人开发者通常优先选长期支持版本，比如 Ubuntu LTS 或 Debian 稳定版，理由是社区文档多、软件源稳定、遇到问题时更容易搜到同版本的答案。这类选择不影响建站效果，只影响查文档时的顺手程度；后续要装面板或 Docker 引擎，两个发行版的官方支持都完整。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "轻量应用服务器镜像怎么选？WordPress、宝塔、Docker 对比（2026）", "description": "面向个人开发者的轻量应用服务器镜像选型指南：对比 WordPress、宝塔面板、Docker 三类镜像的预装分层、多站点能力、资源占用与迁移工时，给出按场景判定的选择树、内存量级估算与下单前检查清单，价格与镜像版本以官网为准。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/lighthouse-image-choice.html", "image": "https://809179409-bot.github.io/xhs-site/img/lighthouse-image-choice_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "WordPress 镜像和宝塔面板装 WordPress，选哪个？", "acceptedAnswer": {"@type": "Answer", "text": "看你以后会不会加站点。只做一个站，WordPress 镜像开机即用、需要维护的东西最少；如果计划陆续上线多个站点，需要按站点分配目录、数据库和 PHP 版本，宝塔面板更灵活。建站效果本身没有差别，差别在后期管理成本，以及将来要在这台机器上加别的东西时的改动难度。"}}, {"@type": "Question", "name": "选了 Docker 镜像，是不是就不用管环境了？", "acceptedAnswer": {"@type": "Answer", "text": "不是。Docker 镜像通常只预装引擎，容器编排、端口映射、数据卷、反向代理与 HTTPS 都要自己配，镜像的安全更新也要自己跟进。它降低的是环境一致性和重建成本，不是运维成本；如果不愿意写 YAML，面板里的容器管理模块是一个折中方案。"}}, {"@type": "Question", "name": "创建实例之后还能换镜像吗？", "acceptedAnswer": {"@type": "Answer", "text": "一般需要重装系统或重建实例，系统盘数据会被清空。稳妥顺序是：先做快照，再在实例内把数据库和站点文件导出到外部存储，确认可恢复之后再重装。所以在创建阶段想清楚用途，比事后迁移省事得多；如果只是补装软件，多数情况下并不需要换镜像。"}}, {"@type": "Question", "name": "低配置实例应该避开哪些组合？", "acceptedAnswer": {"@type": "Answer", "text": "内存和 CPU 都紧张时，避开在面板之上再叠多个运行环境或多个容器。1 核 1G 级别优先考虑应用镜像或纯净镜像，把数据库和 Web 服务控制在必要范围内，同时下调数据库的内存参数。具体能跑多少，建议以官网规格说明为参考，再在实例里用实测数据校准。"}}, {"@type": "Question", "name": "选错了不想重装，能不能直接在机器上补装？", "acceptedAnswer": {"@type": "Answer", "text": "看情况。在纯净系统镜像上补装面板或 Docker 引擎最顺；在 WordPress 应用镜像上再装面板并不推荐，两套 Web 服务可能争抢 80 和 443 端口，目录与配置也容易互相干扰。如果只是加一个小脚本服务，挂在已有 Nginx 下做反向代理通常是成本较低的做法。"}}, {"@type": "Question", "name": "快照能不能当备份用？", "acceptedAnswer": {"@type": "Answer", "text": "快照解决的是整机回滚，适合变更前兜底；它不适合当长期备份，也不方便单独取回某个文件或某张表。建议快照与逻辑导出并用：变更前打快照，同时定期把数据库和上传目录导到实例之外。动手做一次恢复演练，比留十个快照更有用。"}}, {"@type": "Question", "name": "纯净系统镜像该选哪个发行版？", "acceptedAnswer": {"@type": "Answer", "text": "个人开发者通常优先选长期支持版本，比如 Ubuntu LTS 或 Debian 稳定版，理由是社区文档多、软件源稳定、遇到问题时更容易搜到同版本的答案。这类选择不影响建站效果，只影响查文档时的顺手程度；后续要装面板或 Docker 引擎，两个发行版的官方支持都完整。"}}]}]}</script>
 </body>
 </html>

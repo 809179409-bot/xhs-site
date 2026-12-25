@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,9 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 30 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>每天打开电脑，先想“今天该干什么”其实很费脑子。星璃新增的助理中心把待办、到期经验卡、记忆、Git 状态和天气汇总成一段中文简报，还能定时推送并归档回看。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>助理中心把待办、到期经验卡、记忆、Git 和天气汇总成一段可朗读的中文简报。</li><li>简报是纯函数生成，渲染层用 textContent 写入防注入，归档最多 200 条。</li><li>简报只读本地数据，不自动改待办或发消息；推送需显式配置自动化动作。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么需要一个独立的助理中心窗口</a></li><li><a href="#sec-2">今日简报：把五类数据压成一段可朗读的中文</a></li><li><a href="#sec-3">简报字段怎么算：数据必须由主进程给</a></li><li><a href="#sec-4">归档与副作用：200 条上限、原子写与非法 id 拦截</a></li><li><a href="#sec-5">三个页签：简报、自动化与记忆经验卡共用一套防注入写法</a></li><li><a href="#sec-6">边界：简报不做决策，也不替用户发送</a></li></ol></nav>
 
@@ -161,6 +168,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a> — 星璃自动化规则引擎拆解：once/daily/interval/file/cron 五种触发如何判定，静默时段与指数退避怎么设计，以及导入导出和纯函数测试的边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-memory-tiers.html">长期记忆别越记越多：三层分级、2200 字按需注入与 14 天过期</a> — 桌面 Agent 的长期记忆怎么不变成垃圾场：按会话分片、事实/状态/推测三层分级、查询相关的 2200 字注入预算、相似合并与过期归档。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-proactive.html">主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限</a> — 桌面桌宠的主动提醒调度：四类触发按优先级判定、静默时段与冷却闸门、每日 8 次上限、定时档位跨天重置与重启状态恢复。</li></ul>
+</div>
 
 
 <div class="pager">

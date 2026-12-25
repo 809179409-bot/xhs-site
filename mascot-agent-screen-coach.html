@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,9 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 28 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>让 AI 直接替你点鼠标风险太高，但让它看着屏幕告诉你“下一步点哪里”实用得多。星璃的屏幕教练只做三件事：框选一块屏幕、让视觉模型拆成 1~5 步、用标注层把目标圈出来。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>屏幕教练只做引导：框选区域后由视觉模型拆成 1~5 步，不自动点击或输入。</li><li>模型输出 JSON 步骤和 0~1000 归一化坐标，解析失败退化成编号文字步骤。</li><li>标注层按当前步骤画圈，其余步骤用编号点提示，追问复用同一张截图。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">屏幕教练不是远程代操作</a></li><li><a href="#sec-2">从框选到 1~5 步：主进程只做三件事</a></li><li><a href="#sec-3">提示词与 JSON 契约：先要结构，再要坐标</a></li><li><a href="#sec-4">解析器兜底：模型不听话时退到编号列表</a></li><li><a href="#sec-5">标注层怎么画：当前圈脉冲，其余步骤用编号点</a></li><li><a href="#sec-6">安全边界与已知限制</a></li></ol></nav>
 
@@ -161,6 +168,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html">桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</a> — 桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a> — 拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a> — 拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</li></ul>
+</div>
 
 
 <div class="pager">

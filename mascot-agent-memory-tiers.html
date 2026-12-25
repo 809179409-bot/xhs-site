@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 8 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>Agent 记住用户越多，越容易把过期的状态、模型的猜测和真正的长期事实混在一起。星璃的记忆模块用三层层级、按需注入和过期归档，把每轮注入控制在 2200 字以内，同时让“推测”不会被当成事实使用。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先按会话分片，再谈长期记忆</a></li><li><a href="#sec-2">三层分级：事实、状态、推测各自有前缀和寿命</a></li><li><a href="#sec-3">2200 字按需注入：核心事实兜底，相关条目优先</a></li><li><a href="#sec-4">四路决策与防乱写：每轮最多 6 个操作、最多删 2 条</a></li><li><a href="#sec-5">截断与矛盾：让模型知道记忆只是参考</a></li><li><a href="#sec-6">误删能撤回：撤销快照与持久化归档</a></li><li><a href="#sec-7">已知限制</a></li></ol></nav>
 

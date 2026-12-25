@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,9 +69,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>新服务器上线前必做：Linux 安全加固 8 项检查清单</h1>
-<p class="meta">更新于 2026-12-15</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <p>很多人第一次把项目部署到新服务器，装好环境、跑通服务就急着上线，SSH 默认端口、root 直接登录、防火墙全开、系统补丁没打——这些默认状态恰恰是风险最大的地方。本文给一份按顺序执行的加固清单，照着做，半小时内把攻击面降到合理水平。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>Linux 加固先做最小权限：禁用密码登录、限制 root、只开必要端口。</li><li>SSH 密钥与 sudo 权限要可回滚，改配置前保留一个已登录会话。</li><li>用防火墙、Fail2ban 和定期更新兜底，改完每项都实际验证一次。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">SSH 加固：最容易出事的第一道门</a></li><li><a href="#sec-3">账号、权限与 sudo：把最小权限做到位</a></li><li><a href="#sec-4">防火墙与端口暴露：默认拒绝，按需放行</a></li><li><a href="#sec-5">补丁、日志与上线前自查表</a></li></ol></nav>
 
@@ -129,6 +136,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/security-group-basics.html">云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）</a> — 面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、规则字段写法对照、配置检查清单和连不上时的排查顺序。</li><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</a> — 服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。</li><li><a href="https://809179409-bot.github.io/xhs-site/log-management-basics.html">journald 与 logrotate：服务器日志管理实用清单</a> — 讲清 journald 与 logrotate 的分工：journalctl 查询、持久化与容量限制、日志轮转策略和常见坑，给个人开发者一份可直接照做的服务器日志管理清单。</li></ul>
+</div>
+
 
 
 <div class="more">
@@ -139,6 +151,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "新服务器上线前必做：Linux 安全加固 8 项检查清单", "description": "面向个人开发者的 Linux 服务器上线前安全加固清单：SSH 加固、账号权限最小化、防火墙默认拒绝、自动安全更新与日志审计，附对比表格和上线前自查清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/linux-security-hardening.html", "image": "https://809179409-bot.github.io/xhs-site/img/linux-security-hardening_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "改 SSH 配置会不会把自己锁在服务器外面？", "acceptedAnswer": {"@type": "Answer", "text": "会，而且这是最常见的翻车方式。做法是：保留当前已登录的会话不要断开，用 sshd -t 校验语法后再 reload，另开一个终端用新配置登录验证，确认成功再退出旧会话。同时确认实例提供本地控制台或救援方式，作为最坏情况下的退路；改配置前先备份 sshd_config。"}}, {"@type": "Question", "name": "把 SSH 端口改成小众端口有必要吗？", "acceptedAnswer": {"@type": "Answer", "text": "能减少扫描日志噪音，但它不是安全措施，扫描器照样能找到。真正起作用的是密钥登录、账号白名单和防火墙限制。如果确实要改，记得同步更新防火墙规则和所有依赖该端口的脚本、CI 配置，否则只会给自己制造故障。"}}, {"@type": "Question", "name": "Debian 系和 RHEL 系发行版的加固命令不一样怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "思路完全一致，只是工具名不同：防火墙分别是 ufw 和 firewalld，自动更新分别是 unattended-upgrades 和 dnf-automatic，sudo 组分别是 sudo 和 wheel，登录失败封禁可用 fail2ban 统一处理。先把清单里的目标写清楚，再查本机对应工具即可，不用背两套方案。"}}, {"@type": "Question", "name": "个人开发者的单机服务器有必要装 fail2ban 和审计工具吗？", "acceptedAnswer": {"@type": "Answer", "text": "看暴露面。SSH 对公网开放、又没有 IP 白名单时，fail2ban 值得装；如果只允许固定 IP 或通过跳板机访问，收益有限，可以把精力放在日志保留和告警上。无论装不装，先确认已禁用密码登录，这一步的收益远大于后续任何附加工具。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "新服务器上线前必做：Linux 安全加固 8 项检查清单", "description": "面向个人开发者的 Linux 服务器上线前安全加固清单：SSH 加固、账号权限最小化、防火墙默认拒绝、自动安全更新与日志审计，附对比表格和上线前自查清单。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/linux-security-hardening.html", "image": "https://809179409-bot.github.io/xhs-site/img/linux-security-hardening_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "改 SSH 配置会不会把自己锁在服务器外面？", "acceptedAnswer": {"@type": "Answer", "text": "会，而且这是最常见的翻车方式。做法是：保留当前已登录的会话不要断开，用 sshd -t 校验语法后再 reload，另开一个终端用新配置登录验证，确认成功再退出旧会话。同时确认实例提供本地控制台或救援方式，作为最坏情况下的退路；改配置前先备份 sshd_config。"}}, {"@type": "Question", "name": "把 SSH 端口改成小众端口有必要吗？", "acceptedAnswer": {"@type": "Answer", "text": "能减少扫描日志噪音，但它不是安全措施，扫描器照样能找到。真正起作用的是密钥登录、账号白名单和防火墙限制。如果确实要改，记得同步更新防火墙规则和所有依赖该端口的脚本、CI 配置，否则只会给自己制造故障。"}}, {"@type": "Question", "name": "Debian 系和 RHEL 系发行版的加固命令不一样怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "思路完全一致，只是工具名不同：防火墙分别是 ufw 和 firewalld，自动更新分别是 unattended-upgrades 和 dnf-automatic，sudo 组分别是 sudo 和 wheel，登录失败封禁可用 fail2ban 统一处理。先把清单里的目标写清楚，再查本机对应工具即可，不用背两套方案。"}}, {"@type": "Question", "name": "个人开发者的单机服务器有必要装 fail2ban 和审计工具吗？", "acceptedAnswer": {"@type": "Answer", "text": "看暴露面。SSH 对公网开放、又没有 IP 白名单时，fail2ban 值得装；如果只允许固定 IP 或通过跳板机访问，收益有限，可以把精力放在日志保留和告警上。无论装不装，先确认已禁用密码登录，这一步的收益远大于后续任何附加工具。"}}]}]}</script>
 </body>
 </html>

@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 2 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>桌面 Agent 一旦能跑命令、能改文件，风险就从页面上的错字变成真实的文件误删或敏感信息泄露。本文拆解星璃在权限、路径和密钥上的实现：permissions.js 的规则优先级、命令切段与路径归一化、MCP 内置服务器的读写边界、密钥脱敏，以及四档审批粒度的取舍。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">安全不能只靠模型自觉：拦截点放在工具执行层</a></li><li><a href="#sec-2">permissions.js：规则优先级与“宁可多问一次”</a></li><li><a href="#sec-3">匹配之前先拆：命令切段、绕过写法与路径归一化</a></li><li><a href="#sec-4">路径边界、内置服务器与子进程的约束</a></li><li><a href="#sec-5">审批卡 UX：粒度要能记住用户的真实意图</a></li><li><a href="#sec-6">规则写错时会发生什么：五条不可绕过的底线</a></li></ol></nav>
 

@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,9 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 32 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>本地跑模型的难点从来不是写一个 OpenAI 兼容地址，而是发现本机装了什么、端口通不通、模型名对不对、拉取会不会卡死。星璃把这件事收敛进一个 358 行的探测模块，只访问本机回环地址。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>内置 Ollama、LM Studio、vLLM、llama.cpp、Jan 五个预设，只探测 127.0.0.1 默认端口。</li><li>模型名必须来自实时探测结果，配置统一生成 OpenAI 兼容 provider。</li><li>探测 2.5 秒超时、连通性测试 15 秒，API Key 只用固定占位，不打印真实密钥。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">本地模型接入的痛点不是接口，而是发现与验证</a></li><li><a href="#sec-2">五个 preset：Ollama / LM Studio / vLLM / llama.cpp / Jan</a></li><li><a href="#sec-3">只探测 127.0.0.1：超时 2.5 秒与 /models 兜底</a></li><li><a href="#sec-4">从探测结果到 provider 配置：模型必须在返回列表里</a></li><li><a href="#sec-5">拉取、连通性测试与显存建议</a></li><li><a href="#sec-6">安全边界：固定密钥占位、外链白名单与不做的事</a></li></ol></nav>
 
@@ -155,6 +162,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</a> — 桌宠语音与 PPT 管线：本地与 edge 双通道回退、渲染层播放、内容契约与 18 种版式，以及超框自检与字段回退的工程取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</a> — 星璃多格式文档导入拆解：DOCX/PPTX/XLSX 如何用 JSZip 解析，扫描版 PDF 如何回退 OCR，Tesseract 与 Poppler 如何探测，以及 30MB 和 12 万字符限制的取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a> — 拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</li></ul>
+</div>
 
 
 <div class="pager">

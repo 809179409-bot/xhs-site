@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-21</p>
 
 <p>准备买第一台服务器时，真正难的不是记住配置参数，而是判断这台机器未来 12—18 个月会不会成为瓶颈。轻量应用服务器和 ECS 常被误认为“缩水版”和“完整版”，其实两者是两条产品线：前者把 CPU、内存、磁盘、带宽和流量打包，后者把资源拆开供你组合。只看首次支出容易忽略迁移成本、续费价和网络扩展，下面用可计算的边界来拆这个问题。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先厘清边界：套餐化省心与积木式扩展</a></li><li><a href="#sec-2">四个维度拆开看：计费、网络、控制台与升降配</a></li><li><a href="#sec-3">迁移成本账：什么时候“先轻量”会变成返工</a></li><li><a href="#sec-4">场景对照：把业务放进 6 个格子里</a></li><li><a href="#sec-5">轻量应用服务器的适用清单：单机小站的 6 个信号</a></li><li><a href="#sec-6">直接上 ECS 的清单：别等迁移时才补网络课</a></li><li><a href="#sec-7">容易忽略的坑：续费、流量、快照、备案与端口</a></li><li><a href="#sec-8">从轻量迁到 ECS 的可复现步骤与回滚线</a></li></ol></nav>
 
@@ -157,6 +162,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a> — 个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。</li><li><a href="https://809179409-bot.github.io/xhs-site/self-host-mysql-vs-rds.html">个人项目自建 MySQL 还是买 RDS？成本、运维与备份对比</a> — 面向个人开发者的数据库选型指南：用成本账本、六个维度对比、RPO/RTO 备份恢复和决策清单，判断自建 MySQL 与云数据库 RDS 该怎么选；包含检查清单、迁移要点与常见问题，价格与计费方式以官网为准。</li><li><a href="https://809179409-bot.github.io/xhs-site/security-group-basics.html">云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）</a> — 面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、规则字段写法对照、配置检查清单和连不上时的排查顺序。</li></ul>
+</div>
 
 
 

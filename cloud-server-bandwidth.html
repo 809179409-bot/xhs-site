@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-21</p>
 
 <p>很多人买云服务器时随手勾个 1M 带宽，买完才开始慌：这够不够用？会不会一上线就卡成幻灯片？问题在于大家只知道「1M」这个数字，却不知道它对应多少 QPS、多少 PV。下面把换算方法和判断标准拆开讲，讲到你能自己算。全文只讲可验证的换算关系，不编造价格，也不给「感觉够用」这种结论。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">先把 1M 带宽换算成能感知的数字</a></li><li><a href="#sec-3">带宽、并发、QPS、PV 到底是什么关系</a></li><li><a href="#sec-4">不同站点类型，1M 带宽大概能撑多少</a></li><li><a href="#sec-5">从日 PV 反推带宽：三个完整算例</a></li><li><a href="#sec-6">带宽没跑满也卡？常见瓶颈在哪里</a></li><li><a href="#sec-7">选固定带宽还是按流量计费</a></li><li><a href="#sec-8">1M 带宽下的优化手段与效果量级</a></li><li><a href="#sec-9">几个容易踩的认知误区</a></li><li><a href="#sec-10">上线前检查清单</a></li></ol></nav>
 
@@ -175,6 +180,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a> — 从用途倒推 CPU、内存、带宽、地域和计费周期，用五步选型法加一份买前买后检查清单，帮第一次买云服务器的个人开发者把配置选到刚好够用。</li><li><a href="https://809179409-bot.github.io/xhs-site/server-disk-size.html">云服务器系统盘买40G还是100G？够不够用一次算清</a> — 系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文用容量估算公式、三组场景算例、对比表与清理清单，给个人开发者一套能照着判断的标准，含扩容注意事项，价格与规则以官网文档为准。</li><li><a href="https://809179409-bot.github.io/xhs-site/oss-vs-server-bandwidth.html">图片站用服务器带宽还是OSS？成本与架构怎么选（2026）</a> — 面向 2026 年的图片站选型文章，从请求链路、成本公式和可量化阈值三个角度，对比继续用云服务器带宽直出与迁到对象存储 OSS 加 CDN 的分界点，给出个人开发者的判断清单、迁移步骤与费用控制办法，价格与计费规则以官网为准。</li></ul>
+</div>
 
 
 

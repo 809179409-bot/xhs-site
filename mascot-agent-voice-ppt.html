@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 25 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>桌宠要真能用，难点在模型之后的两条管线：怎么稳定开口，怎么稳定生成文件。本文拆解「星璃」的实现：语音输出是两条合成通道加失败跳过/兜底策略，PPT 走内容契约加固定版式；同时交代语音输入、版式与渲染自检的边界。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">语音输出：两条合成通道，两种失败策略</a></li><li><a href="#sec-2">播放端为什么放在渲染层</a></li><li><a href="#sec-3">语音输入链路：asr.js 与 wake.js</a></li><li><a href="#sec-4">PPT 内容契约：模型只产出内容和版式 id</a></li><li><a href="#sec-5">18 种版式与渲染自检</a></li></ol></nav>
 

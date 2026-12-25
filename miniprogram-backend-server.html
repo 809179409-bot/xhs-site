@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-21</p>
 
 <p>写完前端才发现，小程序真正卡人的是后端：wx.request 只能请求已备案域名加 HTTPS，服务器买小了接口一慢用户立刻感知，买大了每月白花钱。这篇按“审核规则—变量估算—配置—备案—HTTPS—合法域名—上线检查—扩容”的顺序拆开讲，每一步给判断标准和可照着做的检查项。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">小程序的硬门槛先于性能：先从审核规则倒推架构</a></li><li><a href="#sec-2">选型前先算清六个变量：接口、并发、数据、文件、运维、预算</a></li><li><a href="#sec-3">实例、带宽与系统盘：按场景给配置方向</a></li><li><a href="#sec-4">域名注册、实名与 ICP 备案：把等待时间写进排期</a></li><li><a href="#sec-5">HTTPS 证书：类型选择、证书链与自动续期</a></li><li><a href="#sec-6">小程序后台合法域名：类目、数量上限与修改限制</a></li><li><a href="#sec-7">上线前逐条核对：从解析到真机验证的检查清单</a></li><li><a href="#sec-8">什么时候该扩容：从单机到拆分的判断表</a></li></ol></nav>
 
@@ -157,6 +162,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html">个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清</a> — 从用途倒推 CPU、内存、带宽、地域和计费周期，用五步选型法加一份买前买后检查清单，帮第一次买云服务器的个人开发者把配置选到刚好够用。</li><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a> — 个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。</li><li><a href="https://809179409-bot.github.io/xhs-site/https-certificate-guide.html">个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</a> — 面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。</li></ul>
+</div>
 
 
 

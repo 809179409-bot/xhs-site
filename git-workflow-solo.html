@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,9 +69,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>个人开发者 Git 分支规范：单人项目也要有章法</h1>
-<p class="meta">更新于 2026-12-15</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <p>很多人一个人写代码时把 Git 当成网盘，改动全部直接推到 main，等到线上出问题才发现没有可回滚的点。本文不照搬团队那套重流程，只给个人开发者一套够用、低负担、能立刻照着做的分支规范。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>单人项目用主干式加短分支就够了，不必照搬团队 GitFlow。</li><li>分支名和提交信息写清楚“做了什么、为什么”，方便半年后的自己回滚。</li><li>合并前跑检查、打标签备份，回滚优先 revert，而不是强推改写历史。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论：个人项目用主干式就够了</a></li><li><a href="#sec-2">四种常见分支模型的取舍对比</a></li><li><a href="#sec-3">分支命名与提交信息规范</a></li><li><a href="#sec-4">合并与发布前后的检查清单</a></li><li><a href="#sec-5">回滚和备份：给自己留后路</a></li></ol></nav>
 
@@ -106,6 +113,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>开工前：git status 确认工作区干净，切到 main 并 git pull --rebase</li><li>开工时：git switch -c feat/xxx 从最新 main 拉分支</li><li>提交前：git diff 逐行看改动，确认没有密钥、大文件、调试代码混入</li><li>提交时：改动太杂就用 git add -p 拆成多次提交，每次只做一件事</li><li>合并前：本地跑通构建和主流程，至少跑完你自己会检查的那几项</li><li>合并后：git switch main &amp;&amp; git merge --no-ff feat/xxx（或 rebase 合并），随后 git branch -d 删除分支</li><li>发布时：打 tag 并写变更说明，例如 git tag -a v1.2.0 -m &#34;修复登录超时；新增限流&#34;</li><li>出问题时：在 main 上用 git revert 生成一个新提交来抵消，不要在共享历史上 reset --hard 后强推</li><li>每周固定一次：git branch --merged 看哪些分支已经合并但还没删，顺手清理</li></ul>
 
 
+<div class="codeblock">
+<h3>单人主干式的最短闭环</h3>
+<pre><code class="language-bash">git switch -c feat/add-sitemap
+git add -A &amp;&amp; git commit -m &#34;docs: 增加 sitemap 生成脚本&#34;
+git switch main &amp;&amp; git merge --ff-only feat/add-sitemap
+git tag v0.2.0
+# 出问题优先回滚提交，不改写已经推送的历史
+git revert &lt;commit&gt;</code></pre>
+<p>短分支加 fast-forward 合并，发布打标签；强推只用于尚未共享的本地提交。</p>
+</div>
+
 
 </section>
 
@@ -129,6 +147,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/github-actions-deploy.html">GitHub Actions 自动部署静态站：从零配置到上线</a> — 对比 GitHub Pages、对象存储加 CDN、自建服务器三种部署目标，给出 GitHub Actions 工作流骨架、权限与密钥检查清单，以及部署不生效、缓存不刷新等问题的排查思路，个人开发者可照着做。</li><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a> — 个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。</li><li><a href="https://809179409-bot.github.io/xhs-site/seo-static-site.html">静态网站 SEO 入门：让搜索引擎收录你的内容（2026 实操）</a> — 静态站点上线后不被收录，多半不是内容问题，而是抓取、渲染和索引环节出错。本文给出四个环节的排查顺序、配置对照表和发布前检查清单，帮你把页面真正送进搜索引擎索引。</li></ul>
+</div>
+
 
 
 <div class="more">
@@ -139,6 +162,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人开发者 Git 分支规范：单人项目也要有章法", "description": "单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/git-workflow-solo.html", "image": "https://809179409-bot.github.io/xhs-site/img/git-workflow-solo_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "一个人开发，真的需要分支吗？直接改 main 不行吗？", "acceptedAnswer": {"@type": "Answer", "text": "可以，但代价是每次改动都直接覆盖生产基线，出问题时只能靠记忆去撤销。分支的成本只是多敲一行命令，换来的是「随时能回退到上一个能跑的状态」。折中做法是：改动小且低风险时直接改 main，涉及数据结构、依赖升级、核心逻辑时一定开分支。"}}, {"@type": "Question", "name": "revert 和 reset 到底该用哪个？", "acceptedAnswer": {"@type": "Answer", "text": "看这个提交有没有推送到远端。已经推送的，用 git revert 生成反向提交，历史保持完整可追溯；只存在于本地、还没推送的，可以用 git reset 调整提交历史。强推（push --force）到主分支是最危险的操作，个人项目也建议完全避免。"}}, {"@type": "Question", "name": "提交信息写错，或者漏提交文件了怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "还没推送时都很好补救：漏了文件就补一次提交或用 git commit --amend 合进去；信息写错就 git commit --amend 改第一行。已经推送的，用一次新提交如实说明即可，不要在别人的历史里强行改写；个人项目即使只有你自己，乱改历史也会让后续排查变困难。"}}, {"@type": "Question", "name": "分支合并后要不要保留？", "acceptedAnswer": {"@type": "Answer", "text": "不保留。合并完立刻 git branch -d 删除，长期积累的分支会让你分不清哪些还有用。需要用历史版本时用 tag 或 git log --graph 查提交记录，分支名不是版本号。定期用 git branch --merged 扫一遍已合并但未删除的分支即可。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人开发者 Git 分支规范：单人项目也要有章法", "description": "单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/git-workflow-solo.html", "image": "https://809179409-bot.github.io/xhs-site/img/git-workflow-solo_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "一个人开发，真的需要分支吗？直接改 main 不行吗？", "acceptedAnswer": {"@type": "Answer", "text": "可以，但代价是每次改动都直接覆盖生产基线，出问题时只能靠记忆去撤销。分支的成本只是多敲一行命令，换来的是「随时能回退到上一个能跑的状态」。折中做法是：改动小且低风险时直接改 main，涉及数据结构、依赖升级、核心逻辑时一定开分支。"}}, {"@type": "Question", "name": "revert 和 reset 到底该用哪个？", "acceptedAnswer": {"@type": "Answer", "text": "看这个提交有没有推送到远端。已经推送的，用 git revert 生成反向提交，历史保持完整可追溯；只存在于本地、还没推送的，可以用 git reset 调整提交历史。强推（push --force）到主分支是最危险的操作，个人项目也建议完全避免。"}}, {"@type": "Question", "name": "提交信息写错，或者漏提交文件了怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "还没推送时都很好补救：漏了文件就补一次提交或用 git commit --amend 合进去；信息写错就 git commit --amend 改第一行。已经推送的，用一次新提交如实说明即可，不要在别人的历史里强行改写；个人项目即使只有你自己，乱改历史也会让后续排查变困难。"}}, {"@type": "Question", "name": "分支合并后要不要保留？", "acceptedAnswer": {"@type": "Answer", "text": "不保留。合并完立刻 git branch -d 删除，长期积累的分支会让你分不清哪些还有用。需要用历史版本时用 tag 或 git log --graph 查提交记录，分支名不是版本号。定期用 git branch --merged 扫一遍已合并但未删除的分支即可。"}}]}]}</script>
 </body>
 </html>

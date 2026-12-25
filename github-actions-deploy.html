@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -65,9 +69,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>GitHub Actions 自动部署静态站：从零配置到上线</h1>
-<p class="meta">更新于 2026-12-15</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <p>本地 push 完还要手动 build、手动上传、手动清缓存，改一次错一次——这是很多个人开发者给静态站点做部署的现状。GitHub Actions 能把这套流程搬进仓库，但真正卡人的往往是权限配置、触发条件和部署目标选择。下面按能直接执行的判断标准来讲。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>静态站自动部署的关键是构建产物目录与触发分支写对。</li><li>权限尽量收窄，凭据放 Secrets，不要写进工作流文件。</li><li>上线前核对缓存、自定义域名和 Pages 分支来源，失败先看 workflow 日志。</li></ul></div>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">三种部署目标怎么选</a></li><li><a href="#sec-3">工作流文件必须写对的几项</a></li><li><a href="#sec-4">凭据和权限：个人项目最容易踩的坑</a></li><li><a href="#sec-5">上线前检查清单</a></li></ol></nav>
 
@@ -96,6 +103,28 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p>不要复制一份模板就上线。工作流跑通了但线上没变、或者任何人都能读到你的凭据，问题基本都出在下面这几项上。</p>
 <ul><li>触发条件：部署只在 main 分支或 tag 上触发，PR 只做构建校验，避免误发。</li><li>运行时版本：显式写清 Node 20 之类的版本号和缓存配置，避免 runner 默认版本变化导致构建行为漂移。</li><li>权限声明：在文件顶部显式写 permissions，只给 contents: read，涉及 Pages 部署再补 pages: write 和 id-token: write，不要沿用仓库默认权限。</li><li>并发控制：加 concurrency，同一分支的新提交自动取消上一次未完成的部署，避免旧构建覆盖新构建。</li><li>运行时版本：用 setup-node 之类的步骤固定版本号，写死主版本，而不是信任 runner 的默认值。</li><li>依赖安装：有 lockfile 就用严格安装方式（如 npm ci），保证线上构建和本地一致。</li><li>产物传递：构建结果用 artifact 交给部署 job，不要把 dist 提交回仓库，也不要在不同 job 之间靠工作区目录传文件。</li><li>构建缓存：缓存包管理器目录能明显省时间，但缓存键要带上 lockfile 的哈希，锁文件一变就失效。</li><li>失败可见：保留部署步骤的完整日志，出问题时能直接定位到哪一步、哪一次运行。</li></ul>
 
+
+<div class="codeblock">
+<h3>静态站部署工作流骨架（.github/workflows/deploy.yml）</h3>
+<pre><code class="language-yaml">name: deploy-pages
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci &amp;&amp; npm run build</code></pre>
+<p>按仓库实际脚本替换构建命令；权限只给部署 Pages 所需的最小集合，凭据放 Secrets。</p>
+</div>
 
 
 </section>
@@ -129,6 +158,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/deploy-options-compare.html">GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</a> — 个人项目该选 GitHub Pages、云服务器还是 Serverless？用一张方案矩阵和一张成本项拆解表，把能力边界、计费触发点、延迟约束、备案要求和迁移信号讲清楚，再给出按场景判断的标准与动手前的检查清单。</li><li><a href="https://809179409-bot.github.io/xhs-site/git-workflow-solo.html">个人开发者 Git 分支规范：单人项目也要有章法</a> — 单人项目不必照搬团队流程，但需要一套能回滚、能追溯、不添乱的分支约定。本文给出主干式工作流的取舍标准、分支命名与提交规范、发布与回滚检查清单，以及常见误区。</li><li><a href="https://809179409-bot.github.io/xhs-site/seo-static-site.html">静态网站 SEO 入门：让搜索引擎收录你的内容（2026 实操）</a> — 静态站点上线后不被收录，多半不是内容问题，而是抓取、渲染和索引环节出错。本文给出四个环节的排查顺序、配置对照表和发布前检查清单，帮你把页面真正送进搜索引擎索引。</li></ul>
+</div>
+
 
 
 <div class="more">
@@ -139,6 +173,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "GitHub Actions 自动部署静态站：从零配置到上线", "description": "对比 GitHub Pages、对象存储加 CDN、自建服务器三种部署目标，给出 GitHub Actions 工作流骨架、权限与密钥检查清单，以及部署不生效、缓存不刷新等问题的排查思路，个人开发者可照着做。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/github-actions-deploy.html", "image": "https://809179409-bot.github.io/xhs-site/img/github-actions-deploy_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "工作流显示部署成功了，但线上页面还是旧的？", "acceptedAnswer": {"@type": "Answer", "text": "按顺序排查三处：一看部署分支和产物目录是否真的指向站点源；二看 CDN 或浏览器缓存，用无痕窗口或刷新缓存后复验；三看日志里最后一步是否真的完成了发布，构建成功和发布成功经常是两个独立步骤。"}}, {"@type": "Question", "name": "私有仓库能用 GitHub Pages 吗？", "acceptedAnswer": {"@type": "Answer", "text": "能否使用以及可用范围取决于账户计划，GitHub 的规则会调整，以 GitHub 官方文档和你账户里的 Pages 设置为准。仓库可见性也会影响 Pages 的公开范围，上线前先在仓库设置里确认一遍。"}}, {"@type": "Question", "name": "构建产物应该提交到仓库，还是交给 Actions 产出？", "acceptedAnswer": {"@type": "Answer", "text": "推荐用 Actions 产出并通过 artifact 部署，产物不入库。提交产物的隐患是源码和产物容易不同步、diff 噪声大、还可能把不该带的内容一起提交。只有确实需要归档某一版产物时，才考虑单开分支或作为 release 附件保存。"}}, {"@type": "Question", "name": "为了省事，能不能在 PR 上直接部署到生产？", "acceptedAnswer": {"@type": "Answer", "text": "不建议。PR 的上下文可能来自 fork，即使 Secrets 默认不会传给 fork，pull_request_target 这类事件仍存在风险。把构建校验和生产部署拆成两个工作流：前者只读、不部署；后者只在受保护分支上触发。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "GitHub Actions 自动部署静态站：从零配置到上线", "description": "对比 GitHub Pages、对象存储加 CDN、自建服务器三种部署目标，给出 GitHub Actions 工作流骨架、权限与密钥检查清单，以及部署不生效、缓存不刷新等问题的排查思路，个人开发者可照着做。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/github-actions-deploy.html", "image": "https://809179409-bot.github.io/xhs-site/img/github-actions-deploy_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "工作流显示部署成功了，但线上页面还是旧的？", "acceptedAnswer": {"@type": "Answer", "text": "按顺序排查三处：一看部署分支和产物目录是否真的指向站点源；二看 CDN 或浏览器缓存，用无痕窗口或刷新缓存后复验；三看日志里最后一步是否真的完成了发布，构建成功和发布成功经常是两个独立步骤。"}}, {"@type": "Question", "name": "私有仓库能用 GitHub Pages 吗？", "acceptedAnswer": {"@type": "Answer", "text": "能否使用以及可用范围取决于账户计划，GitHub 的规则会调整，以 GitHub 官方文档和你账户里的 Pages 设置为准。仓库可见性也会影响 Pages 的公开范围，上线前先在仓库设置里确认一遍。"}}, {"@type": "Question", "name": "构建产物应该提交到仓库，还是交给 Actions 产出？", "acceptedAnswer": {"@type": "Answer", "text": "推荐用 Actions 产出并通过 artifact 部署，产物不入库。提交产物的隐患是源码和产物容易不同步、diff 噪声大、还可能把不该带的内容一起提交。只有确实需要归档某一版产物时，才考虑单开分支或作为 release 附件保存。"}}, {"@type": "Question", "name": "为了省事，能不能在 PR 上直接部署到生产？", "acceptedAnswer": {"@type": "Answer", "text": "不建议。PR 的上下文可能来自 fork，即使 Secrets 默认不会传给 fork，pull_request_target 这类事件仍存在风险。把构建校验和生产部署拆成两个工作流：前者只读、不部署；后者只在受保护分支上触发。"}}]}]}</script>
 </body>
 </html>

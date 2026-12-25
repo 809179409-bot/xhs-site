@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-15</p>
 
 <p>个人网站最容易出问题的地方之一不是代码而是证书：申请时卡在验证不通过，续期时忘了跑脚本，某天浏览器突然报不安全。下面按“选择方式、获取证书、配置自动续期、上线检查”四步讲清楚，照着做就能长期免维护。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">四种常见方式对比</a></li><li><a href="#sec-3">动手申请：ACME 客户端的最小流程</a></li><li><a href="#sec-4">自动续期怎么配才不会失效</a></li><li><a href="#sec-5">上线前检查清单</a></li></ol></nav>
 
@@ -128,6 +133,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/nginx-reverse-proxy-guide.html">Nginx 反向代理怎么配？个人项目可直接抄的配置清单</a> — 面向个人开发者的 Nginx 反向代理实战清单：最小可用 server 配置、proxy_pass 四种写法路径对照表、上线前逐条检查项，以及 502/504、WebSocket 断连、上传 413 的排查顺序。</li><li><a href="https://809179409-bot.github.io/xhs-site/security-group-basics.html">云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）</a> — 面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、规则字段写法对照、配置检查清单和连不上时的排查顺序。</li><li><a href="https://809179409-bot.github.io/xhs-site/linux-server-troubleshoot.html">服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</a> — 服务器变慢、磁盘写满、CPU 飙高时别急着重装。本文给出一份可直接照抄的 Linux 排查命令清单：先看负载与 IO，再定位到具体进程和文件，并附症状对照表与 5 个常见误判。</li></ul>
+</div>
 
 
 

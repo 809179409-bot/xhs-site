@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-21</p>
 
 <p>很多个人开发者第一次买服务器，是先看价格，再回头想这台机器要干什么，结果买回来的规格要么跑不动，要么长期空转。正确顺序是反过来的：先把用途写成一句能被验证的话，再一步步倒推内存、CPU、带宽、地域和计费周期。这篇文章给出一条可以照着走的五步选型链，外加一份买前、买后、上线前都能对照执行的检查清单，所有数字都是估算方法，方便你套进自己的场景重算一遍。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">倒推法的起点：先写下这台机器要承担的唯一职责</a></li><li><a href="#sec-2">第一步：把用途写成一句能被验证的话</a></li><li><a href="#sec-3">第二步：CPU 与内存，先看内存会不会先满</a></li><li><a href="#sec-4">第三步：带宽按峰值算，月流量按总量算</a></li><li><a href="#sec-5">第四步：地域不只是快慢，还牵着备案</a></li><li><a href="#sec-6">第五步：计费周期、续费价与总成本拆解</a></li><li><a href="#sec-7">上手检查清单：买之前、买之后、上线前、长期</a></li><li><a href="#sec-8">选型里反复出现的三个误区</a></li><li><a href="#sec-9">什么时候该换配置：用三个信号替代“感觉卡”</a></li></ol></nav>
 
@@ -164,6 +169,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-lighthouse-vs-ecs.html">阿里云轻量应用服务器和 ECS 怎么选？个人开发者选型对比</a> — 从计费、网络、控制台、扩展性四个维度对比轻量应用服务器和 ECS，结合迁移成本公式、场景阈值表和迁移步骤，帮个人开发者判断第一台服务器与换配置时机。</li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026）</a> — 2核2G云服务器到底够不够用？本文按个人博客、轻量API、小程序后端、定时采集、构建机五类场景，拆解内存、CPU调度、带宽、磁盘IO与同机耦合五类瓶颈，给出可量化判断标准、自测命令和升级信号，帮助个人开发者避免买小反复迁移或买大长期闲置。</li><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问？日访问量估算公式与瓶颈分析（2026）</a> — 把 1M 带宽换算成能直接感知的并发数和日均 PV，给出带宽、流量与页面大小的估算公式、日 PV 反推算例、瓶颈分析表和场景对比表，附上线前检查清单与常见误区，帮个人开发者判断 1M 带宽够不够、该选固定带宽还是按流量计费，以及该怎么优化。</li></ul>
+</div>
 
 
 

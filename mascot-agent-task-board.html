@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 10 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>聊天里让 Agent 做事，控制台里能看到同一份待办——听起来简单，做起来最容易出的问题是“串条目”：模型改一次清单，用户刚点的删除就落到了别的任务上。这篇拆看板数据层怎么用稳定 ID、认领和只读降级解决这个问题。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">看板与聊天待办是同一份数据</a></li><li><a href="#sec-2">稳定 ID：解决整份替换与局部操作的错位</a></li><li><a href="#sec-3">条目级操作：看板上不再整份替换</a></li><li><a href="#sec-4">落盘与只读降级：读不到时绝不覆盖</a></li><li><a href="#sec-5">验收条件、逾期与断点续跑</a></li><li><a href="#sec-6">上限与取舍</a></li></ol></nav>
 

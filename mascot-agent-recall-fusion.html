@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -70,6 +74,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 9 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>同一个问题，经验卡、个人笔记和项目源码里都可能藏着答案。但三路结果的分数根本不在一个尺度上，直接相加排序一定出错。这篇拆星璃的 recall.js 怎么用 RRF 加配额做融合，又为什么把经验卡单独拎出来。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">一次查询查三个库：薄封装而不是新工具</a></li><li><a href="#sec-2">两类量纲不能混：余弦分和 2-gram 命中计数</a></li><li><a href="#sec-3">RRF 之后还要治“霸榜”：单库七成配额</a></li><li><a href="#sec-4">跨库去重：笔记抄了源码只留一条</a></li><li><a href="#sec-5">失败隔离与空命中提示</a></li><li><a href="#sec-6">什么时候值得拆成独立能力</a></li><li><a href="#sec-7">融合检索最容易误用的三种情况</a></li></ol></nav>
 

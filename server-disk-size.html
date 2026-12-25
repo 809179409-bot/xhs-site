@@ -26,6 +26,10 @@ p{margin:12px 0}
 .meta{color:var(--muted);font-size:13px}
 .series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
 .series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -68,6 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p class="meta">更新于 2026-12-21</p>
 
 <p>系统盘是云服务器选型里较容易被随手确定的一项：默认 40G 看着够用，但装完 Docker、拉几个镜像、日志跑几天就可能提示磁盘不足；直接选 100G 又担心多花费用，而且日后想缩回小容量基本做不到。下面不谈手感，只算容量账：把系统盘里的占用拆成基线、增长量和安全余量三部分，再用三组典型场景验证，最后给出挂数据盘的触发信号、清理清单和下单前核查项，照着逐条判断即可。</p>
+
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">把「够不够」拆成三个可以量出来的数</a></li><li><a href="#sec-2">40G 与 100G 的六个差别逐项对账</a></li><li><a href="#sec-3">三组场景算例：从个人博客到单机数据库</a></li><li><a href="#sec-4">起点买大了，后面为什么反而不灵活</a></li><li><a href="#sec-5">把 40G 用在刀刃上：目录分工与清理清单</a></li><li><a href="#sec-6">出现这些信号，就该挂数据盘了</a></li><li><a href="#sec-7">下单前与上线后的核查表</a></li><li><a href="#sec-8">已经收到磁盘告警时，处理顺序比命令更重要</a></li></ol></nav>
 
@@ -157,6 +162,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="cta">写这篇时顺手整理了一份自己会参考的当前机型与价格页面；如果你正好也在对比云服务器，可以按预算和需求自行核对，不急着一时下单。 <a href="https://www.aliyun.com/minisite/goods?userCode=lkls1ipa" rel="nofollow sponsored" target="_blank">参考机型与价格（含推广链接）</a></div>
 
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/cloud-server-bandwidth.html">云服务器1M带宽能撑多少访问？日访问量估算公式与瓶颈分析（2026）</a> — 把 1M 带宽换算成能直接感知的并发数和日均 PV，给出带宽、流量与页面大小的估算公式、日 PV 反推算例、瓶颈分析表和场景对比表，附上线前检查清单与常见误区，帮个人开发者判断 1M 带宽够不够、该选固定带宽还是按流量计费，以及该怎么优化。</li><li><a href="https://809179409-bot.github.io/xhs-site/aliyun-2c2g-enough.html">2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026）</a> — 2核2G云服务器到底够不够用？本文按个人博客、轻量API、小程序后端、定时采集、构建机五类场景，拆解内存、CPU调度、带宽、磁盘IO与同机耦合五类瓶颈，给出可量化判断标准、自测命令和升级信号，帮助个人开发者避免买小反复迁移或买大长期闲置。</li><li><a href="https://809179409-bot.github.io/xhs-site/mysql-backup-restore.html">MySQL 自动备份与恢复：个人项目最小可用方案（附脚本）</a> — 面向个人开发者的 MySQL 备份落地指南：从恢复目标倒推备份策略，讲清备什么、多久备一次、脚本怎么写、定时任务与自检怎么配、恢复演练怎么验证，附备份方式对比表、容量估算表与演练记录表。</li></ul>
+</div>
 
 
 
