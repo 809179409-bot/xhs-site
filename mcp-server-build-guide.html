@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>从零写 MCP Server 接入 AI Agent</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合正在给 AI Agent 接外部工具、想弄清协议与权限边界的开发者；不适合完全没写过接口的读者。</p>
 <p>很多人卡在同一处：官方示例能跑，但一旦换到自己的本地工具就失灵，或端到端没有报错、Agent 就是不调用工具；日志一打，连接又断。根源在协议细节、传输选择和工具描述设计这三件事没有对齐。下面按可执行顺序讲。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>MCP Server 的核心是无状态 JSON-RPC：initialize、tools/list、tools/call。</li><li>先用最小骨架跑通 stdio 或 HTTP 传输，再逐个设计工具的入参与返回。</li><li>工具描述要让模型看懂何时用、参数怎么填，同时限制可访问目录和敏感文件。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mcp-server-build-guide_map.png" alt="从零写 MCP Server 接入 AI Agent 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">协议要点：无状态核心与三个方法</a></li><li><a href="#sec-3">最小可用骨架：从零跑通的六步</a></li><li><a href="#sec-4">工具怎么设计，Agent 才用得对</a></li><li><a href="#sec-5">上线前检查清单与安全边界</a></li></ol></nav>
 
@@ -137,6 +140,31 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>tools/list 的最小返回结构</h3>
+<pre><code class="language-json">{
+  &#34;jsonrpc&#34;: &#34;2.0&#34;,
+  &#34;id&#34;: 2,
+  &#34;result&#34;: {
+    &#34;tools&#34;: [
+      {
+        &#34;name&#34;: &#34;search_notes&#34;,
+        &#34;description&#34;: &#34;在本地笔记里按关键词检索&#34;,
+        &#34;inputSchema&#34;: {
+          &#34;type&#34;: &#34;object&#34;,
+          &#34;properties&#34;: { &#34;query&#34;: { &#34;type&#34;: &#34;string&#34; } },
+          &#34;required&#34;: [&#34;query&#34;]
+        }
+      }
+    ]
+  }
+}</code></pre>
+<p>描述与 inputSchema 是给模型看的接口文档，字段含义写清楚比堆工具数量更重要。</p>
+
+</section>
 
 
 <section>

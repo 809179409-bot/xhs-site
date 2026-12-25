@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 18 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>桌面 Agent 接外部能力，需要同时控制上下文开销和文件/密钥边界。本文拆解星璃的实现：约 330 行代码做 Skills 三层渐进披露；MCP 客户端不引第三方 SDK，同时支持 stdio 与 Streamable HTTP / HTTP+SSE；内置服务端统一管理允许根、只读根与密钥过滤。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>Skills 用三层渐进披露按需加载正文，避免把所有技能一次性塞进上下文。</li><li>MCP 客户端零依赖同时支持 stdio 与 Streamable HTTP / HTTP+SSE。</li><li>外部能力要经过白名单与只读根约束，技能和 MCP 各自走独立 IPC。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-skills-mcp_map.png" alt="Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么技能正文不能一次性放进 system prompt</a></li><li><a href="#sec-2">三层渐进披露的具体实现</a></li><li><a href="#sec-3">停用名单，以及更轻量的规则与指令</a></li><li><a href="#sec-4">MCP 客户端：双传输与内置服务端边界</a></li><li><a href="#sec-5">可复用的几条经验</a></li></ol></nav>
 
@@ -141,6 +144,18 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/skills.test.js tests/ipc-skills.test.js tests/mcp-guard.test.js tests/mcp-remote.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

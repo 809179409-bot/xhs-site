@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 32 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>本地跑模型的难点从来不是写一个 OpenAI 兼容地址，而是发现本机装了什么、端口通不通、模型名对不对、拉取会不会卡死。星璃把这件事收敛进一个 358 行的探测模块，只访问本机回环地址。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>内置 Ollama、LM Studio、vLLM、llama.cpp、Jan 五个预设，只探测 127.0.0.1 默认端口。</li><li>模型名必须来自实时探测结果，配置统一生成 OpenAI 兼容 provider。</li><li>探测 2.5 秒超时、连通性测试 15 秒，API Key 只用固定占位，不打印真实密钥。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-local-models_map.png" alt="本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">本地模型接入的痛点不是接口，而是发现与验证</a></li><li><a href="#sec-2">五个 preset：Ollama / LM Studio / vLLM / llama.cpp / Jan</a></li><li><a href="#sec-3">只探测 127.0.0.1：超时 2.5 秒与 /models 兜底</a></li><li><a href="#sec-4">从探测结果到 provider 配置：模型必须在返回列表里</a></li><li><a href="#sec-5">拉取、连通性测试与显存建议</a></li><li><a href="#sec-6">安全边界：固定密钥占位、外链白名单与不做的事</a></li></ol></nav>
 
@@ -153,6 +156,18 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/local-models.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

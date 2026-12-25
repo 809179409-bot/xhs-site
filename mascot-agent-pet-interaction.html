@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 22 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>透明桌宠最容易被忽略的不是立绘好不好看，而是它会不会挡住你点桌面：矩形窗口里大片透明区域如果也吃鼠标事件，桌面就废了。星璃的渲染层用 alpha 像素命中测试、自定义拖拽和迷你态解决了这件事，这篇拆其中的实现细节。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>透明桌宠最容易被忽略的不是立绘好不好看，而是它会不会挡住你点桌面：矩形窗口里大片透明区域如果也吃鼠标事件，桌面就废了</li><li>桌宠窗口不是一张铺满屏幕的透明大画布，而是按内容定尺寸：立绘区在 530px 显示高度内展示，上方留出一条气泡带，气泡只在这条区域里出现，不会压到人物脸上</li><li>收缩略图命中在极端细发丝处可能偏几个像素，换来按下不卡顿</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-pet-interaction_map.png" alt="透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">窗口布局：上方气泡带，下方 530px 立绘区</a></li><li><a href="#sec-2">为什么不用 -webkit-app-region: drag</a></li><li><a href="#sec-3">alpha 命中测试：读像素，但只读缩小版</a></li><li><a href="#sec-4">点不同部位给不同反应：按归一化 y 分区</a></li><li><a href="#sec-5">透明窗口里只动 opacity：避开白块与合成层</a></li><li><a href="#sec-6">迷你态：120px 圆球的独立菜单与命中规则</a></li><li><a href="#sec-7">感知行为：打盹、张望、倾听与闭目养神</a></li><li><a href="#sec-8">限制与权衡</a></li></ol></nav>
 
@@ -170,6 +175,18 @@ function hitMascot(e) {
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/pet-behavior.test.js tests/window-motion.test.js tests/winbounds.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -199,6 +216,6 @@ function hitMascot(e) {
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态", "description": "拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-pet-interaction_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么透明区域不挡鼠标这么重要？", "acceptedAnswer": {"@type": "Answer", "text": "桌宠窗口是矩形，而立绘是异形。如果透明空白也接收鼠标事件，用户点桌面图标、拖文件都会被窗口拦住。按 alpha 像素判断命中，才能只在人物实处响应，透明处直接放行。"}}, {"@type": "Question", "name": "命中检测为什么要缩到一半再读像素？", "acceptedAnswer": {"@type": "Answer", "text": "529×933 整图 getImageData 一次要回读约 1.9MB，按下时会明显卡顿。缩到一半再读，回读量只有约四分之一，对点击和拖动判定精度够用，还按帧缓存了结果。"}}, {"@type": "Question", "name": "为什么不用 Electron 自带的拖拽属性？", "acceptedAnswer": {"@type": "Answer", "text": "-webkit-app-region: drag 会把区域当标题栏交给系统，透明处也能拖，而且右键会弹系统菜单。异形桌宠需要自定义拖拽和右键菜单，所以只在命中人物时手动启动拖动。"}}, {"@type": "Question", "name": "点击头顶和身体是怎么区分的？", "acceptedAnswer": {"@type": "Answer", "text": "按帧高归一化：帧里头顶约在 y=38、肩线约在 y=330、帧高 933，于是上 21% 算头顶，21% 到 38% 算头发，再往下算身体。分界是一个常量，换立绘比例时只需要调这个值。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态", "description": "拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-pet-interaction_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么透明区域不挡鼠标这么重要？", "acceptedAnswer": {"@type": "Answer", "text": "桌宠窗口是矩形，而立绘是异形。如果透明空白也接收鼠标事件，用户点桌面图标、拖文件都会被窗口拦住。按 alpha 像素判断命中，才能只在人物实处响应，透明处直接放行。"}}, {"@type": "Question", "name": "命中检测为什么要缩到一半再读像素？", "acceptedAnswer": {"@type": "Answer", "text": "529×933 整图 getImageData 一次要回读约 1.9MB，按下时会明显卡顿。缩到一半再读，回读量只有约四分之一，对点击和拖动判定精度够用，还按帧缓存了结果。"}}, {"@type": "Question", "name": "为什么不用 Electron 自带的拖拽属性？", "acceptedAnswer": {"@type": "Answer", "text": "-webkit-app-region: drag 会把区域当标题栏交给系统，透明处也能拖，而且右键会弹系统菜单。异形桌宠需要自定义拖拽和右键菜单，所以只在命中人物时手动启动拖动。"}}, {"@type": "Question", "name": "点击头顶和身体是怎么区分的？", "acceptedAnswer": {"@type": "Answer", "text": "按帧高归一化：帧里头顶约在 y=38、肩线约在 y=330、帧高 933，于是上 21% 算头顶，21% 到 38% 算头发，再往下算身体。分界是一个常量，换立绘比例时只需要调这个值。"}}]}]}</script>
 </body>
 </html>

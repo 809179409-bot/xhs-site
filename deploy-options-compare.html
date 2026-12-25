@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>刚写完一个项目，卡在部署这一步：静态托管不执行服务端代码，云服务器每月有固定支出，Serverless 听着轻但又担心计费随调用量放大。这篇不铺概念，先拆三种路线的能力边界和计费触发点，再给按场景判断的标准、动手前的检查清单和迁移信号，用来回答一个具体问题：手上这个项目应该落在哪一层。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>GitHub Pages 适合纯静态站，零服务器运维；需要后端或定时任务再考虑云服务器。</li><li>Serverless 适合低并发、事件驱动的接口，但要评估冷启动和厂商绑定。</li><li>个人项目优先按“是否需要常驻进程 + 是否需要数据库”来做决定。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/deploy-options-compare_map.png" alt="GitHub Pages、云服务器、Serverless 怎么选？个人项目部署方案对比 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 9 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先别急着买机器：三个问题决定你落在哪一层</a></li><li><a href="#sec-2">方案矩阵：三种路线能做什么、不能做什么</a></li><li><a href="#sec-3">成本结构拆解：按计量方式算，而不是按感觉选</a></li><li><a href="#sec-4">性能与延迟：CDN、带宽峰值与冷启动的三条边界</a></li><li><a href="#sec-5">按场景对号入座：五类项目的落点</a></li><li><a href="#sec-6">动手前的检查清单：三条路线各自的必查项</a></li><li><a href="#sec-7">三个高频坑：静态当后端、只算机器不算带宽、函数没有上限</a></li><li><a href="#sec-8">迁移判断：哪些信号出现时该换方案</a></li><li><a href="#sec-9">把判断压缩成一页流程，再用告警兜底</a></li></ol></nav>
 
@@ -131,6 +134,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>通用：先确定域名和 HTTPS 证书；如果希望国内访问稳定，域名解析到中国大陆机房就需要先完成 ICP 备案。</li><li>通用：把配置和密钥从代码里剥离，接口密钥只放服务端环境变量，仓库里出现明文密钥就按已泄露处理。</li><li>GitHub Pages：确认构建产物目录是 dist 还是 build，发布分支和仓库设置一致；绑定自定义域名要补 CNAME 文件。</li><li>GitHub Pages：私有仓库能否使用 Pages 取决于账号计划，以官网说明为准；构建脚本里不要写死本地路径。</li><li>云服务器：安全组只开必要端口，SSH 改为密钥登录并关闭密码登录，再启用失败登录封禁工具。</li><li>云服务器：预算里要算上快照备份和公网带宽，按流量计费的站点在图片、视频场景下容易超出预期。</li><li>Serverless：先核对单次执行时长、函数包体积、并发数上限，以及目标区域是否支持你要的运行时和依赖。</li><li>Serverless：把本地磁盘和临时目录当作随时会消失，状态一律放外部数据库或对象存储，不在内存里做跨调用缓存。</li><li>Serverless：发布的同时配置用量告警和预算上限，并给对外入口加基础鉴权或限流，避免被扫描流量放大账单。</li><li>通用：上线后确认日志可见、错误可查，至少保留一条从入口到出口的调用链记录。</li></ul>
 
 
+<div class="codeblock">
+<h3>部署前本地构建与访问验证</h3>
+<pre><code class="language-bash">npm run build
+ls -la dist/index.html
+python -m http.server 8080 --directory dist
+# 另开终端验证返回码
+curl -I http://127.0.0.1:8080/</code></pre>
+<p>先在本地跑通构建和访问，避免把构建失败带到线上。</p>
+</div>
+
 
 </section>
 
@@ -162,6 +175,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>部署后核对版本与响应状态</h3>
+<pre><code class="language-bash">git log -1 --oneline
+curl -sI https://example.com/
+curl -s https://example.com/ | grep -iE &#34;&lt;title&gt;|version&#34; | head -5</code></pre>
+<p>部署后确认线上对应的是哪个提交，再核对首页状态码与关键内容，避免误以为发布成功。</p>
+
+</section>
 
 
 

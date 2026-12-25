@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 5 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>做本地知识库时，很容易一上来就上向量数据库，引入额外原生依赖和部署复杂度，而实际数据量只有几百块。本文拆解桌面 Agent「星璃」里的本地召回链路：644 行的 rag/index.js 如何切块、如何存储、为什么先用 JSON 而不是向量数据库、阈值调到多少才不浪费 token，以及经验卡和 FSRS-5 复习如何与知识库一起参与召回。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>做本地知识库时，很容易一上来就上向量数据库，引入额外原生依赖和部署复杂度，而实际数据量只有几百块</li><li>rag/index.js 的流程很直白：切块 → embedding（bge-small-zh-v1.5）→ JSON 存储 → 宽召回 → 重排 + 去重 → 注入</li><li>我当时的判断依据是规模：个人知识库目前只有 184 块（几百块这个量级），在内存里做检索足够用；不引入向量数据库和额外原生组件是最省事的选择</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-rag-anchor_map.png" alt="本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先算规模，再选方案：为什么没上向量数据库</a></li><li><a href="#sec-2">切块与嵌入：644 行里最关键的两个数字</a></li><li><a href="#sec-3">MIN_SCORE 从 0.35 提到 0.45：少注入就是省 token</a></li><li><a href="#sec-4">经验卡、知识库、代码库：三库召回融合</a></li><li><a href="#sec-5">维护比检索更费心：忽略规则与过期知识</a></li></ol></nav>
 
@@ -141,6 +146,18 @@ const MIN_SCORE = 0.45; // 归一化内积（cosine）阈值，低于视为不�
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/rag.test.js tests/anchor.test.js tests/knowledge.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -170,6 +187,6 @@ const MIN_SCORE = 0.45; // 归一化内积（cosine）阈值，低于视为不�
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习", "description": "本地 RAG 不一定要向量数据库：500 字切块、0.45 阈值重排、经验卡与 FSRS 复习、三库召回融合，以及不引向量数据库的取舍。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-rag-anchor_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不用向量数据库，直接用 JSON 存会不会太原始？", "acceptedAnswer": {"@type": "Answer", "text": "看规模。当前知识库只有 184 块（几百块量级），一个 JSON 文件加内存检索就够用，也省掉了向量数据库和额外原生组件的安装成本。规模到上万块再升级 sqlite-vec，升级路径是清楚的，不值得提前上。"}}, {"@type": "Question", "name": "MIN_SCORE 为什么非要从 0.35 提到 0.45？", "acceptedAnswer": {"@type": "Answer", "text": "0.35 时会塞进一堆低相关片段，既费 token 又稀释重点。提到 0.45 后只注入高相关片段，注入内容更短、重点更集中。阈值本质上是召回宽度和上下文纯净度之间的取舍，得自己拿真实数据试出来。"}}, {"@type": "Question", "name": "经验卡和知识库块有什么不一样，为什么要 FSRS-5？", "acceptedAnswer": {"@type": "Answer", "text": "知识库块是原文片段，靠向量检索命中；经验卡是压缩过的判断，一共 236 张、8 个领域。经验卡需要按复习节奏反复出现，所以 anchor/fsrs.js 用 FSRS-5 做复习调度，recall.js 再把经验卡、知识库、代码库三路召回融合。"}}, {"@type": "Question", "name": "切块多大合适？过期的内容怎么处理？", "acceptedAnswer": {"@type": "Answer", "text": "我用的 CHUNK_SIZE = 500、CHUNK_OVERLAP = 80。块太大会把无关内容带进去，这是实际踩过的坑。过期内容用 deprecated 标记，让它不参与召回但记录保留；哪些文件压根不进索引，交给 .mascotignore 决定。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习", "description": "本地 RAG 不一定要向量数据库：500 字切块、0.45 阈值重排、经验卡与 FSRS 复习、三库召回融合，以及不引向量数据库的取舍。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-rag-anchor_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不用向量数据库，直接用 JSON 存会不会太原始？", "acceptedAnswer": {"@type": "Answer", "text": "看规模。当前知识库只有 184 块（几百块量级），一个 JSON 文件加内存检索就够用，也省掉了向量数据库和额外原生组件的安装成本。规模到上万块再升级 sqlite-vec，升级路径是清楚的，不值得提前上。"}}, {"@type": "Question", "name": "MIN_SCORE 为什么非要从 0.35 提到 0.45？", "acceptedAnswer": {"@type": "Answer", "text": "0.35 时会塞进一堆低相关片段，既费 token 又稀释重点。提到 0.45 后只注入高相关片段，注入内容更短、重点更集中。阈值本质上是召回宽度和上下文纯净度之间的取舍，得自己拿真实数据试出来。"}}, {"@type": "Question", "name": "经验卡和知识库块有什么不一样，为什么要 FSRS-5？", "acceptedAnswer": {"@type": "Answer", "text": "知识库块是原文片段，靠向量检索命中；经验卡是压缩过的判断，一共 236 张、8 个领域。经验卡需要按复习节奏反复出现，所以 anchor/fsrs.js 用 FSRS-5 做复习调度，recall.js 再把经验卡、知识库、代码库三路召回融合。"}}, {"@type": "Question", "name": "切块多大合适？过期的内容怎么处理？", "acceptedAnswer": {"@type": "Answer", "text": "我用的 CHUNK_SIZE = 500、CHUNK_OVERLAP = 80。块太大会把无关内容带进去，这是实际踩过的坑。过期内容用 deprecated 标记，让它不参与召回但记录保留；哪些文件压根不进索引，交给 .mascotignore 决定。"}}]}]}</script>
 </body>
 </html>

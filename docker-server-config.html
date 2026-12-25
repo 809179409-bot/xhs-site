@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,10 +70,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>学Docker和Linux买什么云服务器配置？2核2G够不够一次讲清</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>很多人想练 Linux 和 Docker，卡在第一步：不知道买几核几 G，既担心跑不动，又担心配置闲置。真正让人学不下去的往往不是 CPU 不够，而是内存被 OOM 杀掉、系统盘被镜像撑爆、买了突发性能实例后性能被压低。下面从练习项目倒推，把选择标准、配置档位和开机器后的检查清单讲清楚。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>很多人想练 Linux 和 Docker，卡在第一步：不知道买几核几 G，既担心跑不动，又担心配置闲置</li><li>“先买台 2 核 2G 练手，不够再升”这句话只对了一半</li><li>用 SSH 密钥登录，关闭 root 密码登录，新建普通用户并加入 docker 用户组</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/docker-server-config_map.png" alt="学Docker和Linux买什么云服务器配置？2核2G够不够一次讲清 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">别急着看参数：先列出你要练的项目</a></li><li><a href="#sec-2">把 Docker 学习拆成四类练习，配置需求就清楚了</a></li><li><a href="#sec-3">练习项目与配置档位对照：先看能不能跑通</a></li><li><a href="#sec-4">为什么内存总比 CPU 先告急：一笔可复算的账</a></li><li><a href="#sec-5">配置梯度对比：每一档实际能跑到什么程度</a></li><li><a href="#sec-6">买机器时容易忽略的七个选择</a></li><li><a href="#sec-7">开好机器后的 10 分钟检查清单</a></li><li><a href="#sec-8">从 0 到 Compose 的四周练习路线</a></li></ol></nav>
 
@@ -138,6 +143,19 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>用 SSH 密钥登录，关闭 root 密码登录，新建普通用户并加入 docker 用户组。</li><li>更新系统软件包，国内地域按需更换 apt 源。</li><li>Docker 从官方仓库或官方脚本安装，不要用来路不明的第三方一键脚本；装完用 docker version、docker info 验证。</li><li>在 /etc/docker/daemon.json 配日志上限（max-size、max-file）和镜像加速地址，再重启 Docker。</li><li>加 1~2G swap 作为兜底，防 OOM；swap 性能差，只靠它不解决内存不足。</li><li>启动容器时用 --memory 限制，或在 Compose 里写 mem_limit，让数据库和构建任务互不影响。</li><li>定期 docker system df 看磁盘占用，用 docker system prune 清理悬空镜像和构建缓存。</li><li>只通过安全组暴露必要端口，容器端口映射不要习惯性写 0.0.0.0。</li><li>开启云主机自带的磁盘、内存基础告警，或装一个轻量监控。</li><li>跑通第一个 Compose 多服务 demo（如 Nginx + MySQL + Redis）后，再看 K8s 概念，避免一开始被抽象层劝退。</li></ul>
 
 
+<div class="codeblock">
+<h3>限制 Docker 日志大小，避免写满系统盘</h3>
+<pre><code class="language-bash"># /etc/docker/daemon.json
+{
+  &#34;log-driver&#34;: &#34;json-file&#34;,
+  &#34;log-opts&#34;: { &#34;max-size&#34;: &#34;10m&#34;, &#34;max-file&#34;: &#34;3&#34; }
+}
+# 改完检查驱动并重载
+docker info --format &#39;{{.LoggingDriver}}&#39;
+sudo systemctl reload docker</code></pre>
+<p>小配置机器上先管住日志和内存，再谈镜像加速与编排。</p>
+</div>
+
 
 </section>
 
@@ -151,6 +169,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>查看 Docker 磁盘占用与日志配置</h3>
+<pre><code class="language-bash">docker system df
+docker info --format &#39;{{.LoggingDriver}}&#39;
+docker ps --size --format &#39;table {{.Names}}\t{{.Size}}\t{{.Status}}&#39;</code></pre>
+<p>定期看镜像、容器、卷的占用，以及日志驱动是否按预期生效，避免系统盘悄悄被写满。</p>
+
+</section>
 
 
 
@@ -178,6 +207,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 利益披露：文末链接含推广参数，通过链接购买不会增加你的费用，是否购买请按自身需求判断。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "学Docker和Linux买什么云服务器配置？2核2G够不够一次讲清", "description": "面向个人开发者的云服务器选型指南：从 Docker/Linux 练习项目倒推配置，讲清 2 核 2G 是否够用、内存为什么先告急、系统盘与实例类型怎么选，附配置梯度表、开机器检查清单与学习路线。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-server-config.html", "image": "https://809179409-bot.github.io/xhs-site/img/docker-server-config_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "1 核 1G 真的学不了 Docker 吗？", "acceptedAnswer": {"@type": "Answer", "text": "能装也能跑，但只限于起一两个轻量容器。一旦构建镜像或同时起多个服务，就容易触发 OOM，容器被直接杀掉，你会花大量时间怀疑自己写错了 Dockerfile。短期按量付费试用可以，长期练习建议至少 2 核 2G；如果手头机器配置偏低，加 swap 并给容器设内存上限能缓解。"}}, {"@type": "Question", "name": "轻量应用服务器能用来学 Docker 吗？", "acceptedAnswer": {"@type": "Answer", "text": "完全可以，Docker 本身对机器形态没有要求，很多人用轻量就能把 Compose 练熟。要看的是系统盘是否够装镜像、流量包是否够拉镜像、网络和端口策略是否符合你的用法，这些在配置说明里通常写得清楚，以官网为准。练习足够，但不建议用来模拟生产环境。"}}, {"@type": "Question", "name": "需要一步到位买 4 核 8G 吗？", "acceptedAnswer": {"@type": "Answer", "text": "纯学习阶段不需要，一步到位更容易造成配置闲置。真正需要加内存的场景是：同时跑数据库 + 前后端 + 缓存，或要反复做前端/Java 大项目的镜像构建，这时升到 2 核 4G 通常就够了。等到确实要跑 K8s 或多服务压测，再临时按需开机器，比长期养着一台高配更合适。"}}, {"@type": "Question", "name": "系统镜像选 Ubuntu、Debian 还是 CentOS 系？", "acceptedAnswer": {"@type": "Answer", "text": "优先选 Ubuntu LTS 或 Debian 稳定版：社区教程多，Docker 官方文档和安装步骤覆盖好，遇到问题好搜。想练企业环境再考虑 Rocky Linux 一类的兼容发行版。要记住很多老教程里 CentOS 的 yum 命令已经过时，照抄会报错；具体版本选型以官网现售镜像为准。"}}, {"@type": "Question", "name": "2 核 2G 能跑 MySQL 8 吗？", "acceptedAnswer": {"@type": "Answer", "text": "能跑，但不能照默认配置跑。MySQL 8 默认的 buffer pool 和连接数会吃掉不少内存，建议把 innodb_buffer_pool_size 调到 128~256MB 量级，控制连接数上限，并给容器设内存上限。2 核 2G 上让 MySQL 和构建任务错开，配合 1~2GB swap 兜底，练习够用；要跑完整前后端联调，升到 2 核 4G 更稳。"}}, {"@type": "Question", "name": "系统盘 40G 够不够用？", "acceptedAnswer": {"@type": "Answer", "text": "只练单容器和 Compose 多服务，40G 通常够用：系统本身几 GB，几个镜像和构建缓存占几 GB 到十几 GB，日志和卷再留一部分。真正容易撑爆的是反复构建大镜像、长期不清理悬空镜像、容器日志没有上限。建议给 Docker 配 max-size 和 max-file，定期 docker system df 查看，必要时再扩盘。"}}, {"@type": "Question", "name": "2 核 2G 上能跑 Kubernetes 吗？", "acceptedAnswer": {"@type": "Answer", "text": "不建议把 2 核 2G 当成 K8s 练习环境。单机 kind/minikube 虽然能启动，但控制面组件、系统组件和业务 Pod 一起抢内存，很容易 OOM 或卡死，磁盘也紧张。更合适的做法是在本机用 kind 练，或临时按量开几台小实例组集群，练完释放；纯学习阶段先把 Compose 和容器排障练熟，收益更高。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "学Docker和Linux买什么云服务器配置？2核2G够不够一次讲清", "description": "面向个人开发者的云服务器选型指南：从 Docker/Linux 练习项目倒推配置，讲清 2 核 2G 是否够用、内存为什么先告急、系统盘与实例类型怎么选，附配置梯度表、开机器检查清单与学习路线。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-server-config.html", "image": "https://809179409-bot.github.io/xhs-site/img/docker-server-config_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "1 核 1G 真的学不了 Docker 吗？", "acceptedAnswer": {"@type": "Answer", "text": "能装也能跑，但只限于起一两个轻量容器。一旦构建镜像或同时起多个服务，就容易触发 OOM，容器被直接杀掉，你会花大量时间怀疑自己写错了 Dockerfile。短期按量付费试用可以，长期练习建议至少 2 核 2G；如果手头机器配置偏低，加 swap 并给容器设内存上限能缓解。"}}, {"@type": "Question", "name": "轻量应用服务器能用来学 Docker 吗？", "acceptedAnswer": {"@type": "Answer", "text": "完全可以，Docker 本身对机器形态没有要求，很多人用轻量就能把 Compose 练熟。要看的是系统盘是否够装镜像、流量包是否够拉镜像、网络和端口策略是否符合你的用法，这些在配置说明里通常写得清楚，以官网为准。练习足够，但不建议用来模拟生产环境。"}}, {"@type": "Question", "name": "需要一步到位买 4 核 8G 吗？", "acceptedAnswer": {"@type": "Answer", "text": "纯学习阶段不需要，一步到位更容易造成配置闲置。真正需要加内存的场景是：同时跑数据库 + 前后端 + 缓存，或要反复做前端/Java 大项目的镜像构建，这时升到 2 核 4G 通常就够了。等到确实要跑 K8s 或多服务压测，再临时按需开机器，比长期养着一台高配更合适。"}}, {"@type": "Question", "name": "系统镜像选 Ubuntu、Debian 还是 CentOS 系？", "acceptedAnswer": {"@type": "Answer", "text": "优先选 Ubuntu LTS 或 Debian 稳定版：社区教程多，Docker 官方文档和安装步骤覆盖好，遇到问题好搜。想练企业环境再考虑 Rocky Linux 一类的兼容发行版。要记住很多老教程里 CentOS 的 yum 命令已经过时，照抄会报错；具体版本选型以官网现售镜像为准。"}}, {"@type": "Question", "name": "2 核 2G 能跑 MySQL 8 吗？", "acceptedAnswer": {"@type": "Answer", "text": "能跑，但不能照默认配置跑。MySQL 8 默认的 buffer pool 和连接数会吃掉不少内存，建议把 innodb_buffer_pool_size 调到 128~256MB 量级，控制连接数上限，并给容器设内存上限。2 核 2G 上让 MySQL 和构建任务错开，配合 1~2GB swap 兜底，练习够用；要跑完整前后端联调，升到 2 核 4G 更稳。"}}, {"@type": "Question", "name": "系统盘 40G 够不够用？", "acceptedAnswer": {"@type": "Answer", "text": "只练单容器和 Compose 多服务，40G 通常够用：系统本身几 GB，几个镜像和构建缓存占几 GB 到十几 GB，日志和卷再留一部分。真正容易撑爆的是反复构建大镜像、长期不清理悬空镜像、容器日志没有上限。建议给 Docker 配 max-size 和 max-file，定期 docker system df 查看，必要时再扩盘。"}}, {"@type": "Question", "name": "2 核 2G 上能跑 Kubernetes 吗？", "acceptedAnswer": {"@type": "Answer", "text": "不建议把 2 核 2G 当成 K8s 练习环境。单机 kind/minikube 虽然能启动，但控制面组件、系统组件和业务 Pod 一起抢内存，很容易 OOM 或卡死，磁盘也紧张。更合适的做法是在本机用 kind 练，或临时按量开几台小实例组集群，练完释放；纯学习阶段先把 Compose 和容器排障练熟，收益更高。"}}]}]}</script>
 </body>
 </html>

@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>Agent 工具调用循环：20 轮上限与 4 类收口护栏</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 3 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>工具调用循环最容易出的问题不是模型不会调工具，而是跑偏、乱收尾、反复复读同一段内容。本文拆解 agent/loop.js（约 801 行）：MAX_ITER 为什么定在 20，四类收口护栏各自拦什么、状态放在哪，以及单条结果字符上限和预算短桩如何配合。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>工具调用循环最容易出的问题不是模型不会调工具，而是跑偏、乱收尾、反复复读同一段内容</li><li>agent/loop.js 约 801 行，循环骨架本身不复杂，复杂的是各种中断条件</li><li>另一个原因是上限要配合收尾提示才有意义</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-tool-loop_map.png" alt="Agent 工具调用循环：20 轮上限与 4 类收口护栏 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么上限给到 20 轮，而不是 6 轮</a></li><li><a href="#sec-2">四类收口护栏：每条都要有上限、有状态</a></li><li><a href="#sec-3">从第 5 轮起重发最初任务，最后 3 轮提示收尾</a></li><li><a href="#sec-4">单条结果 12000 字符，为什么还不够</a></li><li><a href="#sec-5">工具规模与三条设计教训</a></li></ol></nav>
 
@@ -141,6 +146,18 @@ const pendingVerify = new Map(); // 改过但还没自证的文件：path -&gt; 
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/builtin-tools.test.js tests/confirm-center.test.js tests/control-abort.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -170,6 +187,6 @@ const pendingVerify = new Map(); // 改过但还没自证的文件：path -&gt; 
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 工具调用循环：20 轮上限与 4 类收口护栏", "description": "拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-tool-loop_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "20 轮上限会不会太少？", "acceptedAnswer": {"@type": "Answer", "text": "改一批文件本身就是多轮工具链：先读几处，再定点改十几处。6 轮会把它拦腰截断，所以我给到 20 轮，并用最后 3 轮的收尾提示做缓冲。真正兜底的是四类收口护栏，不是轮数本身。"}}, {"@type": "Question", "name": "护栏只退回一次，会不会漏掉真实问题？", "acceptedAnswer": {"@type": "Answer", "text": "退回一次是为了避免来回复读——每次都退，轮数全耗在同一个分歧上。无据断言和“声称完成但工具失败”各只退一次，第二次就不再纠缠，把剩余轮数留给别的动作。"}}, {"@type": "Question", "name": "读一个大文件，为什么会反复消耗上下文？", "acceptedAnswer": {"@type": "Answer", "text": "工具循环每一轮都会重发全部消息，读一次大文件，整段内容就会在后续每一轮被反复携带。单条结果回喂上限是 MAX_TOOL_RESULT = 12000 字符；请求偏大时再把旧轮次结果换成可回取的短桩（toolbudget.js / toolcache.js）。"}}, {"@type": "Question", "name": "Todo 收口和改完自证有什么区别？", "acceptedAnswer": {"@type": "Answer", "text": "层级不同。pendingVerify 按文件记录，管的是“改过的文件有没有自证”，记录 path 到 'code' 或 'text'，而且退回自证只给一次；Todo 收口是任务级的，任务没收完就宣称完成时会退回一次，第二次仍宣称完成则放行，避免陷入无限拉扯。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 工具调用循环：20 轮上限与 4 类收口护栏", "description": "拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-tool-loop_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "20 轮上限会不会太少？", "acceptedAnswer": {"@type": "Answer", "text": "改一批文件本身就是多轮工具链：先读几处，再定点改十几处。6 轮会把它拦腰截断，所以我给到 20 轮，并用最后 3 轮的收尾提示做缓冲。真正兜底的是四类收口护栏，不是轮数本身。"}}, {"@type": "Question", "name": "护栏只退回一次，会不会漏掉真实问题？", "acceptedAnswer": {"@type": "Answer", "text": "退回一次是为了避免来回复读——每次都退，轮数全耗在同一个分歧上。无据断言和“声称完成但工具失败”各只退一次，第二次就不再纠缠，把剩余轮数留给别的动作。"}}, {"@type": "Question", "name": "读一个大文件，为什么会反复消耗上下文？", "acceptedAnswer": {"@type": "Answer", "text": "工具循环每一轮都会重发全部消息，读一次大文件，整段内容就会在后续每一轮被反复携带。单条结果回喂上限是 MAX_TOOL_RESULT = 12000 字符；请求偏大时再把旧轮次结果换成可回取的短桩（toolbudget.js / toolcache.js）。"}}, {"@type": "Question", "name": "Todo 收口和改完自证有什么区别？", "acceptedAnswer": {"@type": "Answer", "text": "层级不同。pendingVerify 按文件记录，管的是“改过的文件有没有自证”，记录 path 到 'code' 或 'text'，而且退回自证只给一次；Todo 收口是任务级的，任务没收完就宣称完成时会退回一次，第二次仍宣称完成则放行，避免陷入无限拉扯。"}}]}]}</script>
 </body>
 </html>

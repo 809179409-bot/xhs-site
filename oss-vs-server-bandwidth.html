@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,10 +70,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>图片站用服务器带宽还是OSS？成本与架构怎么选（2026）</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>图片站做到一定阶段，常会同时看到两条曲线：一条是图片目录占用磁盘的比例，另一条是晚高峰外网带宽的利用率。前者决定还能不能继续往本机放图，后者决定用户打开页面要不要等。到底该继续买服务器带宽，还是把图片迁到对象存储 OSS 并接 CDN，不能只看哪边单价低，而要看图片流量在总访问里的占比、峰值出现的频率，以及你愿不愿意维护多一套权限和缓存配置。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>图片站做到一定阶段，常会同时看到两条曲线：一条是图片目录占用磁盘的比例，另一条是晚高峰外网带宽的利用率</li><li>个人开发者第一次给图片站买服务器，常按“程序能跑、图片放得下”来选配置</li><li>近 30 天的带宽峰值与平均使用率是否清楚</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/oss-vs-server-bandwidth_map.png" alt="图片站用服务器带宽还是OSS？成本与架构怎么选（2026） 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">带宽先满还是磁盘先满：图片站的两个临界点</a></li><li><a href="#sec-2">一次图片请求走了哪条路：带宽直出与 OSS 的链路差异</a></li><li><a href="#sec-3">把月账单拆成六项：成本模型与算例口径</a></li><li><a href="#sec-4">分界点不是感觉：四个可量化阈值与决策矩阵</a></li><li><a href="#sec-5">继续用服务器带宽的边界条件</a></li><li><a href="#sec-6">出现这些信号，就该把图片从计算节点剥离</a></li><li><a href="#sec-7">迁移到 OSS 的七步执行路径</a></li><li><a href="#sec-8">决策前的检查清单与三个容易忽略的细节</a></li></ol></nav>
 
@@ -138,6 +143,13 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>盘点现有图片：统计总量、平均大小、近 30 天访问量与峰值带宽，作为选存储类型和是否上 CDN 的依据。</li><li>选存储类型：热图用标准存储，历史归档图转低频或归档，先小批量验证取回费用。</li><li>设 Bucket 权限：读权限按需开放，写权限只走服务端签名，禁止把密钥写进前端代码。</li><li>改上传链路：新图直接传 OSS，旧图用工具批量迁移，数据库里同时保留新旧 URL 映射。</li><li>接 CDN 并配置缓存规则：图片类资源设较长缓存时间，用版本号或文件名做缓存刷新。</li><li>灰度切换：先让一部分页面走新地址，观察错误率与加载耗时，再全量切换。</li><li>收尾：给 Bucket 配生命周期规则清理临时文件，设置流量与费用告警，保留回滚用的旧图一段时间。</li></ul>
 
 
+<div class="codeblock">
+<h3>同图测速与迁移后响应头检查</h3>
+<pre><code class="language-bash">curl -s -o /dev/null -w &#34;server: %{speed_download} B/s\n&#34; https://example.com/demo.jpg
+curl -sI https://cdn.example.com/demo.jpg</code></pre>
+<p>用同一张图片在两种链路测速，再决定是否切换，不靠体感。</p>
+</div>
+
 
 </section>
 
@@ -151,6 +163,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>核对图片目录占用与迁移后的响应头</h3>
+<pre><code class="language-bash">du -sh /var/www/images 2&gt;/dev/null
+curl -sI https://cdn.example.com/demo.jpg | grep -iE &#34;cache-control|content-length|server&#34;</code></pre>
+<p>先知道本地图片占了多少磁盘，再确认对象存储地址的缓存头与长度是否符合预期。</p>
+
+</section>
 
 
 
@@ -178,6 +200,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 利益披露：文末链接含推广参数，通过链接购买不会增加你的费用，是否购买请按自身需求判断。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "图片站用服务器带宽还是OSS？成本与架构怎么选（2026）", "description": "面向 2026 年的图片站选型文章，从请求链路、成本公式和可量化阈值三个角度，对比继续用云服务器带宽直出与迁到对象存储 OSS 加 CDN 的分界点，给出个人开发者的判断清单、迁移步骤与费用控制办法，价格与计费规则以官网为准。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/oss-vs-server-bandwidth.html", "image": "https://809179409-bot.github.io/xhs-site/img/oss-vs-server-bandwidth_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "图片站刚开始做，直接上 OSS 会不会过度设计？", "acceptedAnswer": {"@type": "Answer", "text": "如果图片少、访问低，先用服务器带宽更省心，但要保证图片目录有独立备份，且站内图片 URL 集中生成，方便日后一次性切换。等到带宽经常跑满或磁盘告警再迁，迁移成本也不会因为晚做而显著变高。"}}, {"@type": "Question", "name": "用了 OSS 还需要 CDN 吗？", "acceptedAnswer": {"@type": "Answer", "text": "不强制，但图片站通常建议加。OSS 直接对外提供访问可以工作，只是每次请求都可能产生外网流出流量；接 CDN 后热门图片命中缓存，回源次数下降。是否划算取决于缓存命中率，命中率低时 CDN 费用可能不降反升，需要看监控数据决定。"}}, {"@type": "Question", "name": "迁到 OSS 后服务器带宽能降多少？", "acceptedAnswer": {"@type": "Answer", "text": "取决于图片流量占外网流量的比例。图片占大头时，降配空间明显；如果主要是接口和页面本身，降幅有限，不要指望迁移后服务器费用立刻大降。建议迁移前后各看一周带宽曲线再决定是否降配。"}}, {"@type": "Question", "name": "担心 OSS 流量费用不可控，有什么办法？", "acceptedAnswer": {"@type": "Answer", "text": "设置费用与流量告警，给 Bucket 配置防盗链和签名 URL，限制单文件大小，图片统一压缩并优先使用较新的图片格式，热门资源交给 CDN 缓存。这些手段能把流量压下来，比事后砍预算更有效。具体计费规则以官网为准。"}}, {"@type": "Question", "name": "带宽直出时，图片放云盘还是本地盘？", "acceptedAnswer": {"@type": "Answer", "text": "个人项目通常直接放云盘，随实例一起备份和快照；本地盘性能好但容灾和迁移麻烦，除非你明确需要高 IO 且已有独立备份方案。无论哪种，都要把图片目录和数据库分开备份，并定期演练恢复。"}}, {"@type": "Question", "name": "迁移后旧图片 URL 失效怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "不要立刻删除旧图。可以在服务器上保留旧路径并做 301 跳转到 OSS 新地址，或者让 Nginx 回源到 OSS 代理旧 URL，等搜索引擎和站内链接更新后再下线。数据库里保留新旧 URL 映射，灰度期间便于回滚。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "图片站用服务器带宽还是OSS？成本与架构怎么选（2026）", "description": "面向 2026 年的图片站选型文章，从请求链路、成本公式和可量化阈值三个角度，对比继续用云服务器带宽直出与迁到对象存储 OSS 加 CDN 的分界点，给出个人开发者的判断清单、迁移步骤与费用控制办法，价格与计费规则以官网为准。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/oss-vs-server-bandwidth.html", "image": "https://809179409-bot.github.io/xhs-site/img/oss-vs-server-bandwidth_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "图片站刚开始做，直接上 OSS 会不会过度设计？", "acceptedAnswer": {"@type": "Answer", "text": "如果图片少、访问低，先用服务器带宽更省心，但要保证图片目录有独立备份，且站内图片 URL 集中生成，方便日后一次性切换。等到带宽经常跑满或磁盘告警再迁，迁移成本也不会因为晚做而显著变高。"}}, {"@type": "Question", "name": "用了 OSS 还需要 CDN 吗？", "acceptedAnswer": {"@type": "Answer", "text": "不强制，但图片站通常建议加。OSS 直接对外提供访问可以工作，只是每次请求都可能产生外网流出流量；接 CDN 后热门图片命中缓存，回源次数下降。是否划算取决于缓存命中率，命中率低时 CDN 费用可能不降反升，需要看监控数据决定。"}}, {"@type": "Question", "name": "迁到 OSS 后服务器带宽能降多少？", "acceptedAnswer": {"@type": "Answer", "text": "取决于图片流量占外网流量的比例。图片占大头时，降配空间明显；如果主要是接口和页面本身，降幅有限，不要指望迁移后服务器费用立刻大降。建议迁移前后各看一周带宽曲线再决定是否降配。"}}, {"@type": "Question", "name": "担心 OSS 流量费用不可控，有什么办法？", "acceptedAnswer": {"@type": "Answer", "text": "设置费用与流量告警，给 Bucket 配置防盗链和签名 URL，限制单文件大小，图片统一压缩并优先使用较新的图片格式，热门资源交给 CDN 缓存。这些手段能把流量压下来，比事后砍预算更有效。具体计费规则以官网为准。"}}, {"@type": "Question", "name": "带宽直出时，图片放云盘还是本地盘？", "acceptedAnswer": {"@type": "Answer", "text": "个人项目通常直接放云盘，随实例一起备份和快照；本地盘性能好但容灾和迁移麻烦，除非你明确需要高 IO 且已有独立备份方案。无论哪种，都要把图片目录和数据库分开备份，并定期演练恢复。"}}, {"@type": "Question", "name": "迁移后旧图片 URL 失效怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "不要立刻删除旧图。可以在服务器上保留旧路径并做 301 跳转到 OSS 新地址，或者让 Nginx 回源到 OSS 代理旧 URL，等搜索引擎和站内链接更新后再下线。数据库里保留新旧 URL 映射，灰度期间便于回滚。"}}]}]}</script>
 </body>
 </html>

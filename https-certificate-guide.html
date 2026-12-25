@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,10 +70,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）</h1>
-<p class="meta">更新于 2026-12-15</p>
+<p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>个人网站最容易出问题的地方之一不是代码而是证书：申请时卡在验证不通过，续期时忘了跑脚本，某天浏览器突然报不安全。下面按“选择方式、获取证书、配置自动续期、上线检查”四步讲清楚，照着做就能长期免维护。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>个人网站最容易出问题的地方之一不是代码而是证书：申请时卡在验证不通过，续期时忘了跑脚本，某天浏览器突然报不安全</li><li>个人网站只需要 DV（域名验证）证书，不必买 OV/EV；免费公共 CA 签发的证书同样被主流浏览器信任，有效期普遍在 90 天左右（具体以 CA 官网为准）</li><li>域名 A/AAAA 记录与服务器一致，www 与非 www 都已覆盖或已配置跳转</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/https-certificate-guide_map.png" alt="个人网站 HTTPS 证书怎么申请？自动续期全流程（2026） 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">四种常见方式对比</a></li><li><a href="#sec-3">动手申请：ACME 客户端的最小流程</a></li><li><a href="#sec-4">自动续期怎么配才不会失效</a></li><li><a href="#sec-5">上线前检查清单</a></li></ol></nav>
 
@@ -120,10 +125,28 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>域名 A/AAAA 记录与服务器一致，www 与非 www 都已覆盖或已配置跳转。</li><li>80 端口可达，且验证路径不被 HTTPS 跳转打断；443 端口可达。</li><li>HTTP 到 HTTPS 跳转已生效，页面中没有残留的 http:// 图片、脚本、字体引用（混合内容会让浏览器仍标记为不安全）。</li><li>关闭 SSLv3/TLS 1.0，至少保证 TLS 1.2 及以上可用。</li><li>使用完整证书链（fullchain 而非单独域名证书），用浏览器或 openssl s_client 验证一遍。</li><li>HSTS 不要一开始就设长周期和 includeSubDomains，确认全站 HTTPS 无误后再逐步增加，否则容易把自己限制在外。</li><li>定时任务、服务重载、到期告警三件套齐全，并在日历上记一个 30 天后的复查。</li><li>私钥与 DNS API 凭证不进入代码仓库，目录权限直接收紧。</li></ul>
 
 
+<div class="codeblock">
+<h3>证书链、有效期与自动续期验证</h3>
+<pre><code class="language-bash">echo | openssl s_client -connect example.com:443 -servername example.com 2&gt;/dev/null | openssl x509 -noout -subject -dates
+certbot renew --dry-run</code></pre>
+<p>证书装好不等于生效，域名、链和续期都要实际验一遍。</p>
+</div>
+
 
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>自动续期定时器与站点证书核对</h3>
+<pre><code class="language-bash">sudo systemctl list-timers | grep certbot
+sudo certbot certificates
+curl -sI https://example.com/ | head -5</code></pre>
+<p>确认续期定时器在跑、证书列表有效期正常，再从公网访问一次确认没有证书告警。</p>
+
+</section>
 
 
 
@@ -149,6 +172,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）", "description": "面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/https-certificate-guide.html", "image": "https://809179409-bot.github.io/xhs-site/img/https-certificate-guide_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么 ACME 验证总是失败？", "acceptedAnswer": {"@type": "Answer", "text": "常见原因有三类：解析未生效或仍指向旧 IP；80 端口被安全组、防火墙或 CDN 拦截；重定向规则把 /.well-known/acme-challenge/ 也重定向到了其他路径。用另一台外网机器 curl 一下验证 URL，能很快定位是哪一层的问题。"}}, {"@type": "Question", "name": "直接申请泛域名证书是不是更省事？", "acceptedAnswer": {"@type": "Answer", "text": "泛域名能覆盖同一级的所有子域名，但只能用 DNS-01 验证，意味着要把 DNS 服务商的 API 凭证交给客户端，且泛域名不覆盖二级以下（例如 a.b.example.com）。子域名固定且不多时，逐个签发反而更安全、更好排查。"}}, {"@type": "Question", "name": "证书没过期，浏览器却提示不安全，是什么原因？", "acceptedAnswer": {"@type": "Answer", "text": "多数是四类问题：页面混合内容、证书链不完整、域名不匹配（只签了 example.com 却用 www.example.com 访问），或者服务器系统时间错误。先看浏览器开发者工具的 Security 面板报错信息，再对应排查。"}}, {"@type": "Question", "name": "需要每年手动重新申请一次吗？", "acceptedAnswer": {"@type": "Answer", "text": "不需要。把自动续期、服务重载和到期监控配好，有效期较短的证书会自动反复轮换。你真正需要人工介入的节点是：换服务器、换 DNS 服务商、新增域名这三类变更后复核一次。证书有效期与限流规则以 CA 官网为准。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人网站 HTTPS 证书怎么申请？自动续期全流程（2026）", "description": "面向个人开发者的 HTTPS 证书实操指南：对比几种获取方式，说清 ACME 申请的端口与 DNS 条件，给出自动续期配置步骤与上线前检查清单，避免证书到期忘续导致网站打不开。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/https-certificate-guide.html", "image": "https://809179409-bot.github.io/xhs-site/img/https-certificate-guide_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么 ACME 验证总是失败？", "acceptedAnswer": {"@type": "Answer", "text": "常见原因有三类：解析未生效或仍指向旧 IP；80 端口被安全组、防火墙或 CDN 拦截；重定向规则把 /.well-known/acme-challenge/ 也重定向到了其他路径。用另一台外网机器 curl 一下验证 URL，能很快定位是哪一层的问题。"}}, {"@type": "Question", "name": "直接申请泛域名证书是不是更省事？", "acceptedAnswer": {"@type": "Answer", "text": "泛域名能覆盖同一级的所有子域名，但只能用 DNS-01 验证，意味着要把 DNS 服务商的 API 凭证交给客户端，且泛域名不覆盖二级以下（例如 a.b.example.com）。子域名固定且不多时，逐个签发反而更安全、更好排查。"}}, {"@type": "Question", "name": "证书没过期，浏览器却提示不安全，是什么原因？", "acceptedAnswer": {"@type": "Answer", "text": "多数是四类问题：页面混合内容、证书链不完整、域名不匹配（只签了 example.com 却用 www.example.com 访问），或者服务器系统时间错误。先看浏览器开发者工具的 Security 面板报错信息，再对应排查。"}}, {"@type": "Question", "name": "需要每年手动重新申请一次吗？", "acceptedAnswer": {"@type": "Answer", "text": "不需要。把自动续期、服务重载和到期监控配好，有效期较短的证书会自动反复轮换。你真正需要人工介入的节点是：换服务器、换 DNS 服务商、新增域名这三类变更后复核一次。证书有效期与限流规则以 CA 官网为准。"}}]}]}</script>
 </body>
 </html>

@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 26 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>离线语音输入有两个经典坑：用户说“星璃，帮我查一下”，识别结果带标点、带繁体，逐字比对就漏判；或者环境太安静，Whisper 对空音硬编出一句莫名其妙的话。星璃把唤醒匹配和 ASR 拆成两个纯逻辑模块，各自处理这些边界。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>离线语音输入有两个经典坑：用户说“星璃，帮我查一下”，识别结果带标点、带繁体，逐字比对就漏判；或者环境太安静，Whisper 对空音硬编出一句莫名其妙的话</li><li>唤醒词判断看着只有一行 includes，真正麻烦的是两件事：一是识别文本常带标点和空格，例如“星 璃，帮我…”，逐字比对会漏；二是命中后要拿唤醒词之外的那半句去执行…</li><li>最关键的兜底是全静音：Whisper 对无语音输入会“幻听”出莫名句子，所以先扫描 PCM 峰值，低于 0.001 直接返回空文本，不进入模型</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-voice-input_map.png" alt="本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么把唤醒匹配单独拆出来</a></li><li><a href="#sec-2">归一化：去空白、去中英标点、折叠繁体</a></li><li><a href="#sec-3">按原文真实下标切出指令</a></li><li><a href="#sec-4">Whisper 本地推理：惰性加载、缓存与换模型释放</a></li><li><a href="#sec-5">三个输入边界：太短、太长与全静音</a></li><li><a href="#sec-6">局限与取舍</a></li></ol></nav>
 
@@ -86,6 +91,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-settings.png" alt="控制台设置页：语音输入 Alt+W 等全局快捷键、审批模式与界面配色" loading="lazy"><figcaption>控制台设置页：语音输入 Alt+W 等全局快捷键、审批模式与界面配色</figcaption></figure>
 
 </section>
 
@@ -159,6 +166,18 @@ function matchWake(text, word, aliases = []) {
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/voice.test.js tests/wake.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -188,6 +207,6 @@ function matchWake(text, word, aliases = []) {
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截", "description": "桌面 Agent 的离线语音输入链路：唤醒词去标点归一化、按原文下标切出指令、繁简与同音别名容错，以及 Whisper ONNX 的 30 秒上限、静音拦截与模型释放。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-voice-input_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么识别出繁体时唤醒词也能命中？", "acceptedAnswer": {"@type": "Answer", "text": "Whisper 的语料简繁混合，同一句话可能吐出繁体。唤醒匹配会先把“裡裏離麗際興”等与唤醒词相关的繁体字折叠成简体再比对，但只迁移需要的字，不做整句繁简转换。"}}, {"@type": "Question", "name": "唤醒之后怎么只把指令交给模型？", "acceptedAnswer": {"@type": "Answer", "text": "匹配时记录每个归一化字符在原文里的真实下标，命中后按真实位置切掉唤醒词，再清理句首残留标点和多余空格，剩下的内容就是指令。"}}, {"@type": "Question", "name": "为什么没说话时不会多出一句奇怪的话？", "acceptedAnswer": {"@type": "Answer", "text": "全静音时 Whisper 可能产生幻觉文本，转写前会先扫描音频峰值，低于 0.001 直接判空；另外不足 0.1 秒的录音也直接忽略，不进入模型。"}}, {"@type": "Question", "name": "模型放在哪里，换模型会占内存吗？", "acceptedAnswer": {"@type": "Answer", "text": "模型缓存在项目内 voice/.cache，不落系统盘；切换模型时会等旧实例加载完成后 dispose 释放推理会话，避免旧模型一直占内存。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截", "description": "桌面 Agent 的离线语音输入链路：唤醒词去标点归一化、按原文下标切出指令、繁简与同音别名容错，以及 Whisper ONNX 的 30 秒上限、静音拦截与模型释放。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-voice-input_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么识别出繁体时唤醒词也能命中？", "acceptedAnswer": {"@type": "Answer", "text": "Whisper 的语料简繁混合，同一句话可能吐出繁体。唤醒匹配会先把“裡裏離麗際興”等与唤醒词相关的繁体字折叠成简体再比对，但只迁移需要的字，不做整句繁简转换。"}}, {"@type": "Question", "name": "唤醒之后怎么只把指令交给模型？", "acceptedAnswer": {"@type": "Answer", "text": "匹配时记录每个归一化字符在原文里的真实下标，命中后按真实位置切掉唤醒词，再清理句首残留标点和多余空格，剩下的内容就是指令。"}}, {"@type": "Question", "name": "为什么没说话时不会多出一句奇怪的话？", "acceptedAnswer": {"@type": "Answer", "text": "全静音时 Whisper 可能产生幻觉文本，转写前会先扫描音频峰值，低于 0.001 直接判空；另外不足 0.1 秒的录音也直接忽略，不进入模型。"}}, {"@type": "Question", "name": "模型放在哪里，换模型会占内存吗？", "acceptedAnswer": {"@type": "Answer", "text": "模型缓存在项目内 voice/.cache，不落系统盘；切换模型时会等旧实例加载完成后 dispose 释放推理会话，避免旧模型一直占内存。"}}]}]}</script>
 </body>
 </html>

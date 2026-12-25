@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>MCP、Function Calling、Agent Skills 区别</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合正在给 AI Agent 接外部工具、想弄清协议与权限边界的开发者；不适合完全没写过接口的读者。</p>
 <p>很多人第一次同时看到 MCP、Function Calling、Agent Skills 这三个词，会以为它们是一回事：都能让模型“会用工具”。其实它们处在不同层次：一个是模型能力，一个是通信协议，一个是任务封装方式。分不清就容易在错误的位置投入工作，因此本文用一张表把边界划清。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>Function Calling 是模型侧能力，决定模型如何表达“我要调用哪个工具”。</li><li>MCP 是通信协议，规范客户端如何发现并调用外部工具与资源。</li><li>Agent Skills 是任务知识包，告诉 Agent 在什么场景按什么步骤做；三者可以叠加，不互相替代。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mcp-vs-function-calling_map.png" alt="MCP、Function Calling、Agent Skills 区别 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">三者到底是什么</a></li><li><a href="#sec-3">一张表看清区别</a></li><li><a href="#sec-4">怎么选：按你的卡点对号入座</a></li><li><a href="#sec-5">落地前检查清单</a></li></ol></nav>
 
@@ -137,6 +140,26 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>最小 Function Calling 工具声明</h3>
+<pre><code class="language-json">{
+  &#34;type&#34;: &#34;function&#34;,
+  &#34;function&#34;: {
+    &#34;name&#34;: &#34;get_weather&#34;,
+    &#34;description&#34;: &#34;查询指定城市的当前天气&#34;,
+    &#34;parameters&#34;: {
+      &#34;type&#34;: &#34;object&#34;,
+      &#34;properties&#34;: { &#34;city&#34;: { &#34;type&#34;: &#34;string&#34; } },
+      &#34;required&#34;: [&#34;city&#34;]
+    }
+  }
+}</code></pre>
+<p>工具声明里写清用途与参数结构，模型才知道何时发起调用、该填哪些字段。</p>
+
+</section>
 
 
 <section>

@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,8 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 13 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>AI 帮你改了三个文件，你只满意其中两块，想撤销第三块；或者改完一整天想全部回滚。星璃的检查点模块用写前基线和逐块撤销支持这两种后悔，同时严格避免覆盖用户后来的手改。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>AI 帮你改了三个文件，你只满意其中两块，想撤销第三块；或者改完一整天想全部回滚</li><li>文件第一次被 AI 写入前，检查点模块会读取原内容作为基线，并用 SHA-1 记下指纹</li><li>验证时运行 node --test tests/checkpoints.test.js；如果要复现整份回滚跳过文件的行为，先让 AI 改一个文件，再手动追加一行…</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-checkpoints_map.png" alt="AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 7 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先存底再写：基线、变更块与指纹</a></li><li><a href="#sec-2">逐块撤销的前提：文件此后没再被改过</a></li><li><a href="#sec-3">整份回滚：跳过被用户改过的文件</a></li><li><a href="#sec-4">按会话分账：后台任务不串进当前会话</a></li><li><a href="#sec-5">上限与持久化：内存不能无限涨，但重启也不想全忘</a></li><li><a href="#sec-6">三个容易踩的坑</a></li><li><a href="#sec-7">撤销为什么会失败：四个边界与验证入口</a></li></ol></nav>
 
@@ -140,10 +145,28 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<div class="codeblock">
+<h3>运行检查点相关边界测试</h3>
+<pre><code class="language-bash">node --test tests/checkpoints.test.js</code></pre>
+<p>改检查点逻辑后先跑这组测试，再验证持久化开关与重启恢复。</p>
+</div>
+
 
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/checkpoints.test.js tests/memory-undo.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

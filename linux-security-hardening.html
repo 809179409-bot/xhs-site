@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>新服务器上线前必做：Linux 安全加固 8 项检查清单</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合维护个人站点或小型服务器、关心上线流程与排障细节的开发者；不适合零基础纯概念读者。</p>
 <p>很多人第一次把项目部署到新服务器，装好环境、跑通服务就急着上线，SSH 默认端口、root 直接登录、防火墙全开、系统补丁没打——这些默认状态恰恰是风险最大的地方。本文给一份按顺序执行的加固清单，照着做，半小时内把攻击面降到合理水平。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>Linux 加固先做最小权限：禁用密码登录、限制 root、只开必要端口。</li><li>SSH 密钥与 sudo 权限要可回滚，改配置前保留一个已登录会话。</li><li>用防火墙、Fail2ban 和定期更新兜底，改完每项都实际验证一次。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/linux-security-hardening_map.png" alt="新服务器上线前必做：Linux 安全加固 8 项检查清单 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">SSH 加固：最容易出事的第一道门</a></li><li><a href="#sec-3">账号、权限与 sudo：把最小权限做到位</a></li><li><a href="#sec-4">防火墙与端口暴露：默认拒绝，按需放行</a></li><li><a href="#sec-5">补丁、日志与上线前自查表</a></li></ol></nav>
 
@@ -94,6 +97,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <ul><li>sshd_config 设置 PermitRootLogin no，改用普通用户配合 sudo 提权，而不是 root 直接登录。</li><li>设置 PasswordAuthentication no，只允许密钥登录；部署前确认公钥已写入 ~/.ssh/authorized_keys，文件权限 600、.ssh 目录 700。</li><li>修改默认端口只能减少扫描噪音，不能当作安全手段；真正起作用的是密钥登录加防火墙白名单。</li><li>用 AllowUsers 或 AllowGroups 明确白名单，只放行需要登录的账号，别默认放开全部系统用户。</li><li>关掉 X11Forwarding、PermitEmptyPasswords，设置 MaxAuthTries 3-5、LoginGraceTime 30，压缩暴力尝试窗口。</li><li>改完先执行 sshd -t 校验语法，再 reload；改之前不要退出当前会话，另开一个终端验证新连接能登录，确认无误后再关闭旧会话。</li><li>可选加 fail2ban 或调整 MaxStartups 缓解暴力尝试，但先把自己的常用 IP 加入白名单，避免给自己封禁。</li></ul>
 
+
+<div class="codeblock">
+<h3>SSH 关键配置与重载前语法检查</h3>
+<pre><code class="language-bash"># /etc/ssh/sshd_config（改前保留一个已登录会话）
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+# 先测语法再重载，避免把自己锁在门外
+sudo sshd -t &amp;&amp; sudo systemctl reload ssh</code></pre>
+<p>确认密钥能登录后再关密码；sshd -t 通过后 reload，不要直接断开重来。</p>
+</div>
 
 
 </section>
@@ -126,6 +140,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>核对实际监听端口与防火墙</h3>
+<pre><code class="language-bash">sudo ss -lntp
+sudo ufw status verbose
+sudo grep -E &#34;^(PermitRootLogin|PasswordAuthentication|PubkeyAuthentication)&#34; /etc/ssh/sshd_config</code></pre>
+<p>配置写完要核对生效值：监听端口、防火墙策略和 sshd 实际读取的配置。</p>
+
+</section>
 
 
 

@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,8 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 1 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>「星璃」是用 Electron 37 + Node 22 写的桌面本地 AI Agent（v0.1.0）。它有桌宠、聊天、控制台、助理中心四个常驻窗口，外加截图框选与屏幕教练两个临时浮层；难点在于窗口分工和渲染层权限边界。本文拆解多窗口职责、6 份 preload 白名单，以及 main.js 拆分模块后主进程仍承载 169 个唯一 IPC 通道的取舍。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>「星璃」是用 Electron 37 + Node 22 写的桌面本地 AI Agent（v0.1.0）</li><li>星璃是桌面二次元桌宠形态的本地 AI 助手，技术栈是 Electron 37 + Node 22，版本号 0.1.0</li><li>contextIsolation 开启，渲染层不直接接触 Node 环境</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-architecture_map.png" alt="桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">星璃的整体形态：四个常驻主窗口 + 两个临时浮层</a></li><li><a href="#sec-2">为什么拆成多个窗口，而不是一个窗口三栏</a></li><li><a href="#sec-3">IPC 边界：白名单桥接 vs 直接暴露 Node API</a></li><li><a href="#sec-4">从 5029 行到 5121 行：main.js 拆出哪些模块，169 个通道怎么分</a></li><li><a href="#sec-5">几个被架构反过来决定的设计</a></li><li><a href="#sec-6">架构失效时先查这四处，以及怎么验证</a></li></ol></nav>
 
@@ -178,6 +183,18 @@ consoleWin = new BrowserWindow({
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/ipc-catalog.test.js tests/ipc-consistency.test.js tests/preload-whitelist.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

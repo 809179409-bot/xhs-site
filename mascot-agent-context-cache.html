@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 4 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>上下文窗口和 token 账单是本地 Agent 绕不开的约束。我先后踩了两个坑：窗口一滑，缓存全废；工具结果一多，上下文就爆。本文把 compaction.js 的改动、工具结果的回取式压缩，以及 30 个有记录日的真实 token 数据摊开讲清楚。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>上下文窗口和 token 账单是本地 Agent 绕不开的约束</li><li>最早的实现很自然，历史消息用 slice(-N) 取最近 N 条</li><li>这件事的关键不是窗口大小调得对不对，而是窗口的起点会不会变</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-context-cache_map.png" alt="Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先踩的坑：滑动窗口让前缀缓存整段失效</a></li><li><a href="#sec-2">重写 compaction.js：按预算累计，整批前移</a></li><li><a href="#sec-3">工具结果太多：压缩成可回取的短桩</a></li><li><a href="#sec-4">30 个有记录日：82.47% 命中率</a></li><li><a href="#sec-5">配套：记忆、断点和落盘</a></li></ol></nav>
 
@@ -140,6 +145,18 @@ const MAX_TOOL_RESULT = 12000; // 单条工具结果回喂上限（字符）
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/compaction.test.js tests/toolbudget.test.js tests/toolcache.test.js tests/token_stats.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -169,6 +186,6 @@ const MAX_TOOL_RESULT = 12000; // 单条工具结果回喂上限（字符）
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘", "description": "拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-context-cache_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么整批前移比滑动窗口好？", "acceptedAnswer": {"@type": "Answer", "text": "滑动窗口的起点每轮都变，而前缀缓存从第 0 个 token 逐位比对，第一格一变后面全失效。整批前移让 cut 在对齐 8 的整数倍后连续 8 轮不动，这 8 轮里每轮只有新追加的一句未命中。"}}, {"@type": "Question", "name": "为什么 cut 要对齐到 8 的整数倍？", "acceptedAnswer": {"@type": "Answer", "text": "对齐是为了让前移的粒度成批出现，而不是每轮都挪一点。对齐之后 cut 在连续 8 轮里保持不变，前缀也就连续 8 轮稳定，缓存命中才有意义。"}}, {"@type": "Question", "name": "把旧工具结果压成短桩，不会丢信息吗？", "acceptedAnswer": {"@type": "Answer", "text": "短桩里留的是可回取的引用，不是直接丢弃。原来的内容还在，需要时再取回来，所以既不爆上下文也不丢关键信息。另外旧轮次的结果通常只是备查，当前轮的还不压缩。"}}, {"@type": "Question", "name": "82.47% 这个数字能直接套到别的项目吗？", "acceptedAnswer": {"@type": "Answer", "text": "不能。这组 30 个有记录日的数据来自我自己的使用习惯，会话长度和工具调用密度都带着个人特征。可以借鉴的是“让窗口起点稳定”这个思路，命中率本身不是通用结论。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘", "description": "拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-context-cache_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么整批前移比滑动窗口好？", "acceptedAnswer": {"@type": "Answer", "text": "滑动窗口的起点每轮都变，而前缀缓存从第 0 个 token 逐位比对，第一格一变后面全失效。整批前移让 cut 在对齐 8 的整数倍后连续 8 轮不动，这 8 轮里每轮只有新追加的一句未命中。"}}, {"@type": "Question", "name": "为什么 cut 要对齐到 8 的整数倍？", "acceptedAnswer": {"@type": "Answer", "text": "对齐是为了让前移的粒度成批出现，而不是每轮都挪一点。对齐之后 cut 在连续 8 轮里保持不变，前缀也就连续 8 轮稳定，缓存命中才有意义。"}}, {"@type": "Question", "name": "把旧工具结果压成短桩，不会丢信息吗？", "acceptedAnswer": {"@type": "Answer", "text": "短桩里留的是可回取的引用，不是直接丢弃。原来的内容还在，需要时再取回来，所以既不爆上下文也不丢关键信息。另外旧轮次的结果通常只是备查，当前轮的还不压缩。"}}, {"@type": "Question", "name": "82.47% 这个数字能直接套到别的项目吗？", "acceptedAnswer": {"@type": "Answer", "text": "不能。这组 30 个有记录日的数据来自我自己的使用习惯，会话长度和工具调用密度都带着个人特征。可以借鉴的是“让窗口起点稳定”这个思路，命中率本身不是通用结论。"}}]}]}</script>
 </body>
 </html>

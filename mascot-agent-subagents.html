@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 12 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>一句话拆成几件事并行去查，听起来能省很多时间。但并发是乘法：6 个子代理、每个 8 轮工具循环，成本和 token 都会成倍放大。这篇拆星璃子代理模块如何用三个硬上限和一套共享预算，把并行控制在可预期范围内。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>一句话拆成几件事并行去查，听起来能省很多时间</li><li>一次 fan-out 最多同时跑 3 个子代理</li><li>控制台的“项目助理”页把这条链路做成了入口：输入一句话，拆成 2 到 5 件互不依赖的任务，最多 3 条同时跑，每条各回一份带出处的结论</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-subagents_map.png" alt="子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">三个数字先钉死：3 并发、6 任务、8 轮</a></li><li><a href="#sec-2">次数上限不等于成本上限：四维共享预算</a></li><li><a href="#sec-3">60% 软阈值：降级串行而不是直接停</a></li><li><a href="#sec-4">角色与写模式：让不同子代理看不同角度</a></li><li><a href="#sec-5">输入归一与结论回传</a></li><li><a href="#sec-6">适用范围</a></li></ol></nav>
 
@@ -158,6 +163,18 @@ ratio() {
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/subagent.test.js tests/agents.test.js tests/planner.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -187,6 +204,6 @@ ratio() {
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值", "description": "Agent 子代理并发的工程约束：3 个并发、6 个任务、单任务 8 轮，以及 token、费用、墙钟、工具调用四维共享预算与 60% 降级串行。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-subagents_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么并发数偏偏是 3，而不是 10？", "acceptedAnswer": {"@type": "Answer", "text": "经验值是 3：再高会互相抢模型速率与本地资源，整体完成时间未必更短，反而更难控制成本。任务数上限 6、单任务 8 轮也是同理，目的是防止乘法放大。"}}, {"@type": "Question", "name": "预算用到 60% 会发生什么？", "acceptedAnswer": {"@type": "Answer", "text": "调度器停止并发派发新任务，剩余任务转为串行执行。这是降级而不是硬停，已经完成的结论仍会保留，剩余任务也有机会跑完。"}}, {"@type": "Question", "name": "子代理可以改文件吗？", "acceptedAnswer": {"@type": "Answer", "text": "可以，但要选对模式。propose 模式没有写工具，只能产出 diff 补丁由主代理应用；write 模式必须声明文件列表，在写租约保护下直接修改。"}}, {"@type": "Question", "name": "怎么知道一次并行任务花了多少？", "acceptedAnswer": {"@type": "Answer", "text": "每个子代理结束后会在结论末尾附消耗摘要，包含 token、估算费用、墙钟耗时与工具调用次数，与整批预算的限额对照显示。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "子代理不是越多越好：3 并发、6 任务与 60% 预算软阈值", "description": "Agent 子代理并发的工程约束：3 个并发、6 个任务、单任务 8 轮，以及 token、费用、墙钟、工具调用四维共享预算与 60% 降级串行。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-subagents_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么并发数偏偏是 3，而不是 10？", "acceptedAnswer": {"@type": "Answer", "text": "经验值是 3：再高会互相抢模型速率与本地资源，整体完成时间未必更短，反而更难控制成本。任务数上限 6、单任务 8 轮也是同理，目的是防止乘法放大。"}}, {"@type": "Question", "name": "预算用到 60% 会发生什么？", "acceptedAnswer": {"@type": "Answer", "text": "调度器停止并发派发新任务，剩余任务转为串行执行。这是降级而不是硬停，已经完成的结论仍会保留，剩余任务也有机会跑完。"}}, {"@type": "Question", "name": "子代理可以改文件吗？", "acceptedAnswer": {"@type": "Answer", "text": "可以，但要选对模式。propose 模式没有写工具，只能产出 diff 补丁由主代理应用；write 模式必须声明文件列表，在写租约保护下直接修改。"}}, {"@type": "Question", "name": "怎么知道一次并行任务花了多少？", "acceptedAnswer": {"@type": "Answer", "text": "每个子代理结束后会在结论末尾附消耗摘要，包含 token、估算费用、墙钟耗时与工具调用次数，与整批预算的限额对照显示。"}}]}]}</script>
 </body>
 </html>

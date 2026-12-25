@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,10 +70,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>小程序后端服务器怎么选？配置、域名、HTTPS 全流程避坑</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>写完前端才发现，小程序真正卡人的是后端：wx.request 只能请求已备案域名加 HTTPS，服务器买小了接口一慢用户立刻感知，买大了每月白花钱。这篇按“审核规则—变量估算—配置—备案—HTTPS—合法域名—上线检查—扩容”的顺序拆开讲，每一步给判断标准和可照着做的检查项。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>写完前端才发现，小程序真正卡人的是后端：wx.request 只能请求已备案域名加 HTTPS，服务器买小了接口一慢用户立刻感知，买大了每月白花钱</li><li>很多人把小程序后端理解成“买一台服务器、装个数据库”，真正卡住上线的却是微信的请求规则：wx.request 只能请求已完成 ICP 备案的域名，必须走 HTTPS…</li><li>先给结论：接口平均响应超过 1 秒、CPU 长期高位、磁盘频繁写满，或者数据库和接口抢内存导致互相拖慢，都是该升级或拆分的信号</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/miniprogram-backend-server_map.png" alt="小程序后端服务器怎么选？配置、域名、HTTPS 全流程避坑 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">小程序的硬门槛先于性能：先从审核规则倒推架构</a></li><li><a href="#sec-2">选型前先算清六个变量：接口、并发、数据、文件、运维、预算</a></li><li><a href="#sec-3">实例、带宽与系统盘：按场景给配置方向</a></li><li><a href="#sec-4">域名注册、实名与 ICP 备案：把等待时间写进排期</a></li><li><a href="#sec-5">HTTPS 证书：类型选择、证书链与自动续期</a></li><li><a href="#sec-6">小程序后台合法域名：类目、数量上限与修改限制</a></li><li><a href="#sec-7">上线前逐条核对：从解析到真机验证的检查清单</a></li><li><a href="#sec-8">什么时候该扩容：从单机到拆分的判断表</a></li></ol></nav>
 
@@ -138,6 +143,13 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>域名解析：A 记录指向服务器公网 IP，DNS 生效后再申请或部署证书。</li><li>备案状态：ICP 备案已通过，备案主体与域名实名主体一致。</li><li>证书链：站点证书和中间证书完整，TLS 1.2 及以上可用。</li><li>端口与跳转：443 可访问，80 端口 301 跳转到 443，安全组只放行必要端口。</li><li>接口连通：用 curl 或 Postman 请求一个真实接口，确认返回结构和状态码正常。</li><li>数据库安全：数据库只监听内网，不对外开放端口，已配置定期备份或快照。</li><li>合法域名：request、uploadFile、downloadFile、socket 等类目按需填写，域名不带端口和 IP。</li><li>业务域名：需要打开网页时单独配置，并放置校验文件。</li><li>真机验证：重新编译小程序，真机预览，覆盖 iOS 和安卓各一台，确认请求成功。</li></ul>
 
 
+<div class="codeblock">
+<h3>上线前核对 HTTPS 证书链与健康接口</h3>
+<pre><code class="language-bash">echo | openssl s_client -connect api.example.com:443 -servername api.example.com 2&gt;/dev/null | openssl x509 -noout -issuer -dates
+curl -I https://api.example.com/health</code></pre>
+<p>开发者工具能访问不代表真机通过，域名、证书与后台合法域名要逐项核对。</p>
+</div>
+
 
 </section>
 
@@ -151,6 +163,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>核对域名解析与接口 HTTPS 状态</h3>
+<pre><code class="language-bash">dig +short api.example.com
+curl -sI https://api.example.com/health
+curl -s -o /dev/null -w &#34;%{http_code} %{time_total}s\n&#34; https://api.example.com/health</code></pre>
+<p>开发者工具通过不代表真机通过，域名解析、证书链、状态码与耗时都要从公网确认。</p>
+
+</section>
 
 
 
@@ -178,6 +201,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 利益披露：文末链接含推广参数，通过链接购买不会增加你的费用，是否购买请按自身需求判断。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "小程序后端服务器怎么选？配置、域名、HTTPS 全流程避坑", "description": "从选型顺序讲清小程序后端的实例配置、带宽与系统盘、域名实名与 ICP 备案、HTTPS 证书链与自动续期、微信公众平台合法域名配置，并给出对比表、流程表和上线检查清单。价格与活动以官网为准。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/miniprogram-backend-server.html", "image": "https://809179409-bot.github.io/xhs-site/img/miniprogram-backend-server_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "小程序后端一定要用大陆服务器吗？", "acceptedAnswer": {"@type": "Answer", "text": "小程序要求服务器域名完成 ICP 备案，而备案需要大陆节点服务器和备案服务号，因此实际上基本只能选大陆节点。港澳台及海外服务器免备案，但这类域名无法通过小程序的合法域名校验，仅适合做内部测试或非小程序用途。"}}, {"@type": "Question", "name": "DV 证书够用吗？", "acceptedAnswer": {"@type": "Answer", "text": "够。小程序只校验域名、证书有效性和 TLS 版本，DV 证书即可满足。要注意 DV 证书有效期通常为 90 天，必须配置自动续期与自动重载，否则到期后所有接口会直接报错；同时要确认中间证书已配置，避免部分安卓机握手失败。"}}, {"@type": "Question", "name": "一台服务器同时放接口和数据库行不行？", "acceptedAnswer": {"@type": "Answer", "text": "日活不高时完全可以，也更便于控制成本。前提是内存留足余量、数据库只监听内网、开启磁盘快照并做好定期导出。一旦出现数据库和接口互相抢内存，或数据量增长明显，就应把数据库迁到云数据库，再考虑扩容或拆分。"}}, {"@type": "Question", "name": "小程序提示“不在合法域名列表”怎么排查？", "acceptedAnswer": {"@type": "Answer", "text": "按顺序检查：域名是否已备案、是否已用 HTTPS 且端口为 443、证书链是否完整、是否已在微信公众平台对应类目里配置、是否填的是域名而非 IP、配置后是否重新编译并真机预览。多数情况是证书链不完整或域名漏配。"}}, {"@type": "Question", "name": "备案期间能不能先用海外服务器开发？", "acceptedAnswer": {"@type": "Answer", "text": "可以用于本地联调或内部测试，但测试域名无法通过小程序的合法域名校验，真机提审前仍需换成大陆节点且已完成备案的域名。建议把备案排期前置，避免开发完成后卡在域名和证书上。"}}, {"@type": "Question", "name": "带宽选固定还是按量？", "acceptedAnswer": {"@type": "Answer", "text": "流量稳定、可预估时固定带宽便于控制成本；接口有明显突发高峰或文件请求较多时，按量带宽或带宽峰值计费更不容易被小带宽拖慢。无论选哪种，都建议配合监控和限流，确认带宽打满时能及时发现。"}}, {"@type": "Question", "name": "系统盘 40G 够不够？", "acceptedAnswer": {"@type": "Answer", "text": "个人项目把代码、日志和依赖装在系统盘，40G 起通常够用；但如果用户上传文件、日志不轮转或数据库同机增长，很快会写满。建议上传文件一律放对象存储，日志做轮转，数据库定期备份，并用磁盘告警提前发现容量问题。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "小程序后端服务器怎么选？配置、域名、HTTPS 全流程避坑", "description": "从选型顺序讲清小程序后端的实例配置、带宽与系统盘、域名实名与 ICP 备案、HTTPS 证书链与自动续期、微信公众平台合法域名配置，并给出对比表、流程表和上线检查清单。价格与活动以官网为准。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/miniprogram-backend-server.html", "image": "https://809179409-bot.github.io/xhs-site/img/miniprogram-backend-server_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "小程序后端一定要用大陆服务器吗？", "acceptedAnswer": {"@type": "Answer", "text": "小程序要求服务器域名完成 ICP 备案，而备案需要大陆节点服务器和备案服务号，因此实际上基本只能选大陆节点。港澳台及海外服务器免备案，但这类域名无法通过小程序的合法域名校验，仅适合做内部测试或非小程序用途。"}}, {"@type": "Question", "name": "DV 证书够用吗？", "acceptedAnswer": {"@type": "Answer", "text": "够。小程序只校验域名、证书有效性和 TLS 版本，DV 证书即可满足。要注意 DV 证书有效期通常为 90 天，必须配置自动续期与自动重载，否则到期后所有接口会直接报错；同时要确认中间证书已配置，避免部分安卓机握手失败。"}}, {"@type": "Question", "name": "一台服务器同时放接口和数据库行不行？", "acceptedAnswer": {"@type": "Answer", "text": "日活不高时完全可以，也更便于控制成本。前提是内存留足余量、数据库只监听内网、开启磁盘快照并做好定期导出。一旦出现数据库和接口互相抢内存，或数据量增长明显，就应把数据库迁到云数据库，再考虑扩容或拆分。"}}, {"@type": "Question", "name": "小程序提示“不在合法域名列表”怎么排查？", "acceptedAnswer": {"@type": "Answer", "text": "按顺序检查：域名是否已备案、是否已用 HTTPS 且端口为 443、证书链是否完整、是否已在微信公众平台对应类目里配置、是否填的是域名而非 IP、配置后是否重新编译并真机预览。多数情况是证书链不完整或域名漏配。"}}, {"@type": "Question", "name": "备案期间能不能先用海外服务器开发？", "acceptedAnswer": {"@type": "Answer", "text": "可以用于本地联调或内部测试，但测试域名无法通过小程序的合法域名校验，真机提审前仍需换成大陆节点且已完成备案的域名。建议把备案排期前置，避免开发完成后卡在域名和证书上。"}}, {"@type": "Question", "name": "带宽选固定还是按量？", "acceptedAnswer": {"@type": "Answer", "text": "流量稳定、可预估时固定带宽便于控制成本；接口有明显突发高峰或文件请求较多时，按量带宽或带宽峰值计费更不容易被小带宽拖慢。无论选哪种，都建议配合监控和限流，确认带宽打满时能及时发现。"}}, {"@type": "Question", "name": "系统盘 40G 够不够？", "acceptedAnswer": {"@type": "Answer", "text": "个人项目把代码、日志和依赖装在系统盘，40G 起通常够用；但如果用户上传文件、日志不轮转或数据库同机增长，很快会写满。建议上传文件一律放对象存储，日志做轮转，数据库定期备份，并用磁盘告警提前发现容量问题。"}}]}]}</script>
 </body>
 </html>

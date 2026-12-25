@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合维护个人站点或小型服务器、关心上线流程与排障细节的开发者；不适合零基础纯概念读者。</p>
 <p>服务器访问变慢、磁盘突然写满、CPU 一直跑满——这三种情况占了个人项目故障的大半。下面这份清单按“先看整体负载、再抓具体进程、最后查文件和磁盘”的顺序排好，每条命令后面写着该看哪个数字、什么算异常，照着执行一遍就能把范围缩小到一两个进程或几个文件。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>排障先看“资源—进程—端口—日志”四层，不要上来就重启服务。</li><li>df、free、top、ss、systemctl、journalctl 按顺序缩小范围，先留证据再操作。</li><li>重启只能暂时恢复，找到日志里的第一次报错或配置变更才算定位。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/linux-server-troubleshoot_map.png" alt="服务器变慢、磁盘满、CPU高？Linux 排查命令清单一次记住 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论：三条命令就能缩小范围</a></li><li><a href="#sec-2">第一步：用负载和垂直指标判断瓶颈类型</a></li><li><a href="#sec-3">症状对照表：什么现象先跑哪条命令</a></li><li><a href="#sec-4">可照着执行的十分钟排查流程</a></li><li><a href="#sec-5">最容易误判的五个坑</a></li></ol></nav>
 
@@ -94,6 +97,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <p>负载（load average）要除以 CPU 核数来看。四个核的机器上 load 长期高于核数，说明任务已经在排队；高出核数一倍以上，基本可以判定资源饱和。判断是 CPU 的问题还是 IO 的问题，靠下面几组指标。</p>
 <ul><li>uptime 或 cat /proc/loadavg：看 1、5、15 分钟三个值。三个值一起走高说明负载持续，只有 1 分钟高多半是瞬时尖峰。</li><li>vmstat 1 5：重点看 r 列和 wa 列。r（运行队列）长期大于核数说明 CPU 排队；wa（IO 等待）占比超过 20%~30% 说明瓶颈在磁盘。</li><li>top 头部 %Cpu(s)：us 高是业务代码在算，sy 高是系统调用或上下文切换过多，wa 高是在等磁盘，si/hi 高要查中断与硬件。</li><li>cat /proc/pressure/cpu、/proc/pressure/io、/proc/pressure/memory：内核 4.20+ 提供的 PSI 指标，比 load 更直接地反映“有多少任务在等资源”。</li><li>free -h：只看 available 这一列，buff/cache 高是正常的页缓存。available 接近 0 且 swap 持续增长，才是真正吃紧。</li><li>dmesg -T | grep -i -E &#39;oom|killed process&#39;：确认是否有进程被内存杀过，这是“服务莫名退出”最常见的根因。</li></ul>
 
+
+<div class="codeblock">
+<h3>按资源、磁盘、端口、服务、日志顺序采集现场</h3>
+<pre><code class="language-bash">uptime
+free -m
+df -h
+ss -lntp
+systemctl --failed
+journalctl -p err -n 50 --no-pager</code></pre>
+<p>先留现场再决定是否重启；重启只能恢复服务，不能替代定位原因。</p>
+</div>
 
 
 </section>
@@ -126,6 +140,18 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>恢复服务后的验证顺序</h3>
+<pre><code class="language-bash">sudo systemctl status app --no-pager
+sudo systemctl restart app
+curl -I --max-time 5 http://127.0.0.1:3000/
+journalctl -u app -n 50 --no-pager</code></pre>
+<p>重启后先看服务状态，再验证本机端口与接口，最后看日志确认没有新的报错。</p>
+
+</section>
 
 
 

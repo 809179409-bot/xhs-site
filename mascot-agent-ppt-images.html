@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 27 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>给自动生成的 PPT 配图，最容易翻车的不是画得丑，而是一份十页的稿子里每张图风格都不一样、生成卡住十几分钟、或者把 PNG 存成 .jpg 导致文件里嵌错类型。星璃的配图模块用几条硬规则把这些风险压住。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>自动配图先检索图库，失败时才走文生图，并加风格锁避免整份 PPT 风格跳变。</li><li>给图片下载设置总时限与限流，避免某一张图拖住整份生成。</li><li>拿到的二进制按文件头识别真实格式，不信任扩展名，图片缓存复用。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-ppt-images_map.png" alt="PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">配图遵循三条原则：失败不拖垮整份 PPT</a></li><li><a href="#sec-2">风格锁：同一份 PPT 的图必须像同一个人做的</a></li><li><a href="#sec-3">预算控制：最多 3 张、最多试 5 次、总时限 90 秒</a></li><li><a href="#sec-4">缓存：同一提示词不重复花钱</a></li><li><a href="#sec-5">下载容错与格式识别</a></li><li><a href="#sec-6">限制与说明</a></li></ol></nav>
 
@@ -88,6 +91,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-ppt-slide2.png" alt="本地 PPT 管线实际导出的示例幻灯片（要点页），配图管线产出的图片就落在这种版式里" loading="lazy"><figcaption>本地 PPT 管线实际导出的示例幻灯片（要点页），配图管线产出的图片就落在这种版式里</figcaption></figure>
 
 </section>
 
@@ -151,6 +156,18 @@ const MAX_BYTES = 12 * 1024 * 1024;</code></pre>
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/ppt.test.js tests/vision.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

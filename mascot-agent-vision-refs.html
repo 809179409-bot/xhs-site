@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 21 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>屏幕上的报错，复制文字往往找不到重点，截一张图最直接；对话里想直接点名某个文件、网页或历史消息，也不好每次靠描述。星璃用框选截图加视觉模型解决前者，用 9 种 # 引用语法解决后者。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>屏幕上的报错，复制文字往往找不到重点，截一张图最直接；对话里想直接点名某个文件、网页或历史消息，也不好每次靠描述</li><li>默认全局快捷键里，框选识别是 Alt+S，剪贴板问答是 Alt+Q，语音输入是 Alt+W，都可以在设置页查看和改键</li><li>截图保留是缓存式策略：只留最近 100 张、最多 7 天，旧图被清理后历史消息里的缩略图会失效</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-vision-refs_map.png" alt="桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 7 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">从快捷键到气泡：框选后的一次完整链路</a></li><li><a href="#sec-2">选区交互升级：8 向手柄、键盘微调与整屏模式</a></li><li><a href="#sec-3">截图存文件，不把 base64 塞进会话</a></li><li><a href="#sec-4">一次模型调用：60 字结论加详细解读</a></li><li><a href="#sec-5">九种 # 引用：在消息里直接点名</a></li><li><a href="#sec-6">路径提取：别把版本号当成文件</a></li><li><a href="#sec-7">限制与安全边界</a></li></ol></nav>
 
@@ -84,7 +89,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h2>从快捷键到气泡：框选后的一次完整链路</h2>
 <p>默认全局快捷键里，框选识别是 Alt+S，剪贴板问答是 Alt+Q，语音输入是 Alt+W，都可以在设置页查看和改键。按下框选识别后，主进程截取屏幕并让用户拖一个矩形，裁剪结果交给视觉模型，结论显示在桌宠气泡里，详细解读写进当前会话。</p><p>设置页同时能看到审批模式档位：手动审批、自动审批（项目内）、不审批（本次）、不审批（永久），与托盘右键菜单是同一份配置。</p>
 
-
+<table><thead><tr><th>阶段</th><th>产物</th><th>关键约束</th></tr></thead><tbody><tr><td>框选截图</td><td>PNG 文件与相对路径</td><td>不把 base64 塞进会话</td></tr><tr><td>文件落盘</td><td>captures 目录</td><td>原子写入，按保留策略清理</td></tr><tr><td>模型分析</td><td>60 字摘要 + 最多 1200 字详情</td><td>一次模型调用完成</td></tr><tr><td>消息引用</td><td>九种 # 引用</td><td>按类型解析、去重后进入上下文</td></tr></tbody></table>
 
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-settings.png" alt="控制台设置页：剪贴板问答 Alt+Q、框选识别 Alt+S、语音输入 Alt+W 的全局快捷键与审批模式" loading="lazy"><figcaption>控制台设置页：剪贴板问答 Alt+Q、框选识别 Alt+S、语音输入 Alt+W 的全局快捷键与审批模式</figcaption></figure>
@@ -189,6 +194,18 @@ function parseRefs(text) {
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/captures.test.js tests/vision.test.js tests/context.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -218,6 +235,6 @@ function parseRefs(text) {
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用", "description": "桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-vision-refs_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么截图不直接以 base64 存进会话？", "acceptedAnswer": {"@type": "Answer", "text": "一张 4K 裁剪图的 base64 可能有几百 KB，会把 sessions.json 撑得很大。现在只存相对路径，图片文件单独放在 captures 目录，打开会话时转 file:// 地址渲染。"}}, {"@type": "Question", "name": "视觉模型回答格式不对会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "解析函数会按第一个空行拆分；没有空行就取第一行当结论，剩余当详情；结论最多 60 字、详情最多 1200 字，超长截断并加省略号，不会抛错或返回空详情。"}}, {"@type": "Question", "name": "# 引用支持哪些类型？", "acceptedAnswer": {"@type": "Answer", "text": "共九种：File、Folder、Doc、Codebase、Web、Chat、Msg、Rule、Skill。类型与值之间用冒号、点或中文冒号都行，大小写不敏感，重复引用只处理一次。"}}, {"@type": "Question", "name": "旧截图会被清理吗？", "acceptedAnswer": {"@type": "Answer", "text": "会。captures 目录只保留最近 100 张，并同时清理超过 7 天的文件；清理后历史会话里的缩略图可能无法显示，但会话文本不受影响。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 Agent 怎么看屏幕、怎么被“点名”：截图摘要与 9 种 # 引用", "description": "桌面 Agent 的看图与引用机制：框选截图存档为相对路径 PNG、一次视觉调用输出 60 字结论和详细解读，以及 9 种 # 上下文引用的解析与去重。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-vision-refs.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-vision-refs_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么截图不直接以 base64 存进会话？", "acceptedAnswer": {"@type": "Answer", "text": "一张 4K 裁剪图的 base64 可能有几百 KB，会把 sessions.json 撑得很大。现在只存相对路径，图片文件单独放在 captures 目录，打开会话时转 file:// 地址渲染。"}}, {"@type": "Question", "name": "视觉模型回答格式不对会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "解析函数会按第一个空行拆分；没有空行就取第一行当结论，剩余当详情；结论最多 60 字、详情最多 1200 字，超长截断并加省略号，不会抛错或返回空详情。"}}, {"@type": "Question", "name": "# 引用支持哪些类型？", "acceptedAnswer": {"@type": "Answer", "text": "共九种：File、Folder、Doc、Codebase、Web、Chat、Msg、Rule、Skill。类型与值之间用冒号、点或中文冒号都行，大小写不敏感，重复引用只处理一次。"}}, {"@type": "Question", "name": "旧截图会被清理吗？", "acceptedAnswer": {"@type": "Answer", "text": "会。captures 目录只保留最近 100 张，并同时清理超过 7 天的文件；清理后历史会话里的缩略图可能无法显示，但会话文本不受影响。"}}]}]}</script>
 </body>
 </html>

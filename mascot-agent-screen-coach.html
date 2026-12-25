@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 28 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>让 AI 直接替你点鼠标风险太高，但让它看着屏幕告诉你“下一步点哪里”实用得多。星璃的屏幕教练只做三件事：框选一块屏幕、让视觉模型拆成 1~5 步、用标注层把目标圈出来。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>屏幕教练只做引导：框选区域后由视觉模型拆成 1~5 步，不自动点击或输入。</li><li>模型输出 JSON 步骤和 0~1000 归一化坐标，解析失败退化成编号文字步骤。</li><li>标注层按当前步骤画圈，其余步骤用编号点提示，追问复用同一张截图。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-screen-coach_map.png" alt="屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">屏幕教练不是远程代操作</a></li><li><a href="#sec-2">从框选到 1~5 步：主进程只做三件事</a></li><li><a href="#sec-3">提示词与 JSON 契约：先要结构，再要坐标</a></li><li><a href="#sec-4">解析器兜底：模型不听话时退到编号列表</a></li><li><a href="#sec-5">标注层怎么画：当前圈脉冲，其余步骤用编号点</a></li><li><a href="#sec-6">安全边界与已知限制</a></li></ol></nav>
 
@@ -159,6 +162,18 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/coach.test.js tests/vision.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>journald 与 logrotate：服务器日志管理实用清单</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合维护个人站点或小型服务器、关心上线流程与排障细节的开发者；不适合零基础纯概念读者。</p>
 <p>服务器磁盘被日志撑满、journalctl 翻不到昨天的记录、日志文件涨到几个 G 却没人轮转，这些都是默认配置留下的坑。下面按 journald 和 logrotate 两条线，把配置项、判断标准和检查清单一次讲清，照着改就行。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>journald 管系统服务日志的采集与查询，logrotate 管文件日志的切割和清理。</li><li>先确认保留天数、磁盘上限和轮转触发方式，避免日志把磁盘写满。</li><li>用 journalctl 与 logrotate -d 验证规则，不要等上线后才发现没有生效。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/log-management-basics_map.png" alt="journald 与 logrotate：服务器日志管理实用清单 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">journald 和 logrotate 到底谁管什么</a></li><li><a href="#sec-3">journald：先确认这四件事</a></li><li><a href="#sec-4">logrotate：轮转策略与常见坑</a></li><li><a href="#sec-5">上线前照着走一遍的检查清单</a></li></ol></nav>
 
@@ -146,6 +149,17 @@ logrotate -d /etc/logrotate.d/app</code></pre>
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>日志占用与轮转状态核对</h3>
+<pre><code class="language-bash">journalctl --disk-usage
+du -sh /var/log/* 2&gt;/dev/null | sort -h | tail -10
+sudo logrotate -d /etc/logrotate.d/app | tail -30</code></pre>
+<p>看三类信息：journald 占用、目录里谁在长、演练输出里实际会轮转哪些文件。</p>
+
+</section>
 
 
 

@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 24 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>一个桌宠动作从 AI 生成的视频变成能流畅播放的网页素材，要经过抽帧、抠图、统一对齐、裁紧打包、再编码成带透明通道的 WebM。星璃的 anim_build.py 有 810 行，这篇挑出决定画面稳定性的几组关键参数。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>一个桌宠动作从 AI 生成的视频变成能流畅播放的网页素材，要经过抽帧、抠图、统一对齐、裁紧打包、再编码成带透明通道的 WebM</li><li>所有动作统一在 960×960 的母版画布上处理：人物总高 TARGET_H=880 像素，鞋底固定在 FEET_Y=931 行，头顶固定在 HEAD_Y=51 行</li><li>依赖 ffmpeg 与 Python 图像处理环境，不能在纯前端完成</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-anim-webm_map.png" alt="桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">960 母版画布与固定打包框</a></li><li><a href="#sec-2">循环动作的接缝与轻微抖动</a></li><li><a href="#sec-3">打包：只裁紧不缩放与 256 色量化</a></li><li><a href="#sec-4">清掉脚底烤进画面的阴影</a></li><li><a href="#sec-5">编码：带透明通道的 VP9 与 32 CRF</a></li><li><a href="#sec-6">清单合并与增量编译</a></li><li><a href="#sec-7">第五批感知动作：143 帧反应与 265 帧持续循环</a></li><li><a href="#sec-8">这套管线的限制</a></li></ol></nav>
 
@@ -84,7 +89,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h2>960 母版画布与固定打包框</h2>
 <p>所有动作统一在 960×960 的母版画布上处理：人物总高 TARGET_H=880 像素，鞋底固定在 FEET_Y=931 行，头顶固定在 HEAD_Y=51 行。打包框以脚底中心为轴，半宽 PACK_HW=264，头顶留白 PAD_TOP=36 比脚底留白 PAD=16 更宽，因为摸头、抬手这类动作最高帧的头顶会比基准线高出约 18 像素。</p><p>同一套固定框负责所有动作，人物在切换动作时不会突然跳位置。打包后如果内容超出框会被切掉，脚本会用 warn_overflow 报出来，提醒调整 PACK_HW 或留白，而不是默默裁掉。</p>
 
-
+<table><thead><tr><th>参数</th><th>当前值</th><th>作用</th></tr></thead><tbody><tr><td>画布尺寸</td><td>960 × 960</td><td>所有动作共用的母版画布</td></tr><tr><td>TARGET_H</td><td>880</td><td>人物统一缩放到的高度</td></tr><tr><td>FEET_Y / HEAD_Y</td><td>931 / 51</td><td>脚底与头顶对齐线，保证站位稳定</td></tr><tr><td>PAD / PAD_TOP</td><td>16 / 36</td><td>四周与顶部预留空间，给特效留余量</td></tr><tr><td>PACK_HW</td><td>264</td><td>打包框半宽，裁紧但不缩放</td></tr><tr><td>显示尺寸</td><td>529 × 933（DISPLAY_H=0）</td><td>不缩放显示，避免透明边缘抖动</td></tr></tbody></table>
 
 <div class="codeblock">
 <h3>母版与打包框常量（tooling/anim_build.py）</h3>
@@ -173,6 +178,8 @@ if (missing.length) throw new Error(`${g.action} 缺帧 ${missing.slice(0, 8).jo
 
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-tour-pet.png" alt="加载新动作后的桌宠实机画面（隔离演示环境）" loading="lazy"><figcaption>加载新动作后的桌宠实机画面（隔离演示环境）</figcaption></figure>
+
 </section>
 
 <section id="sec-8">
@@ -185,6 +192,18 @@ if (missing.length) throw new Error(`${g.action} 缺帧 ${missing.slice(0, 8).jo
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>动作/抠图参数改动后的检查要点</h3>
+<pre><code class="language-bash"># 抽帧与编码前先检查素材与帧数
+node tooling/encode_webm.js --help
+# 改完参数后重新生成并核对 manifest 动作数量
+node -e &#34;const m=require(&#39;./app/assets/webm/manifest.json&#39;); console.log(Object.keys(m.actions||m).length)&#34;</code></pre>
+<p>动作管线依赖 ffmpeg 与 Python 图像环境；参数一次只改一项，重新编码后核对动作清单与循环接缝。</p>
+
+</section>
 
 
 
@@ -215,6 +234,6 @@ if (missing.length) throw new Error(`${g.action} 缺帧 ${missing.slice(0, 8).jo
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32", "description": "桌宠动作素材生产管线：960 母版画布、固定打包框对齐、循环动作接缝处理、脚底阴影清理，以及 VP9 带透明通道 WebM 的编码参数与缺帧校验。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-anim-webm_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么透明视频要选 VP9 WebM，而不是 GIF？", "acceptedAnswer": {"@type": "Answer", "text": "GIF 只有 1 位透明，边缘会锯齿明显且体积大；VP9 WebM 支持 8 位 alpha，配合 yuva420p 能保留立绘半透明边缘与渐隐效果，适合桌面桌宠的透明窗口。"}}, {"@type": "Question", "name": "人物在不同动作之间会跳位置吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。所有动作都在 960 母版上按固定鞋底行与头顶行对齐，再用同一个打包框裁切，切换动作时人物位置保持一致，超出打包框的内容会被 warn_overflow 报出。"}}, {"@type": "Question", "name": "为什么编码前要检查缺帧？", "acceptedAnswer": {"@type": "Answer", "text": "ffmpeg 遇到帧号不连续会静默截断序列，导致动作后半段消失或循环速度异常。脚本提前检查 1 到 N 是否连续，缺帧直接报错，不产出半截 WebM。"}}, {"@type": "Question", "name": "只重做一个动作会清空其他动作吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。使用 --only 时新结果会与目录里已有的 manifest.json 合并，并在生成 manifest.js 时保留其他动作名，已有 .webm 也会被计入清单。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32", "description": "桌宠动作素材生产管线：960 母版画布、固定打包框对齐、循环动作接缝处理、脚底阴影清理，以及 VP9 带透明通道 WebM 的编码参数与缺帧校验。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-anim-webm_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么透明视频要选 VP9 WebM，而不是 GIF？", "acceptedAnswer": {"@type": "Answer", "text": "GIF 只有 1 位透明，边缘会锯齿明显且体积大；VP9 WebM 支持 8 位 alpha，配合 yuva420p 能保留立绘半透明边缘与渐隐效果，适合桌面桌宠的透明窗口。"}}, {"@type": "Question", "name": "人物在不同动作之间会跳位置吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。所有动作都在 960 母版上按固定鞋底行与头顶行对齐，再用同一个打包框裁切，切换动作时人物位置保持一致，超出打包框的内容会被 warn_overflow 报出。"}}, {"@type": "Question", "name": "为什么编码前要检查缺帧？", "acceptedAnswer": {"@type": "Answer", "text": "ffmpeg 遇到帧号不连续会静默截断序列，导致动作后半段消失或循环速度异常。脚本提前检查 1 到 N 是否连续，缺帧直接报错，不产出半截 WebM。"}}, {"@type": "Question", "name": "只重做一个动作会清空其他动作吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。使用 --only 时新结果会与目录里已有的 manifest.json 合并，并在生成 manifest.js 时保留其他动作名，已有 .webm 也会被计入清单。"}}]}]}</script>
 </body>
 </html>

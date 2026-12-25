@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,10 +70,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>云服务器系统盘买40G还是100G？够不够用一次算清</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>系统盘是云服务器选型里较容易被随手确定的一项：默认 40G 看着够用，但装完 Docker、拉几个镜像、日志跑几天就可能提示磁盘不足；直接选 100G 又担心多花费用，而且日后想缩回小容量基本做不到。下面不谈手感，只算容量账：把系统盘里的占用拆成基线、增长量和安全余量三部分，再用三组典型场景验证，最后给出挂数据盘的触发信号、清理清单和下单前核查项，照着逐条判断即可。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>系统盘是云服务器选型里较容易被随手确定的一项：默认 40G 看着够用，但装完 Docker、拉几个镜像、日志跑几天就可能提示磁盘不足；直接选 100G 又担心多花费用…</li><li>判断系统盘够不够，很多人靠开机后看一眼 df -h，看到还剩二十几个 G 就放心了</li><li>定位占用：du -xh --max-depth=1 / 从根目录逐层向下看，辅助工具可用 ncdu 交互式浏览</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/server-disk-size_map.png" alt="云服务器系统盘买40G还是100G？够不够用一次算清 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">把「够不够」拆成三个可以量出来的数</a></li><li><a href="#sec-2">40G 与 100G 的六个差别逐项对账</a></li><li><a href="#sec-3">三组场景算例：从个人博客到单机数据库</a></li><li><a href="#sec-4">起点买大了，后面为什么反而不灵活</a></li><li><a href="#sec-5">把 40G 用在刀刃上：目录分工与清理清单</a></li><li><a href="#sec-6">出现这些信号，就该挂数据盘了</a></li><li><a href="#sec-7">下单前与上线后的核查表</a></li><li><a href="#sec-8">已经收到磁盘告警时，处理顺序比命令更重要</a></li></ol></nav>
 
@@ -138,6 +143,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <table><thead><tr><th>核查项</th><th>怎么确认</th><th>通过标准</th></tr></thead><tbody><tr><td>系统盘是否支持在线扩容</td><td>查云盘文档与实例规格说明</td><td>明确是否需重启、容量上限是多少</td></tr><tr><td>快照是否计费、是否有额度</td><td>控制台快照页与计费说明</td><td>知道一次全盘快照的大致量级</td></tr><tr><td>数据盘挂载能否持久</td><td>写入 /etc/fstab 后执行 mount -a 并重启验证</td><td>重启后挂载点仍然存在</td></tr><tr><td>日志轮转是否生效</td><td>logrotate -d 干跑一次配置</td><td>无语法错误，保留份数与体积上限明确</td></tr><tr><td>容器日志上限是否生效</td><td>docker inspect 查看 HostConfig.LogConfig</td><td>max-size 与 max-file 已写入</td></tr><tr><td>磁盘告警是否配置</td><td>在监控页面设置使用率阈值</td><td>阈值建议 80%，且有可用的通知渠道</td></tr><tr><td>扩容后是否扩了文件系统</td><td>依次执行 growpart 与 resize2fs、xfs_growfs</td><td>df -h 显示的新容量与购买容量一致</td></tr><tr><td>目录分工是否落地</td><td>检查上传文件、数据库、备份包的实际路径</td><td>全部指向数据盘而非系统盘</td></tr></tbody></table>
 
+<div class="codeblock">
+<h3>定位真正占空间的目录与大文件</h3>
+<pre><code class="language-bash">df -h
+du -xh --max-depth=1 / 2&gt;/dev/null | sort -h | tail -10
+find /var/log -type f -size +100M -exec ls -lh {} \;</code></pre>
+<p>先看大文件和大目录，再判断是日志、镜像还是数据；盲目删文件容易误伤。</p>
+</div>
+
 
 </section>
 
@@ -151,6 +164,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>排查大文件与已删除仍占用空间的文件</h3>
+<pre><code class="language-bash">sudo find / -xdev -type f -size +500M -exec ls -lh {} \; 2&gt;/dev/null
+sudo lsof +L1 | grep -i deleted | head -10</code></pre>
+<p>磁盘告警时除了找大文件，还要检查已删除但进程仍打开的句柄，否则删了也不会释放空间。</p>
+
+</section>
 
 
 
@@ -178,6 +201,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 利益披露：文末链接含推广参数，通过链接购买不会增加你的费用，是否购买请按自身需求判断。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器系统盘买40G还是100G？够不够用一次算清", "description": "系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文用容量估算公式、三组场景算例、对比表与清理清单，给个人开发者一套能照着判断的标准，含扩容注意事项，价格与规则以官网文档为准。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/server-disk-size.html", "image": "https://809179409-bot.github.io/xhs-site/img/server-disk-size_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "系统盘 40G 以后能扩到 100G 吗？", "acceptedAnswer": {"@type": "Answer", "text": "多数云厂商支持在线扩容系统盘，但一般只能扩不能缩。扩容之后还需要在实例内扩展分区和文件系统（growpart 配合 resize2fs 或 xfs_growfs），新空间才真正可用。是否支持、是否需要重启、容量上限多少，以官网文档为准。"}}, {"@type": "Question", "name": "系统盘和数据盘性能有区别吗？", "acceptedAnswer": {"@type": "Answer", "text": "同一种云盘类型下，性能规格通常一致，差别在用途和管理方式：数据盘可以独立挂载、卸载、单独做快照和单独计费，系统盘跟随实例生命周期。部分厂商对系统盘可选的云盘类型或容量有额外限制，选型时以官网说明为准。"}}, {"@type": "Question", "name": "买了 100G 系统盘是不是就不用数据盘了？", "acceptedAnswer": {"@type": "Answer", "text": "单机小项目可以这样用，代价是数据与系统绑死：重装系统、实例异常或误操作时会一起受影响，而且日后的备份只能整盘做。只要盘上的数据有你不想重来的内容，就建议系统盘放环境、数据盘放数据，两者的生命周期分开管理。"}}, {"@type": "Question", "name": "装 Docker 的话 40G 够吗？", "acceptedAnswer": {"@type": "Answer", "text": "取决于镜像数量和构建频率。只跑两三个官方镜像、并且限制了容器日志大小，40G 通常够用；如果频繁构建、保留多版本镜像、日志不设上限，很快就会占满。这种情况更适合加数据盘，并把 Docker 数据目录迁到数据盘上，迁移前先停服务并做好校验。"}}, {"@type": "Question", "name": "系统盘写满后，为什么连 SSH 都登不上去？", "acceptedAnswer": {"@type": "Answer", "text": "登录过程本身要在磁盘上写会话信息、临时文件和日志，写不进去时连接会中断或直接失败，表现为密码正确却进不去。此时通常需要通过控制台或其他应急通道进入，先删除可再生的缓存、旧日志或已停用镜像，腾出空间后再做正式扩容。"}}, {"@type": "Question", "name": "快照会占用系统盘空间吗？", "acceptedAnswer": {"@type": "Answer", "text": "快照存放在独立的存储中，不占系统盘容量，但按快照容量另行计费。因此做备份计划时要单独估算这部分开支，同时也要注意快照只是回退手段，它不会替你解决日志无限增长的根因。具体计费规则和可用额度以官网文档为准。"}}, {"@type": "Question", "name": "40G 系统盘能装 Windows Server 吗？", "acceptedAnswer": {"@type": "Answer", "text": "不建议。Windows Server 的系统文件、更新缓存和页面文件加起来体量明显大于主流 Linux 发行版，40G 很容易在几次系统更新后就见底。如果确实要用 Windows，起点容量应显著抬高，并优先把业务数据放在独立数据盘上。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器系统盘买40G还是100G？够不够用一次算清", "description": "系统盘 40G 够不够、要不要直接上 100G、什么时候该挂数据盘，本文用容量估算公式、三组场景算例、对比表与清理清单，给个人开发者一套能照着判断的标准，含扩容注意事项，价格与规则以官网文档为准。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/server-disk-size.html", "image": "https://809179409-bot.github.io/xhs-site/img/server-disk-size_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "系统盘 40G 以后能扩到 100G 吗？", "acceptedAnswer": {"@type": "Answer", "text": "多数云厂商支持在线扩容系统盘，但一般只能扩不能缩。扩容之后还需要在实例内扩展分区和文件系统（growpart 配合 resize2fs 或 xfs_growfs），新空间才真正可用。是否支持、是否需要重启、容量上限多少，以官网文档为准。"}}, {"@type": "Question", "name": "系统盘和数据盘性能有区别吗？", "acceptedAnswer": {"@type": "Answer", "text": "同一种云盘类型下，性能规格通常一致，差别在用途和管理方式：数据盘可以独立挂载、卸载、单独做快照和单独计费，系统盘跟随实例生命周期。部分厂商对系统盘可选的云盘类型或容量有额外限制，选型时以官网说明为准。"}}, {"@type": "Question", "name": "买了 100G 系统盘是不是就不用数据盘了？", "acceptedAnswer": {"@type": "Answer", "text": "单机小项目可以这样用，代价是数据与系统绑死：重装系统、实例异常或误操作时会一起受影响，而且日后的备份只能整盘做。只要盘上的数据有你不想重来的内容，就建议系统盘放环境、数据盘放数据，两者的生命周期分开管理。"}}, {"@type": "Question", "name": "装 Docker 的话 40G 够吗？", "acceptedAnswer": {"@type": "Answer", "text": "取决于镜像数量和构建频率。只跑两三个官方镜像、并且限制了容器日志大小，40G 通常够用；如果频繁构建、保留多版本镜像、日志不设上限，很快就会占满。这种情况更适合加数据盘，并把 Docker 数据目录迁到数据盘上，迁移前先停服务并做好校验。"}}, {"@type": "Question", "name": "系统盘写满后，为什么连 SSH 都登不上去？", "acceptedAnswer": {"@type": "Answer", "text": "登录过程本身要在磁盘上写会话信息、临时文件和日志，写不进去时连接会中断或直接失败，表现为密码正确却进不去。此时通常需要通过控制台或其他应急通道进入，先删除可再生的缓存、旧日志或已停用镜像，腾出空间后再做正式扩容。"}}, {"@type": "Question", "name": "快照会占用系统盘空间吗？", "acceptedAnswer": {"@type": "Answer", "text": "快照存放在独立的存储中，不占系统盘容量，但按快照容量另行计费。因此做备份计划时要单独估算这部分开支，同时也要注意快照只是回退手段，它不会替你解决日志无限增长的根因。具体计费规则和可用额度以官网文档为准。"}}, {"@type": "Question", "name": "40G 系统盘能装 Windows Server 吗？", "acceptedAnswer": {"@type": "Answer", "text": "不建议。Windows Server 的系统文件、更新缓存和页面文件加起来体量明显大于主流 Linux 发行版，40G 很容易在几次系统更新后就见底。如果确实要用 Windows，起点容量应显著抬高，并优先把业务数据放在独立数据盘上。"}}]}]}</script>
 </body>
 </html>

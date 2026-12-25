@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,10 +70,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>个人开发者第一次买云服务器怎么选？</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>很多个人开发者第一次买服务器，是先看价格，再回头想这台机器要干什么，结果买回来的规格要么跑不动，要么长期空转。正确顺序是反过来的：先把用途写成一句能被验证的话，再一步步倒推内存、CPU、带宽、地域和计费周期。这篇文章给出一条可以照着走的五步选型链，外加一份买前、买后、上线前都能对照执行的检查清单，所有数字都是估算方法，方便你套进自己的场景重算一遍。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>很多个人开发者第一次买服务器，是先看价格，再回头想这台机器要干什么，结果买回来的规格要么跑不动，要么长期空转</li><li>第一次买云服务器，常见的失误是把选型当成一次商品横评：把几家配置单摊在一起比核数、比内存、比价格，却跳过了关键的一步——这台机器到底要承担什么</li><li>如果只是某个小时段卡，先怀疑流量来源和外部依赖——数据库慢查询、第三方接口超时、CDN 未命中缓存，这些升配救不回来</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/first-cloud-server-guide_map.png" alt="个人开发者第一次买云服务器怎么选？ 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 9 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">倒推法的起点：先写下这台机器要承担的唯一职责</a></li><li><a href="#sec-2">第一步：把用途写成一句能被验证的话</a></li><li><a href="#sec-3">第二步：CPU 与内存，先看内存会不会先满</a></li><li><a href="#sec-4">第三步：带宽按峰值算，月流量按总量算</a></li><li><a href="#sec-5">第四步：地域不只是快慢，还牵着备案</a></li><li><a href="#sec-6">第五步：计费周期、续费价与总成本拆解</a></li><li><a href="#sec-7">上手检查清单：买之前、买之后、上线前、长期</a></li><li><a href="#sec-8">选型里反复出现的三个误区</a></li><li><a href="#sec-9">什么时候该换配置：用三个信号替代“感觉卡”</a></li></ol></nav>
 
@@ -138,6 +143,15 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>买之前：确认首期价与续费价分别是多少，期限结束后如何计费</li><li>买之前：确认系统盘大小、快照与对象存储是否另计费，把备份成本算进预算</li><li>买之后：禁用密码登录改用密钥，按需修改默认 SSH 端口并限制来源</li><li>买之后：防火墙或安全组只放必要端口（如 80、443 与自用 SSH 端口）</li><li>买之后：开启自动快照或定时备份，并实际演练一次恢复</li><li>上线前：确认备案状态、域名解析生效、HTTPS 证书配置完成</li><li>上线前：配好日志轮转与磁盘水位告警，避免日志写满系统盘导致服务中断</li><li>长期：数据库定期备份到对象存储或本地，异地留一份</li></ul>
 
 
+<div class="codeblock">
+<h3>买后与上线前的核对命令</h3>
+<pre><code class="language-bash">cat /etc/os-release
+nproc &amp;&amp; free -h &amp;&amp; df -h
+# 上线前验证域名解析与端口返回
+curl -I --max-time 5 http://example.com</code></pre>
+<p>把选型清单变成可执行命令，任何一项对不上先停下来排查。</p>
+</div>
+
 
 </section>
 
@@ -160,6 +174,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>买后与长期维护的远程核对</h3>
+<pre><code class="language-bash">ssh -o ConnectTimeout=5 deploy@example.com &#39;uptime &amp;&amp; free -h &amp;&amp; df -h&#39;
+ssh deploy@example.com &#39;systemctl --failed --no-pager&#39;</code></pre>
+<p>把核对命令做成远程一行，买后与每次变动后都能快速确认资源与失败服务。</p>
+
+</section>
 
 
 
@@ -185,6 +209,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清", "description": "从用途倒推 CPU、内存、带宽、地域和计费周期，用五步选型法加一份买前买后检查清单，帮第一次买云服务器的个人开发者把配置选到刚好够用。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html", "image": "https://809179409-bot.github.io/xhs-site/img/first-cloud-server-guide_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "1核2G 够用吗？", "acceptedAnswer": {"@type": "Answer", "text": "纯静态页、低访问量博客、个人学习够用。跑 MySQL 加后端服务时尽量上 2核4G，内存不足通常比 CPU 先成为瓶颈；判断方法是看内存占用和 swap 使用情况，而不是看 CPU 百分比。"}}, {"@type": "Question", "name": "要不要一次买三年？", "acceptedAnswer": {"@type": "Answer", "text": "只有确认长期使用、且长期限折算单价确实更低时才考虑长周期。否则先按年买，保留调整空间。第一次买更建议短周期起步，用真实监控数据说话。"}}, {"@type": "Question", "name": "云服务器和容器平台、Pages 类服务怎么选？", "acceptedAnswer": {"@type": "Answer", "text": "需要完整 root 权限、自己装环境和数据库，再选云服务器；只托管静态页或纯前端项目，用 Pages 类静态托管服务即可，不必买服务器。判断标准是有没有“需要常驻运行的服务端进程”。"}}, {"@type": "Question", "name": "1Mbps 到底能撑多少人同时在线？", "acceptedAnswer": {"@type": "Answer", "text": "按单页 200KB 估算，1Mbps 理论峰值约 128KB/s，连续下载时大约 1 秒能传完一个页面；12 个人同时点开就需要约 300KB/s，会超过上限并进入排队。实际并发能力还要看缓存命中、压缩和静态资源是否外置。"}}, {"@type": "Question", "name": "程序和数据库放同一台机器行不行？", "acceptedAnswer": {"@type": "Answer", "text": "个人项目和小流量站点可以，但要接受两者争抢内存。至少要把内存留出余量、开启 swap 并配置数据库定期备份；一旦有并发压力或数据量增长，优先把数据库迁出到独立实例，而不是一路加 CPU。"}}, {"@type": "Question", "name": "香港或海外地域免备案，为什么还要慎重？", "acceptedAnswer": {"@type": "Answer", "text": "免备案省的是流程，代价是国内访问延迟增加、跨境线路质量不稳定，以及部分合规要求。面向国内用户的服务仍应按规范备案；如果只是先做技术验证，可以用海外地域试跑，但正式上线前要把地域与备案一起定下来。"}}, {"@type": "Question", "name": "快照和备份是一回事吗？", "acceptedAnswer": {"@type": "Answer", "text": "不是。快照是云盘的时间点副本，恢复的是整盘状态，适合回滚和误操作兜底；备份更强调数据和保留周期，通常要按策略导出到对象存储或本地，并支持异地留存。稳妥的做法是两者配合，并且定期演练一次真实恢复。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "个人开发者第一次买云服务器怎么选？配置、带宽、地域一次讲清", "description": "从用途倒推 CPU、内存、带宽、地域和计费周期，用五步选型法加一份买前买后检查清单，帮第一次买云服务器的个人开发者把配置选到刚好够用。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/first-cloud-server-guide.html", "image": "https://809179409-bot.github.io/xhs-site/img/first-cloud-server-guide_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "1核2G 够用吗？", "acceptedAnswer": {"@type": "Answer", "text": "纯静态页、低访问量博客、个人学习够用。跑 MySQL 加后端服务时尽量上 2核4G，内存不足通常比 CPU 先成为瓶颈；判断方法是看内存占用和 swap 使用情况，而不是看 CPU 百分比。"}}, {"@type": "Question", "name": "要不要一次买三年？", "acceptedAnswer": {"@type": "Answer", "text": "只有确认长期使用、且长期限折算单价确实更低时才考虑长周期。否则先按年买，保留调整空间。第一次买更建议短周期起步，用真实监控数据说话。"}}, {"@type": "Question", "name": "云服务器和容器平台、Pages 类服务怎么选？", "acceptedAnswer": {"@type": "Answer", "text": "需要完整 root 权限、自己装环境和数据库，再选云服务器；只托管静态页或纯前端项目，用 Pages 类静态托管服务即可，不必买服务器。判断标准是有没有“需要常驻运行的服务端进程”。"}}, {"@type": "Question", "name": "1Mbps 到底能撑多少人同时在线？", "acceptedAnswer": {"@type": "Answer", "text": "按单页 200KB 估算，1Mbps 理论峰值约 128KB/s，连续下载时大约 1 秒能传完一个页面；12 个人同时点开就需要约 300KB/s，会超过上限并进入排队。实际并发能力还要看缓存命中、压缩和静态资源是否外置。"}}, {"@type": "Question", "name": "程序和数据库放同一台机器行不行？", "acceptedAnswer": {"@type": "Answer", "text": "个人项目和小流量站点可以，但要接受两者争抢内存。至少要把内存留出余量、开启 swap 并配置数据库定期备份；一旦有并发压力或数据量增长，优先把数据库迁出到独立实例，而不是一路加 CPU。"}}, {"@type": "Question", "name": "香港或海外地域免备案，为什么还要慎重？", "acceptedAnswer": {"@type": "Answer", "text": "免备案省的是流程，代价是国内访问延迟增加、跨境线路质量不稳定，以及部分合规要求。面向国内用户的服务仍应按规范备案；如果只是先做技术验证，可以用海外地域试跑，但正式上线前要把地域与备案一起定下来。"}}, {"@type": "Question", "name": "快照和备份是一回事吗？", "acceptedAnswer": {"@type": "Answer", "text": "不是。快照是云盘的时间点副本，恢复的是整盘状态，适合回滚和误操作兜底；备份更强调数据和保留周期，通常要按策略导出到对象存储或本地，并支持异地留存。稳妥的做法是两者配合，并且定期演练一次真实恢复。"}}]}]}</script>
 </body>
 </html>

@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 33 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>让子代理在隔离工作树里改完代码，只做到“合并前没冲突”还不够。星璃在合并前加了一道自动验收：先挑相关测试跑，失败再让子代理修复，但轮数被严格限制，避免无限循环。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>合并前按改动文件名和目录挑相关测试，最多 8 个，找不到就回退项目 check/test。</li><li>验证失败进入自动修复，默认 2 轮、硬上限 3 轮，致命错误或取消立即停止。</li><li>验证抛异常按失败处理，修复日志截断记录，避免合并流程被无限拖住。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-test-impact_map.png" alt="子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">子代理写完代码后，真正的风险是没人验收</a></li><li><a href="#sec-2">相关测试怎么挑：目录名、文件名词干与忽略表</a></li><li><a href="#sec-3">验证命令的三段回退：相关测试 → 项目脚本 → 跳过</a></li><li><a href="#sec-4">自动修复回环：默认 2 轮，硬上限 3 轮</a></li><li><a href="#sec-5">何时必须立刻停：致命错误、取消与轮数耗尽</a></li><li><a href="#sec-6">误判边界：命名匹配挑不到测试怎么办</a></li></ol></nav>
 
@@ -146,9 +149,23 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-console-eval.png" alt="控制台评测页的 bench 结果，可与合并前自动验收配合观察" loading="lazy"><figcaption>控制台评测页的 bench 结果，可与合并前自动验收配合观察</figcaption></figure>
+
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/testimpact.test.js tests/worktree-fix.test.js tests/worktree.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

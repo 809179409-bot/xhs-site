@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 7 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>很多知识库用标签，但标签越贴越散，最后还是找不到东西。星璃经验网络在卡片和领域之间加了一层「锚点」：卡片写具体问题，锚点负责横向聚合，领域负责宏观分区。这篇把它讲清楚。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>很多知识库用标签，但标签越贴越散，最后还是找不到东西</li><li>真实库现在有 236 张经验卡，如果允许随手贴标签，很快会出现「缓存」「缓存问题」「缓存穿透」「Redis 缓存」四个说法指同一件事，卡片被切得七零八落…</li><li>锚点不是唯一主键：卡片 id 才稳定，锚点改名合并不会动卡片正文与历史</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-anchors_map.png" alt="经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么不直接给卡片贴标签</a></li><li><a href="#sec-2">三层数据模型：卡片写事实，锚点做聚合，领域管分区</a></li><li><a href="#sec-3">归一化与合并：只精确归并，相近的交给人工</a></li><li><a href="#sec-4">星图构图：锚点优先，点谁展开谁</a></li><li><a href="#sec-5">锚点如何影响检索、复习与周报</a></li><li><a href="#sec-6">维护成本与边界</a></li></ol></nav>
 
@@ -154,6 +159,18 @@ return { anchors: [...new Set(merged)].slice(0, 4), notes };</code></pre>
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/anchor.test.js tests/auto-card.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -183,6 +200,6 @@ return { anchors: [...new Set(merged)].slice(0, 4), notes };</code></pre>
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型", "description": "拆解经验网络的锚点模型：卡片为什么通过锚点聚合、归一化为何只做精确归并、星图为何锚点优先，以及锚点如何影响检索、复习与周报。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-anchors.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-anchors_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "锚点和标签有什么区别？", "acceptedAnswer": {"@type": "Answer", "text": "标签通常是随手贴、数量容易膨胀；锚点是人工确认过的聚合单元，每张卡最多 4 个，并且直接参与星图构图、检索加权和复习统计，还能被归入领域统一管理。"}}, {"@type": "Question", "name": "为什么锚点不做模糊合并？", "acceptedAnswer": {"@type": "Answer", "text": "早期用子串匹配曾经把 frontend 误并进 frontend data flow，语义就错了。现在只做忽略大小写的精确归并，相近的锚点只给提示，由用户在领域管家确认。"}}, {"@type": "Question", "name": "为什么星图里先看到锚点，卡片要点击才出现？", "acceptedAnswer": {"@type": "Answer", "text": "236 张卡全部铺开会变成噪声。锚点作为常驻节点先展示主题分布，卡片默认只在锚点展开、今日到期或全部模式下显示，层次更清楚。"}}, {"@type": "Question", "name": "调整领域分类需要逐张改卡片吗？", "acceptedAnswer": {"@type": "Answer", "text": "不用。卡片不直接存领域，领域通过锚点列表推导归属。把锚点移到另一个领域，挂在它下面的卡片会一起过去，卡片正文和复习历史不受影响。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型", "description": "拆解经验网络的锚点模型：卡片为什么通过锚点聚合、归一化为何只做精确归并、星图为何锚点优先，以及锚点如何影响检索、复习与周报。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-anchors.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-anchors_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "锚点和标签有什么区别？", "acceptedAnswer": {"@type": "Answer", "text": "标签通常是随手贴、数量容易膨胀；锚点是人工确认过的聚合单元，每张卡最多 4 个，并且直接参与星图构图、检索加权和复习统计，还能被归入领域统一管理。"}}, {"@type": "Question", "name": "为什么锚点不做模糊合并？", "acceptedAnswer": {"@type": "Answer", "text": "早期用子串匹配曾经把 frontend 误并进 frontend data flow，语义就错了。现在只做忽略大小写的精确归并，相近的锚点只给提示，由用户在领域管家确认。"}}, {"@type": "Question", "name": "为什么星图里先看到锚点，卡片要点击才出现？", "acceptedAnswer": {"@type": "Answer", "text": "236 张卡全部铺开会变成噪声。锚点作为常驻节点先展示主题分布，卡片默认只在锚点展开、今日到期或全部模式下显示，层次更清楚。"}}, {"@type": "Question", "name": "调整领域分类需要逐张改卡片吗？", "acceptedAnswer": {"@type": "Answer", "text": "不用。卡片不直接存领域，领域通过锚点列表推导归属。把锚点移到另一个领域，挂在它下面的卡片会一起过去，卡片正文和复习历史不受影响。"}}]}]}</script>
 </body>
 </html>

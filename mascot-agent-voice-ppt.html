@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 25 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>桌宠要真能用，难点在模型之后的两条管线：怎么稳定开口，怎么稳定生成文件。本文拆解「星璃」的实现：语音输出是两条合成通道加失败跳过/兜底策略，PPT 走内容契约加固定版式；同时交代语音输入、版式与渲染自检的边界。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>桌宠要真能用，难点在模型之后的两条管线：怎么稳定开口，怎么稳定生成文件</li><li>voice/index.js 的职责很单一：清洗回复文本、合成音频、交给渲染层播放</li><li>合成有两条通道</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-voice-ppt_map.png" alt="桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">语音输出：两条合成通道，两种失败策略</a></li><li><a href="#sec-2">播放端为什么放在渲染层</a></li><li><a href="#sec-3">语音输入链路：asr.js 与 wake.js</a></li><li><a href="#sec-4">PPT 内容契约：模型只产出内容和版式 id</a></li><li><a href="#sec-5">18 种版式与渲染自检</a></li></ol></nav>
 
@@ -158,6 +163,18 @@ async function synthesize(text, opts) {
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/voice.test.js tests/wake.test.js tests/ppt.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -187,6 +204,6 @@ async function synthesize(text, opts) {
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式", "description": "桌宠语音与 PPT 管线：本地与 edge 双通道回退、渲染层播放、内容契约与 18 种版式，以及超框自检与字段回退的工程取舍。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-voice-ppt_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不只用 GPT-SoVITS 一条通道，也不在 local 失败时回退 edge？", "acceptedAnswer": {"@type": "Answer", "text": "本地角色音没就绪时如果静默回退 edge，音色会突然变成微软女声，体验比静音更割裂。现在的策略是 local 失败就跳过本句，等后台冷启动完成；选了 edge 模式且 edge 失败时，再交给系统语音兜底。"}}, {"@type": "Question", "name": "朗读序号 seq 解决的是什么问题？", "acceptedAnswer": {"@type": "Answer", "text": "模型回复出得快、合成慢，旧音频会迟到并插到新回复前面。seq 递增让新回复作废旧合成，迟到的旧音频不会再播。"}}, {"@type": "Question", "name": "为什么不让模型直接给坐标，非要版式 id？", "acceptedAnswer": {"@type": "Answer", "text": "PptxGenJS 虽然支持 fit: 'shrink'，但自动缩字结果不可控，坐标交给模型也很难保证风格一致。让模型只产出内容和版式 id，坐标由 layouts.js 决定，schema 校验才能作为防超框的第一道防线。"}}, {"@type": "Question", "name": "缺字段回退到 bullets，为什么要带 warning？", "acceptedAnswer": {"@type": "Answer", "text": "静默回退的话模型会以为成功了，下次继续这么写。带 warning 它才知道要重写，而不是把回退当成正常结果。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式", "description": "桌宠语音与 PPT 管线：本地与 edge 双通道回退、渲染层播放、内容契约与 18 种版式，以及超框自检与字段回退的工程取舍。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-voice-ppt_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不只用 GPT-SoVITS 一条通道，也不在 local 失败时回退 edge？", "acceptedAnswer": {"@type": "Answer", "text": "本地角色音没就绪时如果静默回退 edge，音色会突然变成微软女声，体验比静音更割裂。现在的策略是 local 失败就跳过本句，等后台冷启动完成；选了 edge 模式且 edge 失败时，再交给系统语音兜底。"}}, {"@type": "Question", "name": "朗读序号 seq 解决的是什么问题？", "acceptedAnswer": {"@type": "Answer", "text": "模型回复出得快、合成慢，旧音频会迟到并插到新回复前面。seq 递增让新回复作废旧合成，迟到的旧音频不会再播。"}}, {"@type": "Question", "name": "为什么不让模型直接给坐标，非要版式 id？", "acceptedAnswer": {"@type": "Answer", "text": "PptxGenJS 虽然支持 fit: 'shrink'，但自动缩字结果不可控，坐标交给模型也很难保证风格一致。让模型只产出内容和版式 id，坐标由 layouts.js 决定，schema 校验才能作为防超框的第一道防线。"}}, {"@type": "Question", "name": "缺字段回退到 bullets，为什么要带 warning？", "acceptedAnswer": {"@type": "Answer", "text": "静默回退的话模型会以为成功了，下次继续这么写。带 warning 它才知道要重写，而不是把回退当成正常结果。"}}]}]}</script>
 </body>
 </html>

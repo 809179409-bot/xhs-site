@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,10 +70,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>买了云服务器，安全组里几十行规则看不懂，索性全放开；或者只留了个 22，结果网站打不开。这两种情况都很常见，后果却完全相反。这篇只讲一件事：个人开发者的机器，入方向到底该放行哪些端口、源地址怎么写、改完怎么验证，以及连不上时按什么顺序排查。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>买了云服务器，安全组里几十行规则看不懂，索性全放开；或者只留了个 22，结果网站打不开</li><li>买下第一台服务器，控制台弹出安全组配置页，几十行规则看不懂，不少人干脆把入方向删干净，加一条 0.0.0.0/0、端口 1-65535 的放行规则，先把服务跑起来再说</li><li>本地到服务器：nc -zv 你的IP 443 或 telnet 你的IP 443，先确认是不是只有你连不上</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/security-group-basics_map.png" alt="云服务器安全组怎么配？个人开发者最小开放端口清单（避坑） 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 10 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">全放开与只留 22：两种方向相反的误配</a></li><li><a href="#sec-2">安全组在替你做的四件事，以及一条容易忽略的规则</a></li><li><a href="#sec-3">最小开放端口清单：用两个问题决定一个端口</a></li><li><a href="#sec-4">一条规则的四栏怎么写：端口、源地址、策略、描述</a></li><li><a href="#sec-5">源地址整栏最容易写松，以及 80-443 的坑</a></li><li><a href="#sec-6">改规则前先想清楚退路：一份顺序固定的检查清单</a></li><li><a href="#sec-7">端口不通时的六层排查：从最外层往内查</a></li><li><a href="#sec-8">现象对照表：用一条命令定位在哪一层出问题</a></li><li><a href="#sec-9">数据库端口不给公网之后，本地怎么连：隧道写法</a></li><li><a href="#sec-10">多实例与后续扩容：用安全组互引替代写死内网 IP</a></li></ol></nav>
 
@@ -138,6 +143,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>本地到服务器：nc -zv 你的IP 443 或 telnet 你的IP 443，先确认是不是只有你连不上。</li><li>安全组：核对实例绑定的安全组、入方向规则、源地址写法。固定 IP/32 的规则突然失效，多半是你的出口 IP 变了。</li><li>子网 ACL：部分厂商在子网层还有一层独立的网络 ACL，容易漏看。</li><li>系统防火墙：ufw status、firewall-cmd --list-all、iptables -L -n 逐条对。</li><li>服务本身：看进程是否存活、是否监听 0.0.0.0、端口是否被别的程序占用。</li><li>平台限制：部分国内厂商对未备案域名的 80/443 有拦截，25 端口默认封禁，需要单独确认。</li></ul>
 
 
+<div class="codeblock">
+<h3>从服务器侧逐层排查端口</h3>
+<pre><code class="language-bash">ss -lntp
+sudo ufw status
+curl -I --max-time 5 http://127.0.0.1:3000</code></pre>
+<p>本机通不代表公网通：先确认监听地址，再查系统防火墙与云控制台安全组规则。</p>
+</div>
+
 
 </section>
 
@@ -170,6 +183,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>从外部验证端口是否真的放通</h3>
+<pre><code class="language-bash">nc -zv example.com 443
+curl -I --max-time 5 https://example.com/
+curl -I --max-time 5 http://example.com/</code></pre>
+<p>服务器内部能访问不算数，要从外部真实探测 443 与 80 的返回，再对照控制台规则。</p>
+
+</section>
+
 
 
 <section>
@@ -196,6 +220,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。 利益披露：文末链接含推广参数，通过链接购买不会增加你的费用，是否购买请按自身需求判断。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）", "description": "面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、规则字段写法对照、配置检查清单和连不上时的排查顺序。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/security-group-basics.html", "image": "https://809179409-bot.github.io/xhs-site/img/security-group-basics_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "改安全组把自己锁在外面了，怎么救？", "acceptedAnswer": {"@type": "Answer", "text": "用云控制台提供的 VNC 或网页远程连接登录（这条路不走 SSH，不受安全组影响），进去把规则改回来；实在不行提交工单让厂商临时放行，部分厂商还有安全组回滚功能。预防方法只有一个：永远先加新规则、验证通过，再删旧规则，并且改之前不关掉已有的 SSH 会话。"}}, {"@type": "Question", "name": "只开 443、不开 80 行不行？", "acceptedAnswer": {"@type": "Answer", "text": "纯 HTTPS 站点可以。但要注意两点：一是 Let's Encrypt 的 HTTP-01 验证需要 80 可达，否则得改用 DNS-01；二是用户手输域名时浏览器会先访问 80，没开 80 的表现是连接超时，而不是自动跳转到 https。介意体验的话就把 80 开着，只做 301 跳转。"}}, {"@type": "Question", "name": "安全组放行了端口还是不通，常见原因是什么？", "acceptedAnswer": {"@type": "Answer", "text": "三类高频原因：系统防火墙没同步放行；服务只监听 127.0.0.1；规则里把源地址写成了固定 IP，而你的出口 IP 已经变了。按从外到内的顺序逐层排查，基本十分钟内能定位。此外还要留意子网层 ACL 和平台对 80/443、25 端口的限制。"}}, {"@type": "Question", "name": "数据库端口开 0.0.0.0/0 但设了强密码，安全吗？", "acceptedAnswer": {"@type": "Answer", "text": "不安全。公网扫描是全端口常态，暴露几分钟就可能被撞库，Redis、MongoDB 这类默认无认证的服务更是直接失守。正确做法是数据库只监听内网或 127.0.0.1，本地通过 SSH 隧道访问；确有公网需求时，至少把源地址限制为固定 IP，并开启 TLS。"}}, {"@type": "Question", "name": "把 SSH 端口改成高位端口，真的能提高安全性吗？", "acceptedAnswer": {"@type": "Answer", "text": "能减少扫描日志的噪音，但它不是安全措施，扫描器扫全端口照样能找到。真正起作用的是限制源地址、禁用密码登录只用密钥、必要时加登录失败封禁。如果改了端口，记得安全组里要同步放行新端口，sshd 配置和系统防火墙也要一起改，否则会直接连不上。"}}, {"@type": "Question", "name": "配了安全组，还需要在系统里开 ufw 或 firewalld 吗？", "acceptedAnswer": {"@type": "Answer", "text": "安全组保护的是网络层入口，系统防火墙保护的是主机层，两者不冲突，但都要与你的预期一致。常见做法是保留系统防火墙并只放行同一批端口，这样即使安全组被误改，主机层还能兜一层。要避免的是只改一边：安全组放行了，系统防火墙没放行，表现就是端口探测超时。"}}, {"@type": "Question", "name": "家里的宽带 IP 天天变，SSH 源地址限制还有意义吗？", "acceptedAnswer": {"@type": "Answer", "text": "有，只是维护成本高一些。可选方案有三种：每次出口 IP 变化后手动更新 /32 规则；保留一个跳板机入口，其规则开给你的当前 IP，其余实例只允许跳板机所在安全组访问；或者用固定的内网穿透或 VPN 入口统一收敛。哪种更合适，取决于你能接受多频繁地动控制台。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "云服务器安全组怎么配？个人开发者最小开放端口清单（避坑）", "description": "面向个人开发者的云服务器安全组配置指南：入方向只放行 22、80、443，数据库与应用端口一律走内网或 SSH 隧道，附最小开放端口清单、规则字段写法对照、配置检查清单和连不上时的排查顺序。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/security-group-basics.html", "image": "https://809179409-bot.github.io/xhs-site/img/security-group-basics_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "改安全组把自己锁在外面了，怎么救？", "acceptedAnswer": {"@type": "Answer", "text": "用云控制台提供的 VNC 或网页远程连接登录（这条路不走 SSH，不受安全组影响），进去把规则改回来；实在不行提交工单让厂商临时放行，部分厂商还有安全组回滚功能。预防方法只有一个：永远先加新规则、验证通过，再删旧规则，并且改之前不关掉已有的 SSH 会话。"}}, {"@type": "Question", "name": "只开 443、不开 80 行不行？", "acceptedAnswer": {"@type": "Answer", "text": "纯 HTTPS 站点可以。但要注意两点：一是 Let's Encrypt 的 HTTP-01 验证需要 80 可达，否则得改用 DNS-01；二是用户手输域名时浏览器会先访问 80，没开 80 的表现是连接超时，而不是自动跳转到 https。介意体验的话就把 80 开着，只做 301 跳转。"}}, {"@type": "Question", "name": "安全组放行了端口还是不通，常见原因是什么？", "acceptedAnswer": {"@type": "Answer", "text": "三类高频原因：系统防火墙没同步放行；服务只监听 127.0.0.1；规则里把源地址写成了固定 IP，而你的出口 IP 已经变了。按从外到内的顺序逐层排查，基本十分钟内能定位。此外还要留意子网层 ACL 和平台对 80/443、25 端口的限制。"}}, {"@type": "Question", "name": "数据库端口开 0.0.0.0/0 但设了强密码，安全吗？", "acceptedAnswer": {"@type": "Answer", "text": "不安全。公网扫描是全端口常态，暴露几分钟就可能被撞库，Redis、MongoDB 这类默认无认证的服务更是直接失守。正确做法是数据库只监听内网或 127.0.0.1，本地通过 SSH 隧道访问；确有公网需求时，至少把源地址限制为固定 IP，并开启 TLS。"}}, {"@type": "Question", "name": "把 SSH 端口改成高位端口，真的能提高安全性吗？", "acceptedAnswer": {"@type": "Answer", "text": "能减少扫描日志的噪音，但它不是安全措施，扫描器扫全端口照样能找到。真正起作用的是限制源地址、禁用密码登录只用密钥、必要时加登录失败封禁。如果改了端口，记得安全组里要同步放行新端口，sshd 配置和系统防火墙也要一起改，否则会直接连不上。"}}, {"@type": "Question", "name": "配了安全组，还需要在系统里开 ufw 或 firewalld 吗？", "acceptedAnswer": {"@type": "Answer", "text": "安全组保护的是网络层入口，系统防火墙保护的是主机层，两者不冲突，但都要与你的预期一致。常见做法是保留系统防火墙并只放行同一批端口，这样即使安全组被误改，主机层还能兜一层。要避免的是只改一边：安全组放行了，系统防火墙没放行，表现就是端口探测超时。"}}, {"@type": "Question", "name": "家里的宽带 IP 天天变，SSH 源地址限制还有意义吗？", "acceptedAnswer": {"@type": "Answer", "text": "有，只是维护成本高一些。可选方案有三种：每次出口 IP 变化后手动更新 /32 规则；保留一个跳板机入口，其规则开给你的当前 IP，其余实例只允许跳板机所在安全组访问；或者用固定的内网穿透或 VPN 入口统一收敛。哪种更合适，取决于你能接受多频繁地动控制台。"}}]}]}</script>
 </body>
 </html>

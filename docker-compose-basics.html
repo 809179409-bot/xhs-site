@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,10 +70,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>Docker Compose 入门：一份配置管理多容器项目（带实战示例）</h1>
-<p class="meta">更新于 2026-12-15</p>
+<p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>本地跑一个项目要开三个终端，还要记一串 docker run 参数；改个端口或环境变量，又得重新敲一遍。Compose 解决的就是这件事：把镜像、端口、依赖和数据卷写进一个文件，一条命令拉起整套环境，也方便交给同事复现。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>本地跑一个项目要开三个终端，还要记一串 docker run 参数；改个端口或环境变量，又得重新敲一遍</li><li>多容器项目的标准做法是：在项目根目录写一份 compose.yaml，用 docker compose up -d 一次性拉起所有服务</li><li>compose.yaml 和 .env 放项目根目录，.env 写进 .gitignore 不入库，需要示例就提交一份 .env.example</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/docker-compose-basics_map.png" alt="Docker Compose 入门：一份配置管理多容器项目（带实战示例） 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论</a></li><li><a href="#sec-2">compose.yaml 的结构：四个顶层键就够用</a></li><li><a href="#sec-3">depends_on 与健康检查：顺序不等于就绪</a></li><li><a href="#sec-4">网络与数据卷：出问题最多的两处</a></li><li><a href="#sec-5">照着做的检查清单与常用命令</a></li></ol></nav>
 
@@ -140,10 +145,40 @@ volumes:
 <ul><li>compose.yaml 和 .env 放项目根目录，.env 写进 .gitignore 不入库，需要示例就提交一份 .env.example。</li><li>改完文件先跑 docker compose config，确认变量都解析到了、没有字段拼写错误或缩进问题。</li><li>所有有状态服务都显式声明命名卷，并在顶层 volumes 里注册。</li><li>每个被依赖的服务都有 healthcheck，依赖方统一用 condition: service_healthy。</li><li>只在确实需要外部访问时写 ports，容器之间的调用走服务名加容器内端口。</li><li>镜像用固定 tag，不用 latest，避免哪天重新拉取后行为变了。</li><li>常用命令：up -d 后台启动、up -d --build 改了 Dockerfile 后重建、ps 看状态、logs -f 服务名 跟日志、exec -it 服务名 sh 进容器、restart 服务名 重启单个服务、down 停止。</li><li>交付前做一次冷启动验证：先 down -v，再 up -d --build，确认从空环境能完整跑起来。</li></ul>
 
 
+<div class="codeblock">
+<h3>最小 compose.yaml 与健康检查片段</h3>
+<pre><code class="language-yaml">services:
+  web:
+    image: nginx:alpine
+    ports: [&#34;80:80&#34;]
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes: [&#34;./html:/usr/share/nginx/html:ro&#34;]
+  api:
+    build: ./api
+    healthcheck:
+      test: [&#34;CMD&#34;, &#34;curl&#34;, &#34;-f&#34;, &#34;http://127.0.0.1:3000/health&#34;]
+      interval: 10s
+      retries: 3</code></pre>
+<p>先 docker compose config 验证语法，再 up -d 看健康状态，别把启动顺序当成就绪。</p>
+</div>
+
 
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>compose 语法、健康状态与日志检查</h3>
+<pre><code class="language-bash">docker compose config
+docker compose ps
+docker compose logs --tail=50 api</code></pre>
+<p>先校验配置，再看容器状态是否 healthy，最后看日志定位反复重启的原因。</p>
+
+</section>
 
 
 
@@ -169,6 +204,6 @@ volumes:
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Docker Compose 入门：一份配置管理多容器项目（带实战示例）", "description": "用一份 compose.yaml 管起应用、数据库和缓存：讲清文件结构、depends_on 与健康检查的区别、网络与数据卷的持久化要点，附坑位对照表和常用命令清单。", "dateModified": "2026-12-15", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-compose-basics.html", "image": "https://809179409-bot.github.io/xhs-site/img/docker-compose-basics_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "compose.yaml 里还需要写 version 字段吗？", "acceptedAnswer": {"@type": "Answer", "text": "不需要。Compose V2 按 Compose Specification 解析，version 已废弃，写了会被忽略并提示。网上很多 version: '3.8' 的写法来自旧版，直接删掉即可。文件名优先用 compose.yaml，docker-compose.yml 也能识别，但同一目录不要同时放两个候选文件，否则很容易改了没生效。"}}, {"@type": "Question", "name": "写了 depends_on，应用还是连不上数据库，怎么排查？", "acceptedAnswer": {"@type": "Answer", "text": "先确认用的是长语法加 condition: service_healthy，并且数据库服务真的有 healthcheck。再检查连接地址是不是写成了 localhost 或 127.0.0.1（应该写服务名），账号密码是否来自环境变量且真的传进去了。数据库首次初始化比较慢，超时和重试次数要给够，应用侧也保留连接重试，别指望一次就连上。"}}, {"@type": "Question", "name": "docker compose down 会把数据库数据删掉吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。down 只删除容器和网络，命名卷保留；加了 -v 才会连卷一起删，加了 --rmi 会删除镜像。所以日常停止用 down，想要一份干净环境再用 down -v。删卷前先确认数据不再需要，必要时先用一个临时容器把卷里的目录拷出来备份。"}}, {"@type": "Question", "name": "单机跑的 Docker Compose 能用在生产环境吗？", "acceptedAnswer": {"@type": "Answer", "text": "可以在单台服务器上支撑个人项目或小流量服务，前提是配置好 restart 策略、healthcheck、日志大小限制，镜像用固定 tag，compose.yaml 纳入版本管理。它只调度单机容器，没有多节点、自动扩缩和滚动发布，机器挂了就整体不可用；真需要这些能力时再换编排方案，不必一开始就上。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "Docker Compose 入门：一份配置管理多容器项目（带实战示例）", "description": "用一份 compose.yaml 管起应用、数据库和缓存：讲清文件结构、depends_on 与健康检查的区别、网络与数据卷的持久化要点，附坑位对照表和常用命令清单。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/docker-compose-basics.html", "image": "https://809179409-bot.github.io/xhs-site/img/docker-compose-basics_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "compose.yaml 里还需要写 version 字段吗？", "acceptedAnswer": {"@type": "Answer", "text": "不需要。Compose V2 按 Compose Specification 解析，version 已废弃，写了会被忽略并提示。网上很多 version: '3.8' 的写法来自旧版，直接删掉即可。文件名优先用 compose.yaml，docker-compose.yml 也能识别，但同一目录不要同时放两个候选文件，否则很容易改了没生效。"}}, {"@type": "Question", "name": "写了 depends_on，应用还是连不上数据库，怎么排查？", "acceptedAnswer": {"@type": "Answer", "text": "先确认用的是长语法加 condition: service_healthy，并且数据库服务真的有 healthcheck。再检查连接地址是不是写成了 localhost 或 127.0.0.1（应该写服务名），账号密码是否来自环境变量且真的传进去了。数据库首次初始化比较慢，超时和重试次数要给够，应用侧也保留连接重试，别指望一次就连上。"}}, {"@type": "Question", "name": "docker compose down 会把数据库数据删掉吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。down 只删除容器和网络，命名卷保留；加了 -v 才会连卷一起删，加了 --rmi 会删除镜像。所以日常停止用 down，想要一份干净环境再用 down -v。删卷前先确认数据不再需要，必要时先用一个临时容器把卷里的目录拷出来备份。"}}, {"@type": "Question", "name": "单机跑的 Docker Compose 能用在生产环境吗？", "acceptedAnswer": {"@type": "Answer", "text": "可以在单台服务器上支撑个人项目或小流量服务，前提是配置好 restart 策略、healthcheck、日志大小限制，镜像用固定 tag，compose.yaml 纳入版本管理。它只调度单机容器，没有多节点、自动扩缩和滚动发布，机器挂了就整体不可用；真需要这些能力时再换编排方案，不必一开始就上。"}}]}]}</script>
 </body>
 </html>

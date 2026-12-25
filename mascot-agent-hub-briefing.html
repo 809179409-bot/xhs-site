@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 30 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>每天打开电脑，先想“今天该干什么”其实很费脑子。星璃新增的助理中心把待办、到期经验卡、记忆、Git 状态和天气汇总成一段中文简报，还能定时推送并归档回看。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>助理中心把待办、到期经验卡、记忆、Git 和天气汇总成一段可朗读的中文简报。</li><li>简报是纯函数生成，渲染层用 textContent 写入防注入，归档最多 200 条。</li><li>简报只读本地数据，不自动改待办或发消息；推送需显式配置自动化动作。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-hub-briefing_map.png" alt="助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么需要一个独立的助理中心窗口</a></li><li><a href="#sec-2">今日简报：把五类数据压成一段可朗读的中文</a></li><li><a href="#sec-3">简报字段怎么算：数据必须由主进程给</a></li><li><a href="#sec-4">归档与副作用：200 条上限、原子写与非法 id 拦截</a></li><li><a href="#sec-5">三个页签：简报、自动化与记忆经验卡共用一套防注入写法</a></li><li><a href="#sec-6">边界：简报不做决策，也不替用户发送</a></li></ol></nav>
 
@@ -159,6 +162,18 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/briefing.test.js tests/briefing-store.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

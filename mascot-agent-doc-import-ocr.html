@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 31 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>本地知识库能不能长期用起来，很大程度取决于“把已有资料放进去”这一步顺不顺手。星璃新增多格式导入：支持 Markdown、文本、PDF、Word、PPT、Excel、网页和常见图片，扫描件与图片走本地 OCR 或视觉模型兜底。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>支持 Markdown、文本、PDF、Word、PPT、Excel、网页和常见图片，单文件上限 30MB、正文 12 万字符。</li><li>Office 文档用 JSZip 直接解析 OOXML；扫描版 PDF 回退 pdftoppm 加 Tesseract。</li><li>缺少中文语言包时自动退回 eng；解析只产文本，不直接写知识库。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-doc-import-ocr_map.png" alt="把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么知识库导入先做文本提取，不直接入库</a></li><li><a href="#sec-2">支持格式与硬限制：30MB、12 万字符与 6 类图片</a></li><li><a href="#sec-3">DOCX / PPTX / XLSX：只用 JSZip 解析 OOXML</a></li><li><a href="#sec-4">PDF 与网页：文本优先，扫描版回退 OCR</a></li><li><a href="#sec-5">Tesseract 检测与中文语言包回退</a></li><li><a href="#sec-6">失败提示与测试：什么时候建议改用截图</a></li></ol></nav>
 
@@ -154,6 +157,18 @@ function clipText(s) {
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/importers.test.js tests/ocr.test.js tests/knowledge-import.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

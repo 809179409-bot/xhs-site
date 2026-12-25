@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,8 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 2 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>桌面 Agent 一旦能跑命令、能改文件，风险就从页面上的错字变成真实的文件误删或敏感信息泄露。本文拆解星璃在权限、路径和密钥上的实现：permissions.js 的规则优先级、命令切段与路径归一化、MCP 内置服务器的读写边界、密钥脱敏，以及四档审批粒度的取舍。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>桌面 Agent 一旦能跑命令、能改文件，风险就从页面上的错字变成真实的文件误删或敏感信息泄露</li><li>最早我是在系统提示词里写“不要执行危险命令”“不要读敏感文件”</li><li>至于会进入模型上下文的内容，secretfilter.js 对私钥、token 和高熵串做脱敏</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-permissions_map.png" alt="桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">安全不能只靠模型自觉：拦截点放在工具执行层</a></li><li><a href="#sec-2">permissions.js：规则优先级与“宁可多问一次”</a></li><li><a href="#sec-3">匹配之前先拆：命令切段、绕过写法与路径归一化</a></li><li><a href="#sec-4">路径边界、内置服务器与子进程的约束</a></li><li><a href="#sec-5">审批卡 UX：粒度要能记住用户的真实意图</a></li><li><a href="#sec-6">规则写错时会发生什么：五条不可绕过的底线</a></li></ol></nav>
 
@@ -179,6 +184,18 @@ function splitCommand(cmd) {
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/permissions.test.js tests/toolscope.test.js tests/secretfilter.test.js tests/winpath.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

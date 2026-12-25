@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026）</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>很多人买第一台云服务器时会卡在同一个问题：2核2G是入门标配，还是性能陷阱？它确实便宜，但便宜不代表适合你。下面不讲玄学，只给可以照着核对的资源账、五类瓶颈对照、自测步骤和升级信号。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>2 核 2G 更适合轻量博客、个人 API、定时任务和低并发服务。</li><li>是否够用主要看内存峰值、数据库占用和并发连接数，而不是 CPU 核数。</li><li>选之前先估算内存账，不够时优先升内存，或把数据库、静态资源拆出去。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/aliyun-2c2g-enough_map.png" alt="2核2G云服务器够用吗？跑博客、MySQL、小程序后端的真实瓶颈（2026） 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 9 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">2核2G的争议不在核数，而在你把它当成了什么</a></li><li><a href="#sec-2">把2核2G拆成可用账本：标称值与可支配值差多少</a></li><li><a href="#sec-3">瓶颈一：内存先被系统和数据库吃掉</a></li><li><a href="#sec-4">瓶颈二：CPU积分与共享算力，短跑不等于长跑</a></li><li><a href="#sec-5">瓶颈三：公网带宽往往比CPU先到上限</a></li><li><a href="#sec-6">瓶颈四：磁盘IO、inode与日志把系统盘写满</a></li><li><a href="#sec-7">瓶颈五：同机耦合带来的OOM与单点风险</a></li><li><a href="#sec-8">下单前自测与升级信号：把2核2G用在刀刃上</a></li><li><a href="#sec-9">出现这些信号就不要再省配置，升级前先把迁移路径问清</a></li></ol></nav>
 
@@ -149,6 +152,15 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>量化常驻内存：在本地启动同一套服务，用free -m或docker stats观察24小时，取峰值而不是平均值；峰值稳定低于可用内存70%再考虑2核2G。</li><li>压一轮真实接口：用wrk、hey或k6打自己的核心接口，看单核条件下QPS与P99延迟的拐点，再决定是否需要多核。</li><li>算一次带宽：首屏资源总大小除以128KB/s，看最坏情况下页面要几秒加载完；超过2秒就该上CDN或升带宽。</li><li>确认实例类型：如果选的是突发性能型，先确认业务是否长时间高CPU；是的话直接换通用型或计算型，不要依赖CPU积分。</li><li>做最小化安装：不装不必要的面板和组件，面板本身也占内存，还会多出一个维护面。</li><li>配置日志轮转与磁盘告警：用logrotate配合磁盘使用率告警，避免磁盘写满把服务一起带走。</li><li>限制内存并配置OOM保护：给关键进程设置内存上限，开启swap应急，确保OOM时终止的是较不重要的进程。</li><li>提前确认升级路径：确认所选产品能否在线升配、能否保留公网IP、数据如何迁移，避免流量上涨后被迫重建实例。</li><li>备份策略先上线：数据库定时备份到对象存储，快照与备份频率按“能接受丢多少数据”来定。</li></ul>
 
 
+<div class="codeblock">
+<h3>下单前自测内存、Swap 与 OOM 记录</h3>
+<pre><code class="language-bash">free -m
+ps aux --sort=-%mem | head -10
+df -h
+dmesg | grep -i -E &#34;oom|killed process&#34; | tail</code></pre>
+<p>把内存、swap、OOM 三类证据收集齐，再决定升配置还是拆服务。</p>
+</div>
+
 
 </section>
 
@@ -162,6 +174,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>查看 Swap 与内核 OOM 记录</h3>
+<pre><code class="language-bash">swapon --show
+journalctl -k | grep -i -E &#34;oom|killed process&#34; | tail -10
+cat /proc/meminfo | grep -E &#34;MemTotal|MemAvailable|SwapTotal|SwapFree&#34;</code></pre>
+<p>内存紧张时先区分是换页、Swap 配置还是 OOM 杀进程，再决定升内存还是拆服务。</p>
+
+</section>
 
 
 

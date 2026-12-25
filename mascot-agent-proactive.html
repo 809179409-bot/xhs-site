@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,8 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 16 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>桌宠如果隔十分钟就冒一句话，用户第一天就会把它关掉。主动搭话需要一个“该不该开口”的调度器：什么情况算时机、什么时候必须闭嘴、一天最多说几次。这篇拆星璃 proactive 模块的判定规则。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>桌宠如果隔十分钟就冒一句话，用户第一天就会把它关掉</li><li>主进程每 60 秒调用一次 tick，模块按固定优先级依次判断四类触发，一个 tick 最多触发一次：return 是离开一段时间后回来…</li><li>先看 enabled、静默时段、冷却、日上限四道闸门</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-proactive_map.png" alt="主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四类触发：按优先级一次只触发一个</a></li><li><a href="#sec-2">默认阈值：45 分钟空闲、90 分钟久坐、20 分钟冷却</a></li><li><a href="#sec-3">统一闸门：静默、冷却、日上限</a></li><li><a href="#sec-4">定时档位与跨天重置</a></li><li><a href="#sec-5">重启恢复与时钟回拨保护</a></li><li><a href="#sec-6">被忽略会退避：连续 3 次没回应就拉长冷却</a></li><li><a href="#sec-7">怎么调参数</a></li><li><a href="#sec-8">主动提醒不生效时，按这个顺序排查</a></li></ol></nav>
 
@@ -163,6 +168,8 @@ function canFire(now) {
 
 
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-hub-auto.png" alt="助理中心里直接调整主动搭话的静默时段与开关（隔离演示数据）" loading="lazy"><figcaption>助理中心里直接调整主动搭话的静默时段与开关（隔离演示数据）</figcaption></figure>
+
 </section>
 
 <section id="sec-8">
@@ -175,6 +182,18 @@ function canFire(now) {
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/proactive.test.js tests/pet-behavior.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

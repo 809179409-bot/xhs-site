@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 23 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>给二次元立绘批量抠图，最烦的不是抠不干净，而是边缘一圈灰雾和零星碎点，放到透明桌宠窗口里特别明显。这篇基于星璃 tooling/cutout.py，讲 IS-Net 概率图的后处理参数为什么这样定。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>星璃用 onnxruntime 直接跑 IS-Net，绕开 rembg 的依赖冲突。</li><li>灰雾主要来自整幅 min-max 拉伸和 alpha 后处理，而不是模型本身。</li><li>NOISE 0.02、ALPHA_FLOOR 64、MIN_AREA 8 分别负责噪声、透明阈值和碎渣清理。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-cutout_map.png" alt="二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">绕开 rembg：直接用 onnxruntime 跑 IS-Net</a></li><li><a href="#sec-2">预处理照官方流程：max 归一化加 ImageNet 均值方差</a></li><li><a href="#sec-3">灰雾的第一处根因：整幅 min-max 拉伸</a></li><li><a href="#sec-4">三个参数分工：NOISE、ALPHA_FLOOR 与 MIN_AREA</a></li><li><a href="#sec-5">帧间稳定与画布保留</a></li><li><a href="#sec-6">什么时候需要调参</a></li></ol></nav>
 
@@ -160,6 +163,18 @@ a[small[labels]] = 0</code></pre>
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>动作/抠图参数改动后的检查要点</h3>
+<pre><code class="language-bash"># 抽帧与编码前先检查素材与帧数
+node tooling/encode_webm.js --help
+# 改完参数后重新生成并核对 manifest 动作数量
+node -e &#34;const m=require(&#39;./app/assets/webm/manifest.json&#39;); console.log(Object.keys(m.actions||m).length)&#34;</code></pre>
+<p>动作管线依赖 ffmpeg 与 Python 图像环境；参数一次只改一项，重新编码后核对动作清单与循环接缝。</p>
+
+</section>
 
 
 

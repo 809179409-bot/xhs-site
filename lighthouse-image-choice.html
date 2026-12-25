@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>轻量应用服务器镜像怎么选？WordPress、宝塔、Docker 对比（2026）</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>镜像列表里 WordPress、宝塔面板、Docker 并排摆着，看起来都写着“一键部署”，但点下创建的那一刻，这台机器后续的变更成本就被定下来了。这篇不推荐某个镜像，而是按“你接下来要做什么”给出判断顺序、三张对照表和一份下单前清单，帮你把选型成本压在前十分钟内，价格与镜像版本以官网为准。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>轻量应用服务器镜像优先选干净的官方系统镜像，面板和预装环境按需再加。</li><li>镜像决定后续维护成本，不是功能越多越好；不熟悉的组件会变成攻击面。</li><li>选之前确认应用兼容的操作系统版本、数据盘挂载和快照备份方式。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/lighthouse-image-choice_map.png" alt="轻量应用服务器镜像怎么选？WordPress、宝塔、Docker 对比（2026） 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">镜像选错的代价，通常在第二年才出现</a></li><li><a href="#sec-2">把“开箱可用”拆成四层：镜像到底预装了什么</a></li><li><a href="#sec-3">WordPress、宝塔、Docker 镜像逐项对照</a></li><li><a href="#sec-4">按接下来三个月要做的事判定：一张选择树</a></li><li><a href="#sec-5">迁移成本算例：从 WordPress 镜像搬到 Docker 要多久</a></li><li><a href="#sec-6">下单前的七项检查清单</a></li><li><a href="#sec-7">内存账：小配置机器上，镜像本身吃掉多少</a></li><li><a href="#sec-8">四个隐性成本，和对应的处理动作</a></li></ol></nav>
 
@@ -131,6 +134,15 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>系统盘容量：应用镜像预装整套环境，Docker 拉取镜像与数据卷同样占空间，先按站点文件 + 数据库 + 镜像体积估个量级，再对照套餐系统盘大小。</li><li>数据库是否同机：数据量和并发上来后，同机数据库会先成为瓶颈，选型时确认将来能否把数据库拆到另一台机器或独立实例上。</li><li>备份方式：快照是否够用、面板或容器的数据如何导出、导出到哪里，别等出事再想；快照是整机回滚手段，不等于长期备份。</li><li>端口与访问控制：轻量应用服务器的防火墙在控制台单独配置，和云服务器安全组是两套概念，需要放行的端口（80、443、面板端口、SSH 端口）逐个确认。</li><li>域名与备案：面向国内访问的站点需要按流程完成备案，镜像选得再合适也绕不过这一步，提前排进时间表。</li><li>首次初始化信息：应用镜像首次启动会生成数据库账号密码或面板入口信息，当场记录下来，避免日后只能重装。</li><li>计费周期：价格与计费方式以官网说明为准，别只按首期预算做决策，续费口径、快照容量是否单独计费也要看清。</li></ul>
 
 
+<div class="codeblock">
+<h3>核对镜像版本、架构与常驻服务</h3>
+<pre><code class="language-bash">cat /etc/os-release
+uname -m
+free -h
+systemctl list-units --type=service --state=running</code></pre>
+<p>镜像选的是起点，不是越多越好；先确认系统版本、架构和常驻服务占用。</p>
+</div>
+
 
 </section>
 
@@ -153,6 +165,18 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>核对镜像预装服务与资源占用</h3>
+<pre><code class="language-bash">systemctl status docker nginx --no-pager 2&gt;/dev/null || true
+free -h
+df -h
+ps aux --sort=-%mem | head -10</code></pre>
+<p>镜像里常驻的服务都会占内存，买完先核对预装组件与资源占用，再决定要不要清理。</p>
+
+</section>
 
 
 

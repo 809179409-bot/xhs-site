@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>规则、提示词与自定义智能体：把 AI 行为当代码来管</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 19 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>提示词散落在代码各处、项目规范靠每次对话重复交代、子代理永远只会一句话回答——这些问题都可以用“文件化”解决。星璃把规则、提示词和自定义智能体都做成 Markdown 或结构化条目，像管理代码一样校验它们。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>提示词散落在代码各处、项目规范靠每次对话重复交代、子代理永远只会一句话回答——这些问题都可以用“文件化”解决</li><li>项目规则放在 rules 目录的 Markdown 文件里，frontmatter 决定生效方式</li><li>新增的两个命令刻意把边界写死</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-rules-prompts_map.png" alt="规则、提示词与自定义智能体：把 AI 行为当代码来管 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 7 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四种规则生效方式：不是所有规则都该常驻</a></li><li><a href="#sec-2">提示词登记册：每条有 ID、版本与指纹</a></li><li><a href="#sec-3">自定义智能体：一个 Markdown 文件就是一个角色</a></li><li><a href="#sec-4">tools 与 dirs：在提示词之外收窄权限</a></li><li><a href="#sec-5">斜杠命令也是提示词：fix 与 impact 的边界</a></li><li><a href="#sec-6">在控制台里一起管理</a></li><li><a href="#sec-7">局限与维护建议</a></li></ol></nav>
 
@@ -171,6 +176,18 @@ function contentHash(e) {
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/rules.test.js tests/prompts.test.js tests/commands.test.js tests/hooks.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -200,6 +217,6 @@ function contentHash(e) {
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "规则、提示词与自定义智能体：把 AI 行为当代码来管", "description": "把提示词、项目规则和子代理角色文件化：规则四种生效方式、提示词版本与 SHA-1 指纹校验、自定义智能体 frontmatter 与权限收窄。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-rules-prompts_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么规则文件要支持四种生效方式？", "acceptedAnswer": {"@type": "Answer", "text": "全局风格适合始终注入，文件相关约定只在碰到对应文件时带上，主题规则按相关性触发，低频规则手动引用。这样既省 token，也避免常驻规则破坏提示词前缀缓存。"}}, {"@type": "Question", "name": "提示词条目为什么要求必须写 version 和 updatedAt？", "acceptedAnswer": {"@type": "Answer", "text": "方便追溯某次行为变化来自哪一版提示词，并配合内容指纹校验。缺少字段会在模块加载时直接抛错，防止带病启动。"}}, {"@type": "Question", "name": "自定义智能体真的能限制可访问目录吗？", "acceptedAnswer": {"@type": "Answer", "text": "能。dirs 会限定它能读取的目录范围，越界调用在执行前被拦下；tools 也能按名字收窄默认只读工具集，这属于工具执行层的硬约束而不是提示词约定。"}}, {"@type": "Question", "name": "改完规则文件要重启吗？", "acceptedAnswer": {"@type": "Answer", "text": "规则模块按文件签名缓存，扫描到变化会刷新缓存，不需要重启进程；自定义智能体也有类似缓存逻辑。若发现没有生效，可以查看控制台扩展页的规则列表确认解析结果。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "规则、提示词与自定义智能体：把 AI 行为当代码来管", "description": "把提示词、项目规则和子代理角色文件化：规则四种生效方式、提示词版本与 SHA-1 指纹校验、自定义智能体 frontmatter 与权限收窄。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-rules-prompts_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么规则文件要支持四种生效方式？", "acceptedAnswer": {"@type": "Answer", "text": "全局风格适合始终注入，文件相关约定只在碰到对应文件时带上，主题规则按相关性触发，低频规则手动引用。这样既省 token，也避免常驻规则破坏提示词前缀缓存。"}}, {"@type": "Question", "name": "提示词条目为什么要求必须写 version 和 updatedAt？", "acceptedAnswer": {"@type": "Answer", "text": "方便追溯某次行为变化来自哪一版提示词，并配合内容指纹校验。缺少字段会在模块加载时直接抛错，防止带病启动。"}}, {"@type": "Question", "name": "自定义智能体真的能限制可访问目录吗？", "acceptedAnswer": {"@type": "Answer", "text": "能。dirs 会限定它能读取的目录范围，越界调用在执行前被拦下；tools 也能按名字收窄默认只读工具集，这属于工具执行层的硬约束而不是提示词约定。"}}, {"@type": "Question", "name": "改完规则文件要重启吗？", "acceptedAnswer": {"@type": "Answer", "text": "规则模块按文件签名缓存，扫描到变化会刷新缓存，不需要重启进程；自定义智能体也有类似缓存逻辑。若发现没有生效，可以查看控制台扩展页的规则列表确认解析结果。"}}]}]}</script>
 </body>
 </html>

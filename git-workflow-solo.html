@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>个人开发者 Git 分支规范：单人项目也要有章法</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合维护个人站点或小型服务器、关心上线流程与排障细节的开发者；不适合零基础纯概念读者。</p>
 <p>很多人一个人写代码时把 Git 当成网盘，改动全部直接推到 main，等到线上出问题才发现没有可回滚的点。本文不照搬团队那套重流程，只给个人开发者一套够用、低负担、能立刻照着做的分支规范。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>单人项目用主干式加短分支就够了，不必照搬团队 GitFlow。</li><li>分支名和提交信息写清楚“做了什么、为什么”，方便半年后的自己回滚。</li><li>合并前跑检查、打标签备份，回滚优先 revert，而不是强推改写历史。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/git-workflow-solo_map.png" alt="个人开发者 Git 分支规范：单人项目也要有章法 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 5 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先说结论：个人项目用主干式就够了</a></li><li><a href="#sec-2">四种常见分支模型的取舍对比</a></li><li><a href="#sec-3">分支命名与提交信息规范</a></li><li><a href="#sec-4">合并与发布前后的检查清单</a></li><li><a href="#sec-5">回滚和备份：给自己留后路</a></li></ol></nav>
 
@@ -137,6 +140,19 @@ git revert &lt;commit&gt;</code></pre>
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>提交前检查与回滚命令</h3>
+<pre><code class="language-bash">git status --short
+git log --oneline -5
+git diff --stat
+# 撤销工作区改动前先确认文件
+git restore -- &lt;file&gt;</code></pre>
+<p>提交前看三眼：状态、最近历史、改动统计；回滚先确认文件路径，别整目录清空。</p>
+
+</section>
 
 
 

@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -71,10 +72,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>个人项目自建 MySQL 还是买 RDS？成本、运维与备份对比</h1>
 <p class="meta">更新于 2026-12-25</p>
 
+<p class="audience"><strong>适合谁读：</strong>适合准备购买云服务器、部署个人项目或维护小型站点的开发者与运维初学者；不适合寻找企业级架构方案的读者。</p>
 <p>很多个人开发者第一次给项目配数据库时，会盯着两个数字：一台云服务器月费，和一个小规格 RDS 月费。但真正影响体验的往往不是这两个数字，而是数据误删后多久能恢复、磁盘写满时谁先发现、以及你愿不愿意在周末处理主从延迟。下面用成本账本、对比表和恢复能力指标，把这道选择题拆成可执行的判断步骤。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>自建 MySQL 成本低、可控，但备份、升级、慢查询和安全都要自己负责。</li><li>RDS 省运维、自带备份与监控，成本更高且受实例规格约束。</li><li>数据量小、能接受手工运维时自建够用；对恢复时间有要求就选托管。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/self-host-mysql-vs-rds_map.png" alt="个人项目自建 MySQL 还是买 RDS？成本、运维与备份对比 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先看一个判断问题：数据能不能在半天内重建</a></li><li><a href="#sec-2">把月账单拆开：六项成本账本与算例公式</a></li><li><a href="#sec-3">六个维度逐项对比：RDS 与自建 MySQL 的边界</a></li><li><a href="#sec-4">自建 MySQL 要补的运维课：四类能力与八项动作</a></li><li><a href="#sec-5">RDS 也不是买了就完事：平台负责边界与仍需自管的项</a></li><li><a href="#sec-6">备份与恢复：RPO/RTO、保留策略与演练清单</a></li><li><a href="#sec-7">三种方案的成本算例模板：全自建、全 RDS、混合</a></li><li><a href="#sec-8">混合方案、迁移与常见误区</a></li></ol></nav>
 
@@ -131,6 +134,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <ul><li>记录目标：写下业务可接受的 RPO 和 RTO，例如丢失不超过 1 小时、恢复不超过 2 小时。</li><li>准备临时实例：确认有足够磁盘和相同版本，避免恢复时才发现空间不够。</li><li>执行恢复：从备份文件恢复全量，再回放 binlog 到指定时间点。</li><li>验证数据：核对表数量、关键行数、字符集、时区和 SQL 模式。</li><li>跑业务查询：用应用账号执行核心读写，确认权限和连接串可用。</li><li>记录耗时：把恢复开始、完成、验证完成的时间写进文档，更新 RTO 估算。</li></ul>
 
 
+<div class="codeblock">
+<h3>核对关键配置并验证备份可解压</h3>
+<pre><code class="language-bash">mysql -e &#34;SHOW VARIABLES WHERE Variable_name IN (&#39;innodb_buffer_pool_size&#39;,&#39;max_connections&#39;);&#34;
+mysqldump --single-transaction -u backup_user -p mydb | gzip &gt; /backup/mydb-test.sql.gz
+gzip -t /backup/mydb-test.sql.gz</code></pre>
+<p>自建省下的钱要用定期恢复演练兜底；托管则要确认备份保留与恢复时长。</p>
+</div>
+
 
 </section>
 
@@ -153,6 +164,17 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>核对数据库存活与数据目录占用</h3>
+<pre><code class="language-bash">mysqladmin ping -u backup_user -p
+sudo du -sh /var/lib/mysql
+mysql -e &#34;SHOW SLAVE STATUS\G&#34; 2&gt;/dev/null | head -20 || true</code></pre>
+<p>先确认数据库存活与数据目录增长，再评估备份、复制与恢复演练是否满足恢复目标。</p>
+
+</section>
 
 
 

@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -69,12 +70,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>任务看板不串条目：稳定 ID、整份替换认领与只读降级</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 10 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>聊天里让 Agent 做事，控制台里能看到同一份待办——听起来简单，做起来最容易出的问题是“串条目”：模型改一次清单，用户刚点的删除就落到了别的任务上。这篇拆看板数据层怎么用稳定 ID、认领和只读降级解决这个问题。</p>
 
+<div class="tldr"><strong>三行速览</strong><ul><li>聊天里让 Agent 做事，控制台里能看到同一份待办——听起来简单，做起来最容易出的问题是“串条目”：模型改一次清单，用户刚点的删除就落到了别的任务上</li><li>看板不是另建的一份清单，而是把所有会话的待办汇总起来展示，和聊天里的 todo 工具读写同一个 todos.json</li><li>同一条存在状态、优先级、截止时间、验收条件和执行结果等字段</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-task-board_map.png" alt="任务看板不串条目：稳定 ID、整份替换认领与只读降级 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">看板与聊天待办是同一份数据</a></li><li><a href="#sec-2">稳定 ID：解决整份替换与局部操作的错位</a></li><li><a href="#sec-3">条目级操作：看板上不再整份替换</a></li><li><a href="#sec-4">落盘与只读降级：读不到时绝不覆盖</a></li><li><a href="#sec-5">验收条件、逾期与断点续跑</a></li><li><a href="#sec-6">上限与取舍</a></li></ol></nav>
 
@@ -160,6 +165,18 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 
 
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/todos.test.js tests/sessions.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
+
 
 
 <section>
@@ -189,6 +206,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "任务看板不串条目：稳定 ID、整份替换认领与只读降级", "description": "Agent 任务看板的数据层设计：稳定 ID、模型整份替换时的认领规则、条目级操作、12 条未完成上限、验收条件与读取失败时的只读降级。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-task-board_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "模型重写待办清单，会不会把用户的进度冲掉？", "acceptedAnswer": {"@type": "Answer", "text": "不会。模型整份替换时新条目会按稳定 ID 或内容一致认领旧条目，优先级、截止时间、验收条件、完成时间与执行状态都沿用旧值；用户在看板上的操作则走条目级写入。"}}, {"@type": "Question", "name": "todos.json 损坏了会直接清空吗？", "acceptedAnswer": {"@type": "Answer", "text": "解析失败会先把原文件备份成带时间戳的 corrupt 文件再重置；如果是读取权限错误导致的读失败，则进入只读模式，绝不会用内存里的空清单覆盖磁盘文件。"}}, {"@type": "Question", "name": "为什么桌宠会提醒“还有几步没做完”？", "acceptedAnswer": {"@type": "Answer", "text": "启动时会扫描所有会话，找出还有未完成条目的会话并记入待续跑集合。用户下次进入该会话时提示一次，提示后销号，不会反复打扰。"}}, {"@type": "Question", "name": "看板支持给任务设置验收条件吗？", "acceptedAnswer": {"@type": "Answer", "text": "支持。待办可以携带 acceptance 字段，模型整份重写时如果没有提到这个字段会沿用旧值，显式给空串才会清除。控制台和模型侧使用的是同一份字段。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "任务看板不串条目：稳定 ID、整份替换认领与只读降级", "description": "Agent 任务看板的数据层设计：稳定 ID、模型整份替换时的认领规则、条目级操作、12 条未完成上限、验收条件与读取失败时的只读降级。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-task-board_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "模型重写待办清单，会不会把用户的进度冲掉？", "acceptedAnswer": {"@type": "Answer", "text": "不会。模型整份替换时新条目会按稳定 ID 或内容一致认领旧条目，优先级、截止时间、验收条件、完成时间与执行状态都沿用旧值；用户在看板上的操作则走条目级写入。"}}, {"@type": "Question", "name": "todos.json 损坏了会直接清空吗？", "acceptedAnswer": {"@type": "Answer", "text": "解析失败会先把原文件备份成带时间戳的 corrupt 文件再重置；如果是读取权限错误导致的读失败，则进入只读模式，绝不会用内存里的空清单覆盖磁盘文件。"}}, {"@type": "Question", "name": "为什么桌宠会提醒“还有几步没做完”？", "acceptedAnswer": {"@type": "Answer", "text": "启动时会扫描所有会话，找出还有未完成条目的会话并记入待续跑集合。用户下次进入该会话时提示一次，提示后销号，不会反复打扰。"}}, {"@type": "Question", "name": "看板支持给任务设置验收条件吗？", "acceptedAnswer": {"@type": "Answer", "text": "支持。待办可以携带 acceptance 字段，模型整份重写时如果没有提到这个字段会沿用旧值，显式给空串才会清除。控制台和模型侧使用的是同一份字段。"}}]}]}</script>
 </body>
 </html>

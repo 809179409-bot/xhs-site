@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 29 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>定时提醒谁都能写，难的是让它可靠：同一天不重复触发、文件变化不误报、失败后按退避重试、静默时段不打扰。星璃把自动化拆成一个 591 行的纯逻辑模块，调度与执行由主进程注入。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>5 种触发（once/daily/interval/file/cron）加 3 种动作（notify/prompt/briefing），最多 50 条规则。</li><li>文件监听首次只建基线，之后按 mtime 和大小变化触发，可选内容正则匹配。</li><li>失败按指数退避重试，耗尽后才推进周期；静默时段内不执行、不补发。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-automations_map.png" alt="给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么把定时任务做成规则，而不是写死几个提醒</a></li><li><a href="#sec-2">5 种触发：once / daily / interval / file / cron</a></li><li><a href="#sec-3">Cron 解析：5 段、0/7 都算周日、日周同时限定时取并集</a></li><li><a href="#sec-4">失败重试：指数退避，耗尽才算这个周期结束</a></li><li><a href="#sec-5">静默时段、导入导出与纯函数测试</a></li><li><a href="#sec-6">边界：哪些事交给系统计划任务更稳</a></li></ol></nav>
 
@@ -158,6 +161,18 @@ if (willRetry) {
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/automations.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 

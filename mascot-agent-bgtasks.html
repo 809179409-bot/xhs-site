@@ -30,6 +30,7 @@ p{margin:12px 0}
 .tldr strong{display:block;margin-bottom:4px}
 .tldr ul{margin:0;padding-left:20px}
 .tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
 .toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
 .toc strong{display:block;margin-bottom:4px}
 .toc ol{margin:0;padding-left:20px}
@@ -73,10 +74,12 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <div class="series-nav">星璃桌面 Agent 实战系列 · 第 15 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
+<p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>把任务丢给桌宠去后台跑，自己继续聊别的，体验很好，但队列要回答几个问题：现在跑到哪了、能不能同时跑两件、崩溃重启后算什么状态。星璃把队列逻辑拆成零 Electron 依赖的模块，用 6 个状态和几条硬约束把它管住。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>后台任务用 queued/running/waiting-confirm/done/failed/interrupted 六个状态描述完整生命周期。</li><li>队列 FIFO 串行、原子落盘，重启后未完成任务标记为 interrupted，而不是假装还在跑。</li><li>需要确认的任务进入等待态，队列和终态历史会裁剪，避免文件无限增长。</li></ul></div>
 
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-bgtasks_map.png" alt="后台任务队列：6 个状态、FIFO 串行与重启后的 interrupted 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
 <nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么同一时刻只跑一件事</a></li><li><a href="#sec-2">六个状态与幂等收尾</a></li><li><a href="#sec-3">FIFO 与上限：20 条活跃、50 条终态</a></li><li><a href="#sec-4">落盘：临时文件加 rename，损坏先备份再重置</a></li><li><a href="#sec-5">状态怎么回到界面</a></li><li><a href="#sec-6">适用边界</a></li></ol></nav>
 
@@ -161,6 +164,18 @@ for (const t of tasks) {
 </section>
 
 
+
+<section>
+<h2>补充代码</h2>
+
+<h3>改动后的验证命令</h3>
+<pre><code class="language-bash">npm run check
+node --test tests/bgtasks.test.js tests/progress.test.js tests/atomic-write.test.js
+# 全部用例回归
+npm test</code></pre>
+<p>先跑检查和相关单测，最后跑一遍完整测试；测试文件均位于 app/tests，按实际改动补充。</p>
+
+</section>
 
 
 
