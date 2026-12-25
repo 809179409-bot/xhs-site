@@ -65,13 +65,13 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</h1>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 2 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 2 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>桌面 Agent 一旦能跑命令、能改文件，风险就从页面上的错字变成真实的文件误删或敏感信息泄露。本文拆解星璃在权限、路径和密钥上的实现：permissions.js 的规则优先级、命令切段与路径归一化、MCP 内置服务器的读写边界、密钥脱敏，以及四档审批粒度的取舍。</p>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">安全不能只靠模型自觉：拦截点放在工具执行层</a></li><li><a href="#sec-2">permissions.js：规则优先级与“宁可多问一次”</a></li><li><a href="#sec-3">匹配之前先拆：命令切段、绕过写法与路径归一化</a></li><li><a href="#sec-4">路径边界、内置服务器与子进程的约束</a></li><li><a href="#sec-5">审批卡 UX：粒度要能记住用户的真实意图</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">安全不能只靠模型自觉：拦截点放在工具执行层</a></li><li><a href="#sec-2">permissions.js：规则优先级与“宁可多问一次”</a></li><li><a href="#sec-3">匹配之前先拆：命令切段、绕过写法与路径归一化</a></li><li><a href="#sec-4">路径边界、内置服务器与子进程的约束</a></li><li><a href="#sec-5">审批卡 UX：粒度要能记住用户的真实意图</a></li><li><a href="#sec-6">规则写错时会发生什么：五条不可绕过的底线</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-permissions_diagram.png" alt="桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -164,6 +164,15 @@ function splitCommand(cmd) {
 
 </section>
 
+<section id="sec-6">
+<h2>规则写错时会发生什么：五条不可绕过的底线</h2>
+<p>第一条是 deny 永远优先于 allow：同一条操作同时命中两条规则时直接拒绝，而不是看哪条先写。第二条是复合命令必须每一段都命中 allow 才放行，只放行前半段、后半段夹带别的命令会被拦下。</p><p>第三条是动态拼接不自动放行：命令里出现 $()、反引号、重定向或 Windows 的 %VAR%、!VAR! 时，静态规则无法判断最终执行内容，即使前缀命中 allow 也不会放行。第四条是拒绝规则会先归一化空白与引号，避免靠多加空格或引号绕过 deny。</p><p>第五条是空 pattern 一律拒绝写入，手改清单遗留的空规则对 allow 不放行、对 deny 仍然全拒；清单文件损坏时会先备份再重置，不会把原文件直接覆盖。审批档位只接受四个合法值，其余值一律拒绝。验证可运行 node --test tests/permissions.test.js tests/toolscope.test.js tests/secretfilter.test.js。</p>
+
+<table><thead><tr><th>场景</th><th>预期行为</th><th>原因</th></tr></thead><tbody><tr><td>deny 与 allow 同时命中</td><td>拒绝执行</td><td>安全优先，避免宽泛放行吞掉明确拒绝</td></tr><tr><td>复合命令只命中前半段</td><td>不放行</td><td>每一段都必须命中 allow</td></tr><tr><td>命令含 $()、反引号、重定向</td><td>绝不自动放行</td><td>静态分析无法确定真实执行内容</td></tr><tr><td>规则 pattern 为空</td><td>写入被拒，手改残留也不放行</td><td>防止空规则匹配一切</td></tr><tr><td>清单文件损坏</td><td>备份原文件后重置</td><td>保留现场，避免下一次保存覆盖</td></tr></tbody></table>
+
+
+</section>
+
 
 
 
@@ -195,6 +204,6 @@ function splitCommand(cmd) {
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权", "description": "桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。", "dateModified": "2026-12-21", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-permissions_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么一定要 deny 优先，而不是命中 allow 就放行？", "acceptedAnswer": {"@type": "Answer", "text": "因为 allow 规则通常写得宽泛，容易覆盖一大类操作。如果 allow 优先，一条曾经明确拒绝过的操作，会因为某个宽泛 allow 命中而被放回来。我选择先扫 deny 再扫 allow，用多弹几次卡的代价，避免明确拒绝过的操作被 allow 覆盖。"}}, {"@type": "Question", "name": "规则清单为空时为什么不让它全放行？", "acceptedAnswer": {"@type": "Answer", "text": "空清单只说明还没记过任何意图，不代表用户授权过。这种情况下默认仍是每次询问（除非用户明确切到 off 档），把决定权交回给人，等用户通过审批档位把意图显式记下来再放行。"}}, {"@type": "Question", "name": "只做路径前缀匹配能不能挡住项目外的访问？", "acceptedAnswer": {"@type": "Answer", "text": "不够。同一路径存在不同写法，NTFS 别名路径会让规则匹配落空，所以要用 winpath.js 归一化后再匹配；命令正文里也可能引用项目外路径，所以由 toolscope.js 单独检查写文件或命令正文里的引用；命令侧还要先切段并拦截 $()、反引号、重定向、%VAR% 这类写法。"}}, {"@type": "Question", "name": "API Key 现在存在哪里，旧的明文配置怎么处理？", "acceptedAnswer": {"@type": "Answer", "text": "secrets.js 用 Electron safeStorage 加密保存 API Key，环境变量优先。首次启动后会把明文配置迁移到加密存储，并从 config.json 中删除，避免明文继续留在磁盘上。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权", "description": "桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-permissions_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么一定要 deny 优先，而不是命中 allow 就放行？", "acceptedAnswer": {"@type": "Answer", "text": "因为 allow 规则通常写得宽泛，容易覆盖一大类操作。如果 allow 优先，一条曾经明确拒绝过的操作，会因为某个宽泛 allow 命中而被放回来。我选择先扫 deny 再扫 allow，用多弹几次卡的代价，避免明确拒绝过的操作被 allow 覆盖。"}}, {"@type": "Question", "name": "规则清单为空时为什么不让它全放行？", "acceptedAnswer": {"@type": "Answer", "text": "空清单只说明还没记过任何意图，不代表用户授权过。这种情况下默认仍是每次询问（除非用户明确切到 off 档），把决定权交回给人，等用户通过审批档位把意图显式记下来再放行。"}}, {"@type": "Question", "name": "只做路径前缀匹配能不能挡住项目外的访问？", "acceptedAnswer": {"@type": "Answer", "text": "不够。同一路径存在不同写法，NTFS 别名路径会让规则匹配落空，所以要用 winpath.js 归一化后再匹配；命令正文里也可能引用项目外路径，所以由 toolscope.js 单独检查写文件或命令正文里的引用；命令侧还要先切段并拦截 $()、反引号、重定向、%VAR% 这类写法。"}}, {"@type": "Question", "name": "API Key 现在存在哪里，旧的明文配置怎么处理？", "acceptedAnswer": {"@type": "Answer", "text": "secrets.js 用 Electron safeStorage 加密保存 API Key，环境变量优先。首次启动后会把明文配置迁移到加密存储，并从 config.json 中删除，避免明文继续留在磁盘上。"}}]}]}</script>
 </body>
 </html>

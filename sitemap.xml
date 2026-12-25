@@ -16,9 +16,9 @@
   <url><loc>https://809179409-bot.github.io/xhs-site/security-group-basics.html</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mcp-server-build-guide.html</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mcp-vs-function-calling.html</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html</loc><lastmod>2026-12-21</lastmod></url>
-  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-rag-anchor.html</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html</loc><lastmod>2026-12-21</lastmod></url>
@@ -36,14 +36,14 @@
   <url><loc>https://809179409-bot.github.io/xhs-site/log-management-basics.html</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-experience-network.html</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-memory-tiers.html</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-task-board.html</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-subagents.html</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-bgtasks.html</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-proactive.html</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-proactive.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-rules-prompts.html</loc><lastmod>2026-12-22</lastmod></url>
@@ -53,5 +53,11 @@
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-anchors.html</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-series.html</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-screen-coach.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-test-impact.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://809179409-bot.github.io/xhs-site/mascot-agent-series.html</loc><lastmod>2026-12-25</lastmod></url>
 </urlset>

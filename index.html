@@ -125,7 +125,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a>
 <p>拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</p>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 </div>
 
 <div class="card">
@@ -137,7 +137,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a>
 <p>桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</p>
-<p class="meta">更新于 2026-12-21</p>
+<p class="meta">更新于 2026-12-25</p>
 </div>
 
 <div class="card">
@@ -245,7 +245,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-recall-fusion.html">三库融合检索：为什么经验卡不参加 RRF 混排</a>
 <p>经验卡、知识库、代码库三路召回怎么合并：RRF 按名次融合、单库最多占七成配额、跨库去重与失败隔离，以及经验卡为何单独成一节。</p>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 </div>
 
 <div class="card">
@@ -257,7 +257,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a>
 <p>多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。</p>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 </div>
 
 <div class="card">
@@ -269,7 +269,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a>
 <p>Agent 写文件的撤销机制：写前基线、逐块撤销要求文件未被改动、整份回滚跳过外部修改、按会话分账与内存上限淘汰。</p>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 </div>
 
 <div class="card">
@@ -287,7 +287,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <div class="card">
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-proactive.html">主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限</a>
 <p>桌面桌宠的主动提醒调度：四类触发按优先级判定、静默时段与冷却闸门、每日 8 次上限、定时档位跨天重置与重启状态恢复。</p>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 </div>
 
 <div class="card">
@@ -342,6 +342,42 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anchors.html">经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型</a>
 <p>拆解经验网络的锚点模型：卡片为什么通过锚点聚合、归一化为何只做精确归并、星图为何锚点优先，以及锚点如何影响检索、复习与周报。</p>
 <p class="meta">更新于 2026-12-22</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-screen-coach.html">屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作</a>
+<p>星璃屏幕教练的实现拆解：从框选截图、视觉模型输出 JSON 步骤、归一化坐标标注，到解析失败的纯文本兜底与只引导不代点的安全边界。</p>
+<p class="meta">更新于 2026-12-25</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a>
+<p>星璃自动化规则引擎拆解：once/daily/interval/file/cron 五种触发如何判定，静默时段与指数退避怎么设计，以及导入导出和纯函数测试的边界。</p>
+<p class="meta">更新于 2026-12-25</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</a>
+<p>星璃助理中心的实现拆解：今日简报如何用纯函数聚合五类数据，归档文件如何原子写入与限制 200 条，界面如何用 textContent 防注入，以及定时推送的边界。</p>
+<p class="meta">更新于 2026-12-25</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</a>
+<p>星璃多格式文档导入拆解：DOCX/PPTX/XLSX 如何用 JSZip 解析，扫描版 PDF 如何回退 OCR，Tesseract 与 Poppler 如何探测，以及 30MB 和 12 万字符限制的取舍。</p>
+<p class="meta">更新于 2026-12-25</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html">本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界</a>
+<p>星璃本地模型接入模块拆解：5 个本地运行时如何探测、超时与 127.0.0.1 限制、模型列表校验、Ollama 拉取与连通性测试，以及显存建议和安全边界。</p>
+<p class="meta">更新于 2026-12-25</p>
+</div>
+
+<div class="card">
+<a href="https://809179409-bot.github.io/xhs-site/mascot-agent-test-impact.html">子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮</a>
+<p>星璃子代理验收链路拆解：按文件名与目录挑相关测试、验证命令三段回退、默认 2 轮最多 3 轮的自动修复回环，以及命名匹配挑不到测试时的误判边界。</p>
+<p class="meta">更新于 2026-12-25</p>
 </div>
 
 </main>

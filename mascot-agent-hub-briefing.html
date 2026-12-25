@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话 | 云选笔记</title>
+<meta name="description" content="星璃助理中心的实现拆解：今日简报如何用纯函数聚合五类数据，归档文件如何原子写入与限制 200 条，界面如何用 textContent 防注入，以及定时推送的边界。">
+<meta name="keywords" content="助理中心,今日简报,桌面Agent,数据聚合,归档,防注入,Electron多窗口">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-hub-briefing_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话">
+<meta property="og:description" content="星璃助理中心的实现拆解：今日简报如何用纯函数聚合五类数据，归档文件如何原子写入与限制 200 条，界面如何用 textContent 防注入，以及定时推送的边界。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 30 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p>每天打开电脑，先想“今天该干什么”其实很费脑子。星璃新增的助理中心把待办、到期经验卡、记忆、Git 状态和天气汇总成一段中文简报，还能定时推送并归档回看。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么需要一个独立的助理中心窗口</a></li><li><a href="#sec-2">今日简报：把五类数据压成一段可朗读的中文</a></li><li><a href="#sec-3">简报字段怎么算：数据必须由主进程给</a></li><li><a href="#sec-4">归档与副作用：200 条上限、原子写与非法 id 拦截</a></li><li><a href="#sec-5">三个页签：简报、自动化与记忆经验卡共用一套防注入写法</a></li><li><a href="#sec-6">边界：简报不做决策，也不替用户发送</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-hub-briefing_diagram.png" alt="助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>为什么需要一个独立的助理中心窗口</h2>
+<p>聊天窗口负责对话，控制台负责配置和诊断，但“今天要做什么”更像一个每天打开看一眼的仪表盘，塞进聊天气泡会打断对话，放进控制台又太工程化，于是新增了常驻的助理中心窗口。</p><p>窗口里有三个页签：今日简报、自动化、记忆与经验卡。它只通过 preload-hub.js 暴露的窄接口与主进程通信，数据统一由 hub-data 返回，包括最近简报、最近 20 条归档、自动化规则和设置、当前记忆与到期卡。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>今日简报：把五类数据压成一段可朗读的中文</h2>
+<p>briefing.js 只有 102 行，是一个纯函数模块：输入待办、到期经验卡、记忆条数、Git 状态和天气，输出带结构化 stats 的简报文本，不读写文件、不依赖 Electron，方便直接单测。</p><p>开头按当前小时切换问候语：6 点前是“夜深了”，11 点前“早上好”，14 点前“中午好”，18 点前“下午好”，之后是“晚上好”。待办最多列出 4 条未完成项并标出进行中，到期卡最多列 3 张，记忆只播条数，不把内容直接念出来。</p>
+
+<table><thead><tr><th>数据来源</th><th>简报里怎么呈现</th><th>上限控制</th></tr></thead><tbody><tr><td>待办</td><td>总数、完成数、未完成数，列前 4 条未完成</td><td>超出显示“还有 N 条”</td></tr><tr><td>到期经验卡</td><td>总数，列前 3 张症状或标题</td><td>超出显示“还有 N 张”</td></tr><tr><td>长期记忆</td><td>只播报条数，不念具体内容</td><td>不暴露细节</td></tr><tr><td>Git 工作区</td><td>分支名与未提交改动数量</td><td>仅一句话</td></tr><tr><td>天气</td><td>有数据时补充温度和天气</td><td>无数据就省略</td></tr></tbody></table>
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-hub-today.png" alt="今日简报把 9 条待办、12 张到期经验卡、9 条记忆与 Git 改动汇总成一段话" loading="lazy"><figcaption>今日简报把 9 条待办、12 张到期经验卡、9 条记忆与 Git 改动汇总成一段话</figcaption></figure>
+
+</section>
+
+<section id="sec-3">
+<h2>简报字段怎么算：数据必须由主进程给</h2>
+<p>渲染层不自己读文件，待办来自任务看板存储，到期卡来自经验库按今日到期筛选，记忆条数来自记忆库，Git 状态通过项目检测拿到，天气取已有缓存。所有数据在主进程汇总后一次性通过 hub-data 下发。</p><p>buildBriefing 对缺失字段有兜底：没有待办时明确说“当前会话还没有待办清单”，没有到期卡就不出现这一段，Git 或天气拿不到就不写，避免简报里出现 undefined 或空标题。</p>
+
+
+
+<div class="codeblock">
+<h3>简报输出骨架（app/briefing.js）</h3>
+<pre><code class="language-js">function buildBriefing(input = {}, now = new Date()) {
+  const todos = Array.isArray(input.todos) ? input.todos : [];
+  const done = todos.filter((t) =&gt; t &amp;&amp; t.status === &#39;completed&#39;).length;
+  const pending = todos.filter((t) =&gt; t &amp;&amp; t.status !== &#39;completed&#39;);
+  const doing = todos.filter((t) =&gt; t &amp;&amp; t.status === &#39;in_progress&#39;);
+  const lines = [];
+  lines.push(`【今日简报 · ${dateText} ${weekdayZh(d)}】`);
+  lines.push(`${greetingOf(d.getHours())}，这是今天的本地小结：`);
+  // 待办 / 到期卡 / 记忆 / Git / 天气逐段追加，缺数据就跳过
+  return { date: dateText, title: `今日简报 ${dateText}`, text: lines.join(&#39;\n&#39;), stats };
+}</code></pre>
+<p>纯函数输出文本与 stats，界面和定时推送共用同一份结果，便于核对数字。</p>
+</div>
+
+
+</section>
+
+<section id="sec-4">
+<h2>归档与副作用：200 条上限、原子写与非法 id 拦截</h2>
+<p>每次生成简报会同时调用 briefingStore.save，把记录写到 data/briefings 下的独立 JSON 文件，文件名由日期时间加 4 位随机后缀组成，避免同一秒内多次生成互相覆盖。记录里保留日期、标题、正文、stats、来源和创建时间。</p><p>最多保留 200 条，超出按时间清理旧文件。写入先写临时文件再改名；读取时单份损坏就跳过，不影响其它历史。删除和读取都要过 validateId 正则校验，拒绝包含路径分隔符的 id，防止路径穿越。</p>
+<ul><li>归档上限 200 条，超出自动清理最旧文件</li><li>单份 JSON 损坏时跳过，不拖垮整个历史列表</li><li>临时文件加改名，写入中断不会留下半截记录</li><li>id 只允许字母数字和点、下划线、短横线</li><li>导出 Markdown 支持当前简报或指定历史记录</li></ul>
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>三个页签：简报、自动化与记忆经验卡共用一套防注入写法</h2>
+<p>hub.js 里所有用户内容都通过 textContent 写入，而不是 innerHTML：待办标题、记忆文本、经验卡症状、自动化名称都可能包含尖括号或脚本片段，直接拼 HTML 会带来注入风险。</p><p>记忆页签展示当前记忆与归档记录，并列出“趁休息复习一张”的到期经验卡；自动化页签直接操作规则列表与全局设置。三个页签共享同一份 hub-data 快照，切换时不需要重新拉起窗口。</p><p>自动化列表的展示文案也在 hub.js 里统一处理：fmtNext 根据规则类型给出“下次时间”“监听变化”或“即将执行”；historyLines 把最近 4 条历史标成自动、手动或重试，并用对勾与叉号区分成功失败。</p>
+
+
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-hub-memory.png" alt="记忆与经验卡页签：左侧展示当前会话记忆，右侧是到期经验卡的复习队列" loading="lazy"><figcaption>记忆与经验卡页签：左侧展示当前会话记忆，右侧是到期经验卡的复习队列</figcaption></figure>
+
+</section>
+
+<section id="sec-6">
+<h2>边界：简报不做决策，也不替用户发送</h2>
+<p>简报只做本地汇总和播报，不会自动修改待办、不会替用户回复消息，也不会把内容上传到额外服务；需要“生成后推送”的场景，由自动化规则里的 briefing 动作显式触发。</p><p>如果某个数据源读取失败，简报仍然会生成，只是对应段落省略；归档失败也不影响本次展示，只在日志里告警。对需要严格审计的场景，可以结合“导出 Markdown”保留一份外部记录。</p><p>界面反馈也做了时限控制：普通提示 2.2 秒自动消失，出错提示延长到 3.6 秒，避免提示长期遮挡列表；对无效操作统一用 toast 告知，不做静默失败。</p>
+
+
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-hub-auto.png" alt="自动化页签的全局设置：静默时段、开机自启与主动搭话参数" loading="lazy"><figcaption>自动化页签的全局设置：静默时段、开机自启与主动搭话参数</figcaption></figure>
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>今日简报会上传我的待办和记忆吗？</h3><p>简报是本地纯函数聚合，读取本机待办、经验卡、记忆和 Git 状态后汇总成文本，不会因为生成简报而上传这些内容；只有你把它作为 prompt 动作发给模型时才会发送。</p><h3>历史简报保存在哪里，能保留多久？</h3><p>保存在本机 data/briefings 目录下的 JSON 文件，最多保留 200 条，超出按时间清理较旧记录，单份文件损坏会被跳过。</p><h3>为什么记忆只播报条数？</h3><p>简报常常会被朗读或在桌面上直接展示，只报数量可以提示记忆规模，又不会把具体私人内容念出来，需要查看时进记忆页签。</p><h3>归档失败会影响简报使用吗？</h3><p>不会。归档异常只写日志告警，本次简报仍会正常返回并展示，下一次生成会重新尝试保存。</p>
+</section>
+
+
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-screen-coach.html">屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html">本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话", "description": "星璃助理中心的实现拆解：今日简报如何用纯函数聚合五类数据，归档文件如何原子写入与限制 200 条，界面如何用 textContent 防注入，以及定时推送的边界。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-hub-briefing_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "今日简报会上传我的待办和记忆吗？", "acceptedAnswer": {"@type": "Answer", "text": "简报是本地纯函数聚合，读取本机待办、经验卡、记忆和 Git 状态后汇总成文本，不会因为生成简报而上传这些内容；只有你把它作为 prompt 动作发给模型时才会发送。"}}, {"@type": "Question", "name": "历史简报保存在哪里，能保留多久？", "acceptedAnswer": {"@type": "Answer", "text": "保存在本机 data/briefings 目录下的 JSON 文件，最多保留 200 条，超出按时间清理较旧记录，单份文件损坏会被跳过。"}}, {"@type": "Question", "name": "为什么记忆只播报条数？", "acceptedAnswer": {"@type": "Answer", "text": "简报常常会被朗读或在桌面上直接展示，只报数量可以提示记忆规模，又不会把具体私人内容念出来，需要查看时进记忆页签。"}}, {"@type": "Question", "name": "归档失败会影响简报使用吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。归档异常只写日志告警，本次简报仍会正常返回并展示，下一次生成会重新尝试保存。"}}]}]}</script>
+</body>
+</html>

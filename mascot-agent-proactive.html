@@ -65,13 +65,13 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 16 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 16 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>桌宠如果隔十分钟就冒一句话，用户第一天就会把它关掉。主动搭话需要一个“该不该开口”的调度器：什么情况算时机、什么时候必须闭嘴、一天最多说几次。这篇拆星璃 proactive 模块的判定规则。</p>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四类触发：按优先级一次只触发一个</a></li><li><a href="#sec-2">默认阈值：45 分钟空闲、90 分钟久坐、20 分钟冷却</a></li><li><a href="#sec-3">统一闸门：静默、冷却、日上限</a></li><li><a href="#sec-4">定时档位与跨天重置</a></li><li><a href="#sec-5">重启恢复与时钟回拨保护</a></li><li><a href="#sec-6">被忽略会退避：连续 3 次没回应就拉长冷却</a></li><li><a href="#sec-7">怎么调参数</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">四类触发：按优先级一次只触发一个</a></li><li><a href="#sec-2">默认阈值：45 分钟空闲、90 分钟久坐、20 分钟冷却</a></li><li><a href="#sec-3">统一闸门：静默、冷却、日上限</a></li><li><a href="#sec-4">定时档位与跨天重置</a></li><li><a href="#sec-5">重启恢复与时钟回拨保护</a></li><li><a href="#sec-6">被忽略会退避：连续 3 次没回应就拉长冷却</a></li><li><a href="#sec-7">怎么调参数</a></li><li><a href="#sec-8">主动提醒不生效时，按这个顺序排查</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-proactive_diagram.png" alt="主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -160,6 +160,15 @@ function canFire(now) {
 
 </section>
 
+<section id="sec-8">
+<h2>主动提醒不生效时，按这个顺序排查</h2>
+<p>先确认总开关 enabled 是否打开，再看当前时间是否落在静默时段内（支持跨午夜，起止相同视为不静默）。接着检查冷却时间与当日上限是否已耗尽，这两个计数器按自然日重置，跨天会恢复额度。</p><p>如果都正常，检查是否触发了被忽略退避：连续 3 次主动搭话没有回应后，冷却和日上限会按倍数拉长，用户再次发消息才会清零。重启后这些退避状态会从落盘文件恢复；状态文件损坏或时钟回拨时程序不会崩溃，而是按默认状态继续运行。</p><p>还有一种容易忽略的情况是状态落盘失败：此时计数仍会在内存递增、程序只告警一次，并在 status 里暴露 persistError。排查时可以直接查看 status 输出，再运行 node --test tests/proactive.test.js 核对边界行为。</p>
+<ul><li>先看 enabled、静默时段、冷却、日上限四道闸门</li><li>连续忽略 3 次会进入退避，用户回应即清零</li><li>状态文件坏或时钟回拨不影响启动</li><li>落盘失败看 status.persistError，不会反复刷日志</li></ul>
+
+
+
+</section>
+
 
 
 
@@ -191,6 +200,6 @@ function canFire(now) {
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限", "description": "桌面桌宠的主动提醒调度：四类触发按优先级判定、静默时段与冷却闸门、每日 8 次上限、定时档位跨天重置与重启状态恢复。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-proactive.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-proactive_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么有时候坐了很久也没有提醒？", "acceptedAnswer": {"@type": "Answer", "text": "先检查是否处于静默时段、冷却时间内或当天次数已用完，这三道闸门任一命中都会拒绝触发；另外定时档位每天每档只触发一次，错过的档位不会补发。"}}, {"@type": "Question", "name": "重启电脑后主动提醒的冷却和次数会重置吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。当天计数、已触发档位和上次触发时间都会落盘，重启后只认同一天状态；时钟回拨导致时间戳在未来时才会按没记过处理。"}}, {"@type": "Question", "name": "四个触发同时满足会连弹几条吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。每个 tick 最多触发一次，按 return、scheduled、sit、idle 的优先级判定，其他原因留到后续 tick 再判断。"}}, {"@type": "Question", "name": "主动提醒的状态文件写不进去会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "模块会累计失败次数并只告警一次，同时把 persistError 暴露给状态接口；界面可以据此提示用户，不会静默表现为重启后计数归零。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "主动搭话不烦人：四类触发优先级、静默时段与每日 8 次上限", "description": "桌面桌宠的主动提醒调度：四类触发按优先级判定、静默时段与冷却闸门、每日 8 次上限、定时档位跨天重置与重启状态恢复。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-proactive.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-proactive_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么有时候坐了很久也没有提醒？", "acceptedAnswer": {"@type": "Answer", "text": "先检查是否处于静默时段、冷却时间内或当天次数已用完，这三道闸门任一命中都会拒绝触发；另外定时档位每天每档只触发一次，错过的档位不会补发。"}}, {"@type": "Question", "name": "重启电脑后主动提醒的冷却和次数会重置吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。当天计数、已触发档位和上次触发时间都会落盘，重启后只认同一天状态；时钟回拨导致时间戳在未来时才会按没记过处理。"}}, {"@type": "Question", "name": "四个触发同时满足会连弹几条吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。每个 tick 最多触发一次，按 return、scheduled、sit、idle 的优先级判定，其他原因留到后续 tick 再判断。"}}, {"@type": "Question", "name": "主动提醒的状态文件写不进去会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "模块会累计失败次数并只告警一次，同时把 persistError 暴露给状态接口；界面可以据此提示用户，不会静默表现为重启后计数归零。"}}]}]}</script>
 </body>
 </html>

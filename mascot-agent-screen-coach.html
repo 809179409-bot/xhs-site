@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作 | 云选笔记</title>
+<meta name="description" content="星璃屏幕教练的实现拆解：从框选截图、视觉模型输出 JSON 步骤、归一化坐标标注，到解析失败的纯文本兜底与只引导不代点的安全边界。">
+<meta name="keywords" content="屏幕教练,视觉模型,截图标注,桌面Agent,操作引导,JSON解析,坐标归一化">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-screen-coach.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-screen-coach_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作">
+<meta property="og:description" content="星璃屏幕教练的实现拆解：从框选截图、视觉模型输出 JSON 步骤、归一化坐标标注，到解析失败的纯文本兜底与只引导不代点的安全边界。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 28 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p>让 AI 直接替你点鼠标风险太高，但让它看着屏幕告诉你“下一步点哪里”实用得多。星璃的屏幕教练只做三件事：框选一块屏幕、让视觉模型拆成 1~5 步、用标注层把目标圈出来。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">屏幕教练不是远程代操作</a></li><li><a href="#sec-2">从框选到 1~5 步：主进程只做三件事</a></li><li><a href="#sec-3">提示词与 JSON 契约：先要结构，再要坐标</a></li><li><a href="#sec-4">解析器兜底：模型不听话时退到编号列表</a></li><li><a href="#sec-5">标注层怎么画：当前圈脉冲，其余步骤用编号点</a></li><li><a href="#sec-6">安全边界与已知限制</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-screen-coach_diagram.png" alt="屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>屏幕教练不是远程代操作</h2>
+<p>很多桌面助手的宣传点是“替你操作电脑”，真正落地时，自动点击、自动填表一旦点错位置，代价往往比省下的几秒更大。星璃反过来做：把动作交还给用户，模型只负责看懂屏幕并给出步骤。</p><p>coach.js 只有 84 行，文件中写明了职责边界：只解析视觉模型回复，不截屏、不点击；真正的截屏与标注层展示在主进程和 coach/overlay.js（113 行）里。提示词里也明确要求模型“不要声称已经替你点击或修改了电脑，只给引导”。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>从框选到 1~5 步：主进程只做三件事</h2>
+<p>触发入口是桌宠的 coach 状态，调用 openCaptureOverlay(&#39;coach&#39;) 打开框选层；用户拖出要问的区域后，截图 dataURL 保留在内存变量 coachImage 中，供后续追问继续使用。</p><p>接着主进程把图片和 COACH_PROMPT 一起交给 visionRequest，拿到文本后用 parseCoachReply 解析，再把 {coach, width, height} 通过 coach-data 发给标注窗口。标注窗口由 preload-coach.js 暴露能力，追问 coach-ask 只允许当前教练窗口发送，关闭窗口时同步销毁 coachWin 与 coachImage。</p>
+
+
+
+
+</section>
+
+<section id="sec-3">
+<h2>提示词与 JSON 契约：先要结构，再要坐标</h2>
+<p>提示词要求模型只输出 JSON，字段固定为 summary 和 steps，steps 里每一项包含 text、x、y、action。步骤数量限定 1~5 步，实际解析时最多保留 6 条，单步文字裁剪到 160 字，summary 裁剪到 120 字。</p><p>坐标使用 0~1000 的归一化数值，左上角是 (0,0)，右下角是 (1000,1000)，这样标注层按百分比定位，不用关心截图实际分辨率。提示词特别说明：只有能圈定明确目标时才给坐标，不确定就省略 x/y。</p>
+
+<table><thead><tr><th>action</th><th>含义</th><th>常见场景</th></tr></thead><tbody><tr><td>click</td><td>点击某个明确控件</td><td>按钮、菜单项、输入框</td></tr><tr><td>input</td><td>在字段里填写内容</td><td>搜索框、表单、设置项</td></tr><tr><td>look</td><td>观察或确认信息</td><td>查看状态、核对数值</td></tr><tr><td>other</td><td>其他操作或未知动作</td><td>快捷键、拖拽等难以定位的操作</td></tr></tbody></table>
+
+
+</section>
+
+<section id="sec-4">
+<h2>解析器兜底：模型不听话时退到编号列表</h2>
+<p>视觉模型不保证每次都能输出合法 JSON。parseCoachReply 会先剥掉 ```json 代码块围栏，再尝试 JSON.parse；整段解析失败时，会截取首个 { 到末个 } 之间的内容再试一次。</p><p>如果对象结构不对，或者 steps 为空，就调用 fallbackLines：按行拆分、去掉列表符号和编号前缀，最多取 6 行作为无坐标步骤。x/y 用 Number 转成数字后夹到 0~1000，超出范围会被拉回边界；action 不在白名单里时统一落成 look。测试文件 tests/coach.test.js 覆盖了标准 JSON、代码块包裹、非 JSON 退化和空内容四种情况。</p>
+
+
+
+<div class="codeblock">
+<h3>归一化步骤与坐标裁剪（app/coach.js）</h3>
+<pre><code class="language-js">function normalizeStep(st) {
+  if (typeof st === &#39;string&#39;) {
+    const text = clip(st, 160);
+    return text ? { text, x: null, y: null, action: &#39;look&#39; } : null;
+  }
+  if (!st || typeof st !== &#39;object&#39;) return null;
+  const text = clip(st.text || st.desc || st.description || st.step || &#39;&#39;, 160);
+  if (!text) return null;
+  let x = null, y = null;
+  const nx = Number(st.x), ny = Number(st.y);
+  if (Number.isFinite(nx) &amp;&amp; Number.isFinite(ny)) {
+    x = Math.max(0, Math.min(1000, nx));
+    y = Math.max(0, Math.min(1000, ny));
+  }
+  const action = ACTIONS.has(String(st.action || &#39;&#39;).toLowerCase()) ? String(st.action).toLowerCase() : &#39;look&#39;;
+  return { text, x, y, action };
+}</code></pre>
+<p>坐标统一夹在 0~1000，解析器永远返回可渲染的结构，不把异常数据交给标注层。</p>
+</div>
+
+
+</section>
+
+<section id="sec-5">
+<h2>标注层怎么画：当前圈脉冲，其余步骤用编号点</h2>
+<p>overlay 渲染时，当前步骤在 (x/1000*100%)、(y/1000*100%) 处显示脉冲圈和编号；其它带坐标的步骤用淡色编号点标出，方便一眼看到整条操作路径。没有坐标的步骤只显示文字，不画圈。</p><p>底部有上一步、下一步和朗读按钮；最后一步时按钮文案变成“完成了”，点击后关闭标注窗口。追问输入框会把问题连同 coachImage 一起发给视觉模型，回答追加显示在标注层内，不需要重新框选。</p>
+<ul><li>当前步骤：脉冲圈 + 步骤编号，强调“现在看这里”</li><li>其它步骤：淡色编号点，保留路径感但不抢注意力</li><li>无坐标步骤：只显示文字说明，不伪造目标位置</li><li>追问复用同一张截图，避免用户重复框选</li></ul>
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>安全边界与已知限制</h2>
+<p>屏幕教练不会注入鼠标或键盘事件，也不会自动填表，最终动作始终由用户完成。模型只说步骤不执行操作，因此即使识别错了，损失也只是点错一次，而不是被脚本连续误操作。</p><p>限制同样明确：坐标是否准确取决于模型对截图的理解，拿不准时它会省略坐标，此时步骤仍可读但没有圈注；步骤最多 6 条，遇到复杂流程需要拆成多次框选；截图只保存在当前内存，关闭窗口即释放。验证解析逻辑可直接运行 node --test tests/coach.test.js。</p>
+<ul><li>不自动点击、不自动输入、不修改系统设置</li><li>追问只针对当前截图，窗口关闭后截图引用清空</li><li>最多保留 6 步，复杂流程要分次框选</li><li>模型漏坐标时仍展示文字，不猜测位置</li></ul>
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>屏幕教练会自动帮我点吗？</h3><p>不会。它只负责看图并给出分步引导和标注，鼠标键盘操作始终由用户自己完成，提示词里也明确禁止模型声称已经代为点击。</p><h3>为什么步骤坐标是 0~1000，而不是像素？</h3><p>归一化坐标与截图分辨率解耦，标注层按百分比定位即可。无论框选区域多大，同一套坐标都能直接换算到弹层位置。</p><h3>模型返回的不是 JSON 怎么办？</h3><p>解析器会先尝试提取 JSON；结构不合法时退化成按行读取编号或项目符号列表，最多取 6 条，作为无坐标的文字步骤展示。</p><h3>可以继续追问某一步吗？</h3><p>可以。标注层内的问题会连同当前截图一起发给视觉模型，回答显示在标注窗口里，不需要重新框选。</p>
+</section>
+
+
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html">PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anchors.html">经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html">PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作", "description": "星璃屏幕教练的实现拆解：从框选截图、视觉模型输出 JSON 步骤、归一化坐标标注，到解析失败的纯文本兜底与只引导不代点的安全边界。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-screen-coach.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-screen-coach_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "屏幕教练会自动帮我点吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。它只负责看图并给出分步引导和标注，鼠标键盘操作始终由用户自己完成，提示词里也明确禁止模型声称已经代为点击。"}}, {"@type": "Question", "name": "为什么步骤坐标是 0~1000，而不是像素？", "acceptedAnswer": {"@type": "Answer", "text": "归一化坐标与截图分辨率解耦，标注层按百分比定位即可。无论框选区域多大，同一套坐标都能直接换算到弹层位置。"}}, {"@type": "Question", "name": "模型返回的不是 JSON 怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "解析器会先尝试提取 JSON；结构不合法时退化成按行读取编号或项目符号列表，最多取 6 条，作为无坐标的文字步骤展示。"}}, {"@type": "Question", "name": "可以继续追问某一步吗？", "acceptedAnswer": {"@type": "Answer", "text": "可以。标注层内的问题会连同当前截图一起发给视觉模型，回答显示在标注窗口里，不需要重新框选。"}}]}]}</script>
+</body>
+</html>

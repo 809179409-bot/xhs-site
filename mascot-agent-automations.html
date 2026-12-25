@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试 | 云选笔记</title>
+<meta name="description" content="星璃自动化规则引擎拆解：once/daily/interval/file/cron 五种触发如何判定，静默时段与指数退避怎么设计，以及导入导出和纯函数测试的边界。">
+<meta name="keywords" content="自动化规则,Cron,文件监听,失败重试,桌面Agent,定时任务,静默时段">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-automations_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试">
+<meta property="og:description" content="星璃自动化规则引擎拆解：once/daily/interval/file/cron 五种触发如何判定，静默时段与指数退避怎么设计，以及导入导出和纯函数测试的边界。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 29 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p>定时提醒谁都能写，难的是让它可靠：同一天不重复触发、文件变化不误报、失败后按退避重试、静默时段不打扰。星璃把自动化拆成一个 591 行的纯逻辑模块，调度与执行由主进程注入。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么把定时任务做成规则，而不是写死几个提醒</a></li><li><a href="#sec-2">5 种触发：once / daily / interval / file / cron</a></li><li><a href="#sec-3">Cron 解析：5 段、0/7 都算周日、日周同时限定时取并集</a></li><li><a href="#sec-4">失败重试：指数退避，耗尽才算这个周期结束</a></li><li><a href="#sec-5">静默时段、导入导出与纯函数测试</a></li><li><a href="#sec-6">边界：哪些事交给系统计划任务更稳</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-automations_diagram.png" alt="给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>为什么把定时任务做成规则，而不是写死几个提醒</h2>
+<p>写死提醒的问题是不可配置：用户想每天九点看简报、每半小时看一次日志、某个文件一变就发消息，只能不断改代码。星璃的做法是把每条自动化规则落盘成一条记录，包含触发方式、动作、内容、启停状态和最近 20 条执行历史。</p><p>automations.js 刻意不依赖 Electron，调度器只需要定时调用 evaluate() 和 due()，拿到到期规则后交给主进程执行，再回写 markFired 或 markFailed。这样规则判定可以完全用纯函数单测，不依赖真实计时器。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>5 种触发：once / daily / interval / file / cron</h2>
+<p>五种触发覆盖了常见个人自动化场景：一次性、每日固定时刻、固定间隔、文件变化和标准 Cron。每个到期项都会生成一个周期 key，执行成功后写入 lastKey，同一个周期不会再次触发。最多保存 50 条规则，每条最多保留 20 条历史。</p><p>文件监听比较特殊：第一次看到文件时只记录 mtime 与大小的基线，不触发；之后只要 mtime 或大小变化才进入判定。若配置了内容匹配，会读取文件文本（最多 20 万字符）做关键词或正则匹配，没命中就推进基线，等下一次变化再看。</p>
+
+<table><thead><tr><th>触发类型</th><th>关键字段</th><th>周期标识</th><th>典型用途</th></tr></thead><tbody><tr><td>once</td><td>at</td><td>once:时间戳</td><td>一次性提醒、某个时刻跑一次</td></tr><tr><td>daily</td><td>time</td><td>daily:日期:时刻</td><td>每天早报、固定时间总结</td></tr><tr><td>interval</td><td>everyMinutes</td><td>interval:当前时间</td><td>每隔一段时间检查状态</td></tr><tr><td>file</td><td>path / pattern</td><td>mtime:size</td><td>日志报错、配置文件变更</td></tr><tr><td>cron</td><td>cron（5 段）</td><td>cron:最近匹配分钟</td><td>工作日定时、复杂周期</td></tr></tbody></table>
+
+
+</section>
+
+<section id="sec-3">
+<h2>Cron 解析：5 段、0/7 都算周日、日周同时限定时取并集</h2>
+<p>Cron 只接受“分 时 日 月 周”5 段，支持 *、逗号列表、区间和步长。周字段的 0 和 7 都归到周日；当“日”和“周”都不是通配符时，按传统 cron 语义满足任意一边即可，而不是要求两边同时成立。</p><p>nextCronAt 从给定时间往后找严格晚于它的匹配分钟，最多看 366 天；latestCronAt 则向后回看 35 天，用来判断当前周期是否已经触发过。非法表达式会在保存规则时被 validate 拒绝，不会等到运行期才报错。</p>
+
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>失败重试：指数退避，耗尽才算这个周期结束</h2>
+<p>执行失败时，markFailed 会看规则配置的 maxRetries：还有次数就保留 pendingRetryKey，并按 60 秒 × 2^已重试次数设置 retryAt，单次最长等 10 分钟；下次 evaluate 优先检查重试时间，到点后再触发一次。</p><p>重试次数耗尽后，才把这个周期 key 写进 lastKey 并收敛状态，避免一次性或每日任务在同一个周期里无限重放。手动点“立即执行”走的是 recordRun，只记录历史和结果，不改调度进度，不会把当天的自动执行顺手吃掉。</p>
+
+
+
+<div class="codeblock">
+<h3>失败重试与退避时间（app/automations.js）</h3>
+<pre><code class="language-js">const max = Number(rule.maxRetries) || 0;
+const used = Number(rule.retryCount) || 0;
+const willRetry = max &gt; 0 &amp;&amp; used &lt; max &amp;&amp; key != null;
+if (willRetry) {
+  rule.retryCount = used + 1;
+  rule.pendingRetryKey = String(key);
+  rule.retryAt = now + Math.min(10 * 60 * 1000, 60000 * Math.pow(2, used));
+} else {
+  rule.retryCount = 0;
+  rule.retryAt = 0;
+  rule.pendingRetryKey = null;
+  rule.lastKey = key == null ? null : String(key);
+  if (rule.kind === &#39;once&#39;) rule.done = true;
+}</code></pre>
+<p>先保留待重试的周期，退避到期再试；重试耗尽才推进进度，避免同一周期无限重复。</p>
+</div>
+
+
+</section>
+
+<section id="sec-5">
+<h2>静默时段、导入导出与纯函数测试</h2>
+<p>全局设置里可以开启静默时段，例如 23:00 到次日 07:00，跨午夜判断会拆成两段比较；静默期间调度器直接跳过，不累积也不补发。设置单独落盘到 automation-settings.json，与规则文件分开。</p><p>导出规则时会剥离运行历史与运行状态，只保留配置；导入时重新生成 ID、跳过非法规则，避免两份规则文件 ID 冲突。规则写入采用临时文件加改名，坏文件或半截写入不会污染原清单。tests/automations.test.js 用 12 组用例覆盖触发、Cron、静默、重试、导入导出和坏输入。</p>
+<ul><li>规则上限 50 条，历史每条最多 20 条</li><li>文件监听首次只建基线，不触发</li><li>正则写错会在保存时直接拒绝</li><li>失败重试按 1、2、4 分钟递增，单次封顶 10 分钟</li><li>手动执行只记历史，不改变自动调度周期</li></ul>
+
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-hub-auto.png" alt="助理中心自动化页签里的静默时段、开机自启与主动搭话设置（隔离演示数据）" loading="lazy"><figcaption>助理中心自动化页签里的静默时段、开机自启与主动搭话设置（隔离演示数据）</figcaption></figure>
+
+</section>
+
+<section id="sec-6">
+<h2>边界：哪些事交给系统计划任务更稳</h2>
+<p>进程内调度依赖星璃正在运行，电脑关机或应用退出时不会补跑错过的任务；如果要求“无论应用开没开都必须准点执行”，应该交给 Windows 计划任务或服务，星璃更适合个人工作流层面的提醒、简报和文件变动响应。</p><p>另一个边界是文件监听按轮询比较 mtime 和大小，不是文件系统事件；同一秒内多次写入且大小不变时可能只看到一次变化。对实时性要求高的日志监控，间隔应设短一些，或改用支持文件事件的工具。</p>
+
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>自动化规则关闭星璃后还会执行吗？</h3><p>不会。调度器运行在星璃进程内，应用退出期间错过的任务不会补跑；需要独立于应用准点执行的任务建议交给系统计划任务。</p><h3>为什么文件监听第一次不触发？</h3><p>第一次看到文件时只记录 mtime 和大小的基线，表示“从此刻开始观察”，后续检测到变化才会触发，避免刚添加规则就误报一次。</p><h3>同一个每日任务执行失败会怎样？</h3><p>配置了重试次数时，失败会保留当前周期并按指数退避重试；重试次数用完后才推进这个周期，不会在同一天无限重放。</p><h3>手动点立即执行为什么不消耗当日次数？</h3><p>手动执行走 recordRun 只记录历史与结果，不改 lastKey 和调度进度，这样试跑一次不会把当天的自动执行吞掉。</p>
+</section>
+
+
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-screen-coach.html">屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-screen-coach.html">屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anchors.html">经验网络里的「锚点」到底是什么：236 张卡、195 个锚点与 8 个领域的聚合模型</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试", "description": "星璃自动化规则引擎拆解：once/daily/interval/file/cron 五种触发如何判定，静默时段与指数退避怎么设计，以及导入导出和纯函数测试的边界。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-automations_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "自动化规则关闭星璃后还会执行吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。调度器运行在星璃进程内，应用退出期间错过的任务不会补跑；需要独立于应用准点执行的任务建议交给系统计划任务。"}}, {"@type": "Question", "name": "为什么文件监听第一次不触发？", "acceptedAnswer": {"@type": "Answer", "text": "第一次看到文件时只记录 mtime 和大小的基线，表示“从此刻开始观察”，后续检测到变化才会触发，避免刚添加规则就误报一次。"}}, {"@type": "Question", "name": "同一个每日任务执行失败会怎样？", "acceptedAnswer": {"@type": "Answer", "text": "配置了重试次数时，失败会保留当前周期并按指数退避重试；重试次数用完后才推进这个周期，不会在同一天无限重放。"}}, {"@type": "Question", "name": "手动点立即执行为什么不消耗当日次数？", "acceptedAnswer": {"@type": "Answer", "text": "手动执行走 recordRun 只记录历史与结果，不改 lastKey 和调度进度，这样试跑一次不会把当天的自动执行吞掉。"}}]}]}</script>
+</body>
+</html>

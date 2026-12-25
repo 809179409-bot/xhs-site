@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界 | 云选笔记</title>
+<meta name="description" content="星璃本地模型接入模块拆解：5 个本地运行时如何探测、超时与 127.0.0.1 限制、模型列表校验、Ollama 拉取与连通性测试，以及显存建议和安全边界。">
+<meta name="keywords" content="本地模型,Ollama,LM Studio,vLLM,llama.cpp,Jan,OpenAI兼容接口,桌面Agent">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-local-models_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界">
+<meta property="og:description" content="星璃本地模型接入模块拆解：5 个本地运行时如何探测、超时与 127.0.0.1 限制、模型列表校验、Ollama 拉取与连通性测试，以及显存建议和安全边界。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 32 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p>本地跑模型的难点从来不是写一个 OpenAI 兼容地址，而是发现本机装了什么、端口通不通、模型名对不对、拉取会不会卡死。星璃把这件事收敛进一个 358 行的探测模块，只访问本机回环地址。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">本地模型接入的痛点不是接口，而是发现与验证</a></li><li><a href="#sec-2">五个 preset：Ollama / LM Studio / vLLM / llama.cpp / Jan</a></li><li><a href="#sec-3">只探测 127.0.0.1：超时 2.5 秒与 /models 兜底</a></li><li><a href="#sec-4">从探测结果到 provider 配置：模型必须在返回列表里</a></li><li><a href="#sec-5">拉取、连通性测试与显存建议</a></li><li><a href="#sec-6">安全边界：固定密钥占位、外链白名单与不做的事</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-local-models_diagram.png" alt="本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>本地模型接入的痛点不是接口，而是发现与验证</h2>
+<p>大多数本地推理运行时都提供 OpenAI 兼容接口，但默认端口、模型列表接口和密钥占位各不相同。让用户手填 baseUrl、model、apiKey，最常见的错误是端口写错、模型名多一个空格，或者服务根本没启动却以为配置好了。</p><p>localModels.js 用 preset 描述五个常见运行时，统一做探测、模型列表整理、配置生成和连通性测试。模块只依赖 globalThis.fetch，且 fetch 可以注入，方便单测时模拟各种超时和异常返回。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>五个 preset：Ollama / LM Studio / vLLM / llama.cpp / Jan</h2>
+<p>每个 preset 记录展示名、OpenAI 兼容 baseUrl、是否需要额外查询 tags 接口、占位 apiKey、安装文档和初始化步骤。Ollama 额外支持通过 /api/pull 拉取模型和通过 /api/delete 删除模型。</p><p>所有地址都固定为 127.0.0.1 加各自默认端口，不扫描局域网，也不接受渲染层传入任意主机，避免变成内网探测工具。</p>
+
+<table><thead><tr><th>运行时</th><th>默认端口</th><th>模型列表接口</th><th>额外能力</th></tr></thead><tbody><tr><td>Ollama</td><td>11434</td><td>先 /v1/models，失败再看 /api/tags</td><td>拉取、删除模型</td></tr><tr><td>LM Studio</td><td>1234</td><td>/v1/models</td><td>仅探测与测试</td></tr><tr><td>vLLM</td><td>8000</td><td>/v1/models</td><td>仅探测与测试</td></tr><tr><td>llama.cpp server</td><td>8080</td><td>/v1/models</td><td>仅探测与测试</td></tr><tr><td>Jan</td><td>1337</td><td>/v1/models</td><td>仅探测与测试</td></tr></tbody></table>
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-local-models.png" alt="控制台用量 · 模型页里的本地模型一键接入区，只访问 127.0.0.1" loading="lazy"><figcaption>控制台用量 · 模型页里的本地模型一键接入区，只访问 127.0.0.1</figcaption></figure>
+
+</section>
+
+<section id="sec-3">
+<h2>只探测 127.0.0.1：超时 2.5 秒与 /models 兜底</h2>
+<p>detectLocalModels 默认超时 2500 毫秒，避免某个没启动的端口把界面卡住。它先请求 /v1/models，按 OpenAI 格式解析 data 或数组中的 id；对 Ollama 如果这一步拿不到结果，会再请求 /api/tags，读取 models 里的 name 或 model。</p><p>模型列表会去重并过滤空值；探测结果按 preset 返回可用模型。整个过程不发任何密钥以外的请求，也不尝试启动或安装运行时，安装和启动仍由用户按界面提示完成。</p>
+
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>从探测结果到 provider 配置：模型必须在返回列表里</h2>
+<p>buildProviderEntry 会校验 preset 是否存在、模型列表是否非空（最多保留 80 个），并确认用户选中的模型确实出现在探测结果里；不在列表里就报错，要求重新检测，防止手填一个根本不存在的模型名。</p><p>生成的配置统一为 openai 协议：baseUrl、占位 apiKey、models、当前 model 和 visionModel 都指向所选模型。providerConfigEntry 再裁剪成写入 config.providers 所需的字段，避免把 label 等展示字段混进运行时配置。</p>
+
+
+
+<div class="codeblock">
+<h3>配置生成前的模型校验（app/localModels.js）</h3>
+<pre><code class="language-js">function buildProviderEntry(presetId, models, model) {
+  const p = presetById(presetId);
+  if (!p) throw new Error(`未知的本地模型服务：${presetId}`);
+  const list = Array.isArray(models) ? models.map(String).filter(Boolean).slice(0, 80) : [];
+  if (!list.length) throw new Error(&#39;没有检测到可用模型，请先在本机运行时里下载或加载一个模型&#39;);
+  const chosen = String(model || &#39;&#39;).trim() || list[0];
+  if (!list.includes(chosen)) throw new Error(`模型「${chosen}」不在本机模型列表中，请重新检测`);
+  return { id: p.id, kind: &#39;openai&#39;, baseUrl: p.baseUrl, apiKey: p.apiKey, models: list, model: chosen, visionModel: chosen, label: p.label };
+}</code></pre>
+<p>模型名必须来自实时探测结果，避免写进一个运行时并不认识的模型。</p>
+</div>
+
+
+</section>
+
+<section id="sec-5">
+<h2>拉取、连通性测试与显存建议</h2>
+<p>Ollama 拉取模型走 POST /api/pull 的流式 NDJSON，逐行解析 status、completed、total 计算百分比并回调进度；默认超时 15 分钟，取消时中断 reader。模型名只允许字母数字与 ._:/@-，拒绝包含 ..、斜杠开头或反斜杠的输入。</p><p>testLocalEndpoint 会发一次最小对话请求：max_tokens 固定 8、temperature 0、提示词只有“只回复 OK”，默认 15 秒超时，返回耗时与实际回复；超时会被翻译成“模型可能正在加载”。recommendByVram 按显存给保守建议：24GB 以上推荐 14B~32B 量化，12GB 以上 7B~14B，8GB 推荐 7B/8B，6GB 推荐 7B 或 3B，低于 6GB 优先 1.5B~3B。</p>
+<ul><li>探测超时 2.5 秒，对话测试 15 秒，拉取最长 15 分钟</li><li>拉取和删除只针对 Ollama，其余运行时只做探测与测试</li><li>模型名做白名单校验，拒绝路径式输入</li><li>显存建议只是起步参考，不代表所有量化版本都能跑满</li></ul>
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>安全边界：固定密钥占位、外链白名单与不做的事</h2>
+<p>本地运行时的 apiKey 使用固定占位字符串，例如 ollama-local、lmstudio-local，不是真实密钥，也不会读取或打印用户的其他服务密钥。安装和文档链接只能从 preset 内置地址或 OPEN_LINKS 白名单里取，渲染层无法让主进程打开任意链接。</p><p>模块不负责启动运行时、不自动安装依赖、不修改系统环境变量，也不在探测失败时反复重试轰炸端口；测试文件 tests/local-models.test.js 覆盖了探测、配置生成和失败场景。</p>
+
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>本地模型需要填真实 API Key 吗？</h3><p>不需要。五个本地运行时都使用固定的占位密钥，模块不会读取或展示用户的其它服务密钥，只要求本地服务按 OpenAI 兼容方式响应。</p><h3>检测不到本地模型怎么办？</h3><p>先确认对应运行时已启动并加载至少一个模型，再回到界面点“检测本机模型”。探测只访问 127.0.0.1 的默认端口，不会扫描其它机器。</p><h3>为什么模型名必须从探测列表里选？</h3><p>手填模型名最容易出错，运行时返回 404 时很难判断是地址问题还是名称问题。强制从探测结果中选择，可以把这类错误挡在配置之前。</p><h3>显存建议准确吗？</h3><p>只是按 Q4 量化做的保守起步建议，实际能否运行还取决于上下文长度、量化格式和运行时实现，建议先用小模型跑通再往上换。</p>
+</section>
+
+
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-test-impact.html">子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-test-impact.html">子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界", "description": "星璃本地模型接入模块拆解：5 个本地运行时如何探测、超时与 127.0.0.1 限制、模型列表校验、Ollama 拉取与连通性测试，以及显存建议和安全边界。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-local-models_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "本地模型需要填真实 API Key 吗？", "acceptedAnswer": {"@type": "Answer", "text": "不需要。五个本地运行时都使用固定的占位密钥，模块不会读取或展示用户的其它服务密钥，只要求本地服务按 OpenAI 兼容方式响应。"}}, {"@type": "Question", "name": "检测不到本地模型怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "先确认对应运行时已启动并加载至少一个模型，再回到界面点“检测本机模型”。探测只访问 127.0.0.1 的默认端口，不会扫描其它机器。"}}, {"@type": "Question", "name": "为什么模型名必须从探测列表里选？", "acceptedAnswer": {"@type": "Answer", "text": "手填模型名最容易出错，运行时返回 404 时很难判断是地址问题还是名称问题。强制从探测结果中选择，可以把这类错误挡在配置之前。"}}, {"@type": "Question", "name": "显存建议准确吗？", "acceptedAnswer": {"@type": "Answer", "text": "只是按 Q4 量化做的保守起步建议，实际能否运行还取决于上下文长度、量化格式和运行时实现，建议先用小模型跑通再往上换。"}}]}]}</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>星璃桌面 Agent 实战系列：27 篇真实项目拆解 | 云选笔记</title>
+<title>星璃桌面 Agent 实战系列：33 篇真实项目拆解 | 云选笔记</title>
 <meta name="description" content="星璃桌面 AI Agent 实战系列总览：按架构、记忆与检索、任务协作、桌宠素材分组，附推荐阅读顺序，全部基于真实源码、实拍截图与实测数据。">
 <link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">
 <style>
@@ -34,7 +34,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>星璃桌面 Agent 实战系列</h1>
-<p class="meta">共 27 篇 · 最近更新 2026-12-22</p>
+<p class="meta">共 33 篇 · 最近更新 2026-12-25</p>
 <p>这里记录我从零手搓一个桌面 AI Agent 时做过的设计取舍、踩过的坑和验证方式。每篇只讲清一个问题：为什么普通做法不够、实现上怎么取舍、真实运行结果是什么、有哪些已知限制。</p>
 <p>建议按下面的分组顺序阅读：先看架构与权限建立整体印象，再看记忆与检索，随后是任务协作与审批，最后是技能、评测和桌宠素材管线。也可以直接挑感兴趣的一篇跳读。</p>
 
@@ -123,6 +123,25 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:v
 <li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html">本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截</a><span class="desc">桌面 Agent 的离线语音输入链路：唤醒词去标点归一化、按原文下标切出指令、繁简与同音别名容错，以及 Whisper ONNX 的 30 秒上限、静音拦截与模型释放。</span></li>
 
 <li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html">PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式</a><span class="desc">PPT 生成管线的配图实现：图库检索与文生图降级、统一风格锁、磁盘缓存、90 秒总时限与限流间隔、按文件头识别真实图片格式。</span></li>
+
+</ol>
+</div>
+
+<div class="group">
+<h2>其他实战</h2>
+<ol>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-screen-coach.html">屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作</a><span class="desc">星璃屏幕教练的实现拆解：从框选截图、视觉模型输出 JSON 步骤、归一化坐标标注，到解析失败的纯文本兜底与只引导不代点的安全边界。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a><span class="desc">星璃自动化规则引擎拆解：once/daily/interval/file/cron 五种触发如何判定，静默时段与指数退避怎么设计，以及导入导出和纯函数测试的边界。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</a><span class="desc">星璃助理中心的实现拆解：今日简报如何用纯函数聚合五类数据，归档文件如何原子写入与限制 200 条，界面如何用 textContent 防注入，以及定时推送的边界。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</a><span class="desc">星璃多格式文档导入拆解：DOCX/PPTX/XLSX 如何用 JSZip 解析，扫描版 PDF 如何回退 OCR，Tesseract 与 Poppler 如何探测，以及 30MB 和 12 万字符限制的取舍。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html">本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界</a><span class="desc">星璃本地模型接入模块拆解：5 个本地运行时如何探测、超时与 127.0.0.1 限制、模型列表校验、Ollama 拉取与连通性测试，以及显存建议和安全边界。</span></li>
+
+<li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-test-impact.html">子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮</a><span class="desc">星璃子代理验收链路拆解：按文件名与目录挑相关测试、验证命令三段回退、默认 2 轮最多 3 轮的自动修复回环，以及命名匹配挑不到测试时的误判边界。</span></li>
 
 </ol>
 </div>

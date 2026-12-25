@@ -65,13 +65,13 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
 <main>
 <h1>AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</h1>
-<p class="meta">更新于 2026-12-22</p>
+<p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 13 / 27 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 13 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p>AI 帮你改了三个文件，你只满意其中两块，想撤销第三块；或者改完一整天想全部回滚。星璃的检查点模块用写前基线和逐块撤销支持这两种后悔，同时严格避免覆盖用户后来的手改。</p>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先存底再写：基线、变更块与指纹</a></li><li><a href="#sec-2">逐块撤销的前提：文件此后没再被改过</a></li><li><a href="#sec-3">整份回滚：跳过被用户改过的文件</a></li><li><a href="#sec-4">按会话分账：后台任务不串进当前会话</a></li><li><a href="#sec-5">上限与持久化：内存不能无限涨，但重启也不想全忘</a></li><li><a href="#sec-6">三个容易踩的坑</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">先存底再写：基线、变更块与指纹</a></li><li><a href="#sec-2">逐块撤销的前提：文件此后没再被改过</a></li><li><a href="#sec-3">整份回滚：跳过被用户改过的文件</a></li><li><a href="#sec-4">按会话分账：后台任务不串进当前会话</a></li><li><a href="#sec-5">上限与持久化：内存不能无限涨，但重启也不想全忘</a></li><li><a href="#sec-6">三个容易踩的坑</a></li><li><a href="#sec-7">撤销为什么会失败：四个边界与验证入口</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-checkpoints_diagram.png" alt="AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -129,6 +129,15 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 </section>
 
+<section id="sec-7">
+<h2>撤销为什么会失败：四个边界与验证入口</h2>
+<p>最常见的是文件指纹变化：AI 改完后用户又手动编辑过，此时单块撤销会拒绝执行，避免把用户后来的修改一起覆盖掉；整份回滚则跳过这类被改过的文件，只恢复仍然匹配基线的文件。</p><p>第二个边界是会话隔离：后台任务产生的检查点记在它自己的会话名下，前台撤当前会话不会把后台改动带回来，反过来也一样。第三个是容量与持久化：检查点有数量或体积上限，旧记录会按策略淘汰；持久化可以关闭，关闭后重启不再恢复历史检查点。第四个是文件被删除或移动后无法按基线写回，需要人工确认。</p><p>验证时运行 node --test tests/checkpoints.test.js；如果要复现整份回滚跳过文件的行为，先让 AI 改一个文件，再手动追加一行，然后触发整份回滚，观察该文件被保留而其它文件恢复。</p>
+
+
+
+
+</section>
+
 
 
 
@@ -160,6 +169,6 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 </main>
 <footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账", "description": "Agent 写文件的撤销机制：写前基线、逐块撤销要求文件未被改动、整份回滚跳过外部修改、按会话分账与内存上限淘汰。", "dateModified": "2026-12-22", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-checkpoints_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "撤销某一块时提示文件已被改过怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "这是保护机制。检查点会比对写入后的文本与当前内容，不一致就拒绝局部撤销，防止定位错位改坏文件；这时可以改用整份回滚，或手动确认后编辑。"}}, {"@type": "Question", "name": "整份回滚会不会把我自己后来改的内容也覆盖掉？", "acceptedAnswer": {"@type": "Answer", "text": "不会。回滚前会核对当前文件指纹是否等于 AI 最后一次写入后的指纹，不一致就跳过该文件并在结果里标记 modified。"}}, {"@type": "Question", "name": "重启后还能撤回之前 AI 的改动吗？", "acceptedAnswer": {"@type": "Answer", "text": "基线会防抖写入检查点目录，支持重启恢复；也可以用环境变量关闭持久化。单文件超过 2MB 的文件不会整份存底，无法整份回滚。"}}, {"@type": "Question", "name": "多个会话同时用，撤销会串吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。检查点按会话分账，改动记到执行者所属会话，撤销与回滚也只作用于当前会话，后台任务的改动不会跑到用户当前会话里。"}}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账", "description": "Agent 写文件的撤销机制：写前基线、逐块撤销要求文件未被改动、整份回滚跳过外部修改、按会话分账与内存上限淘汰。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-checkpoints_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "撤销某一块时提示文件已被改过怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "这是保护机制。检查点会比对写入后的文本与当前内容，不一致就拒绝局部撤销，防止定位错位改坏文件；这时可以改用整份回滚，或手动确认后编辑。"}}, {"@type": "Question", "name": "整份回滚会不会把我自己后来改的内容也覆盖掉？", "acceptedAnswer": {"@type": "Answer", "text": "不会。回滚前会核对当前文件指纹是否等于 AI 最后一次写入后的指纹，不一致就跳过该文件并在结果里标记 modified。"}}, {"@type": "Question", "name": "重启后还能撤回之前 AI 的改动吗？", "acceptedAnswer": {"@type": "Answer", "text": "基线会防抖写入检查点目录，支持重启恢复；也可以用环境变量关闭持久化。单文件超过 2MB 的文件不会整份存底，无法整份回滚。"}}, {"@type": "Question", "name": "多个会话同时用，撤销会串吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。检查点按会话分账，改动记到执行者所属会话，撤销与回滚也只作用于当前会话，后台任务的改动不会跑到用户当前会话里。"}}]}]}</script>
 </body>
 </html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限 | 云选笔记</title>
+<meta name="description" content="星璃多格式文档导入拆解：DOCX/PPTX/XLSX 如何用 JSZip 解析，扫描版 PDF 如何回退 OCR，Tesseract 与 Poppler 如何探测，以及 30MB 和 12 万字符限制的取舍。">
+<meta name="keywords" content="知识库导入,PDF解析,DOCX,OCR,Tesseract,本地知识库,文档解析">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-doc-import-ocr_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限">
+<meta property="og:description" content="星璃多格式文档导入拆解：DOCX/PPTX/XLSX 如何用 JSZip 解析，扫描版 PDF 如何回退 OCR，Tesseract 与 Poppler 如何探测，以及 30MB 和 12 万字符限制的取舍。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 31 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p>本地知识库能不能长期用起来，很大程度取决于“把已有资料放进去”这一步顺不顺手。星璃新增多格式导入：支持 Markdown、文本、PDF、Word、PPT、Excel、网页和常见图片，扫描件与图片走本地 OCR 或视觉模型兜底。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么知识库导入先做文本提取，不直接入库</a></li><li><a href="#sec-2">支持格式与硬限制：30MB、12 万字符与 6 类图片</a></li><li><a href="#sec-3">DOCX / PPTX / XLSX：只用 JSZip 解析 OOXML</a></li><li><a href="#sec-4">PDF 与网页：文本优先，扫描版回退 OCR</a></li><li><a href="#sec-5">Tesseract 检测与中文语言包回退</a></li><li><a href="#sec-6">失败提示与测试：什么时候建议改用截图</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-doc-import-ocr_diagram.png" alt="把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>为什么知识库导入先做文本提取，不直接入库</h2>
+<p>importers.js 的职责被限定为“把文件转成可检索的纯文本”，解析结果带标题、格式、正文、字符数和是否截断，不直接写知识库。真正的切块、向量化和落盘仍走知识库原有流程。</p><p>这样拆分的好处是每种格式的解析可以独立测试，导入失败也不会留下半截知识块；后续更换 embedding 或切块策略时，不需要改动任何格式解析代码。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>支持格式与硬限制：30MB、12 万字符与 6 类图片</h2>
+<p>支持的后缀包括 .md、.markdown、.txt、.pdf、.docx、.pptx、.xlsx、.html、.htm，以及 png、jpg、jpeg、bmp、webp、tif、tiff。单文件或网页内容上限 30MB，提取后的正文上限 12 万字符，超出会截断并附带提示。</p><p>控制台页面还提供“导入文件”“导入文件夹”“导入网页”三个入口，文件夹递归导入上限为 100 个文件；网页导入会校验链接协议，抓取内容过大同样拒绝。</p>
+
+<table><thead><tr><th>格式</th><th>解析方式</th><th>失败或兜底</th></tr></thead><tbody><tr><td>DOCX</td><td>JSZip 读 word/document.xml，保留段落与表格分隔</td><td>缺少 document.xml 或没文字时明确报错</td></tr><tr><td>PPTX</td><td>按 slide 编号排序，逐页提取 a:t 文本</td><td>找不到幻灯片内容时报错</td></tr><tr><td>XLSX</td><td>读共享字符串与工作表，转成 Markdown 表格</td><td>空表或损坏文件给出错误</td></tr><tr><td>PDF</td><td>优先 pdf-parse 提取文字</td><td>无文字时走 OCR 回调；未配置则提示</td></tr><tr><td>HTML</td><td>去脚本样式，解码实体，提取标题和正文</td><td>空内容拒绝导入</td></tr><tr><td>图片</td><td>交给 OCR 回调（Tesseract 或视觉模型）</td><td>没有 OCR 能力时提示去控制台导入</td></tr></tbody></table>
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-kb-import.png" alt="知识库导入入口：导入文件、导入文件夹、粘贴网页，以及 OCR 环境探测提示" loading="lazy"><figcaption>知识库导入入口：导入文件、导入文件夹、粘贴网页，以及 OCR 环境探测提示</figcaption></figure>
+
+</section>
+
+<section id="sec-3">
+<h2>DOCX / PPTX / XLSX：只用 JSZip 解析 OOXML</h2>
+<p>Office 文档本质上都是 ZIP 包，importers.js 没有引入额外的 Office 解析库，只复用项目已有的 JSZip。Word 把 w:tab、w:br、段落和单元格结束标记换成制表符或换行，再去掉 XML 标签。</p><p>PPT 会按 slide 数字大小排序，而不是按文件名字典序，避免 slide10 排在 slide2 前面；每页用“## 幻灯片 N”作为分隔。Excel 读取共享字符串表和工作表 XML，把每个 sheet 转成 Markdown 表格，列号支持 A1 这种单元格引用。</p>
+
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>PDF 与网页：文本优先，扫描版回退 OCR</h2>
+<p>PDF 先用 pdf-parse 提取文字；如果提取结果为空，说明可能是扫描版，此时调用调用方注入的 ocrPdf 回调。主进程的 ocrPdfPages 会调用 Poppler 的 pdftoppm，以 150 DPI 渲染前 5 页（函数本身允许最多 20 页），再逐页交给 Tesseract。</p><p>网页导入会先下载内容并检查大小，再按内容类型分流：HTML 走正文提取，图片转 OCR，PDF 复用同一套解析与扫描版回退逻辑。网页标题为空时用域名或链接兜底。</p>
+
+
+
+<div class="codeblock">
+<h3>正文截断与长度控制（app/importers.js）</h3>
+<pre><code class="language-js">const MAX_FILE_BYTES = 30 * 1024 * 1024;
+const MAX_TEXT_CHARS = 120000;
+
+function clipText(s) {
+  const text = normalizeText(s);
+  if (text.length &lt;= MAX_TEXT_CHARS) return { text, truncated: false };
+  return { text: text.slice(0, MAX_TEXT_CHARS) + &#39;\n\n…（内容过长，已截断）&#39;, truncated: true };
+}
+
+// extractFile 返回：{ title, format, text, truncated, chars, source, ext }</code></pre>
+<p>导入阶段就截断，避免一本几百页的 PDF 一次塞爆后续切块与向量化。</p>
+</div>
+
+
+</section>
+
+<section id="sec-5">
+<h2>Tesseract 检测与中文语言包回退</h2>
+<p>ocr.js 会依次尝试环境变量 TESSERACT_PATH、命令 tesseract 以及 Windows 常见安装路径，探测结果缓存 30 秒。检测时同时读取版本和 --list-langs，如果存在 chi_sim 就使用 chi_sim+eng，否则自动退回 eng。</p><p>识别单张图片时，spawnSync 默认超时 60 秒、最大缓冲 8MB；中文语言包缺失导致加载失败时，会捕获报错再以 eng 重试一次。Poppler 的 pdftoppm 也走同样探测与 30 秒缓存，缺失时提示安装 Poppler 或把页面导出成图片再导入。</p>
+<ul><li>OCR 超时与缺失语言包分开处理，不会一错全错</li><li>检测结果缓存 30 秒，批量导入不反复启动子进程</li><li>图片上限 30MB，PDF 渲染页数默认 5 页</li><li>OCR 结果只做清洗整理，不直接写知识库</li></ul>
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>失败提示与测试：什么时候建议改用截图</h2>
+<p>错误提示尽量给出下一步动作：缺少 word/document.xml 会提示文件可能损坏；图片没有 OCR 能力会提示到控制台导入；扫描版 PDF 没有 pdftoppm 时会提示安装 Poppler 或导出为图片。</p><p>测试覆盖了 DOCX、PPTX、XLSX、真实 PDF、扫描版 PDF 回退、图片 OCR 回调、网页抓取和非法格式；OCR 侧覆盖文本清洗、Tesseract 探测、语言包回退、pdftoppm 探测和页面排序。可分别运行 node --test tests/importers.test.js tests/ocr.test.js。</p>
+
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>导入文档会直接写进知识库吗？</h3><p>不会。解析器只返回标题、格式和纯文本，后续仍由知识库的切块、向量化和存储流程处理，解析失败不会留下半截数据。</p><h3>扫描版 PDF 为什么识别不了？</h3><p>扫描版 PDF 没有可提取文字层，需要 Poppler 的 pdftoppm 渲染页面后再交给 Tesseract；如果两者缺失，可以先把页面导出为图片再导入。</p><h3>中文识别不准确怎么办？</h3><p>先确认 Tesseract 安装了 chi_sim 语言包；缺失时程序会退回 eng，识别效果会变差。也可以在控制台使用视觉模型 OCR 兜底。</p><h3>大文件会被怎么处理？</h3><p>超过 30MB 的文件或网页直接拒绝导入；提取文本超过 12 万字符会截断并标记 truncated，避免一次写入过大的知识块。</p>
+</section>
+
+
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html">本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html">本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-test-impact.html">子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限", "description": "星璃多格式文档导入拆解：DOCX/PPTX/XLSX 如何用 JSZip 解析，扫描版 PDF 如何回退 OCR，Tesseract 与 Poppler 如何探测，以及 30MB 和 12 万字符限制的取舍。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-doc-import-ocr_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "导入文档会直接写进知识库吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。解析器只返回标题、格式和纯文本，后续仍由知识库的切块、向量化和存储流程处理，解析失败不会留下半截数据。"}}, {"@type": "Question", "name": "扫描版 PDF 为什么识别不了？", "acceptedAnswer": {"@type": "Answer", "text": "扫描版 PDF 没有可提取文字层，需要 Poppler 的 pdftoppm 渲染页面后再交给 Tesseract；如果两者缺失，可以先把页面导出为图片再导入。"}}, {"@type": "Question", "name": "中文识别不准确怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "先确认 Tesseract 安装了 chi_sim 语言包；缺失时程序会退回 eng，识别效果会变差。也可以在控制台使用视觉模型 OCR 兜底。"}}, {"@type": "Question", "name": "大文件会被怎么处理？", "acceptedAnswer": {"@type": "Answer", "text": "超过 30MB 的文件或网页直接拒绝导入；提取文本超过 12 万字符会截断并标记 truncated，避免一次写入过大的知识块。"}}]}]}</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮 | 云选笔记</title>
+<meta name="description" content="星璃子代理验收链路拆解：按文件名与目录挑相关测试、验证命令三段回退、默认 2 轮最多 3 轮的自动修复回环，以及命名匹配挑不到测试时的误判边界。">
+<meta name="keywords" content="子代理,自动验收,相关测试,自动修复,worktree,CI,Agent工程化">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-test-impact.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-test-impact_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮">
+<meta property="og:description" content="星璃子代理验收链路拆解：按文件名与目录挑相关测试、验证命令三段回退、默认 2 轮最多 3 轮的自动修复回环，以及命名匹配挑不到测试时的误判边界。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 33 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p>让子代理在隔离工作树里改完代码，只做到“合并前没冲突”还不够。星璃在合并前加了一道自动验收：先挑相关测试跑，失败再让子代理修复，但轮数被严格限制，避免无限循环。</p>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">子代理写完代码后，真正的风险是没人验收</a></li><li><a href="#sec-2">相关测试怎么挑：目录名、文件名词干与忽略表</a></li><li><a href="#sec-3">验证命令的三段回退：相关测试 → 项目脚本 → 跳过</a></li><li><a href="#sec-4">自动修复回环：默认 2 轮，硬上限 3 轮</a></li><li><a href="#sec-5">何时必须立刻停：致命错误、取消与轮数耗尽</a></li><li><a href="#sec-6">误判边界：命名匹配挑不到测试怎么办</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-test-impact_diagram.png" alt="子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>子代理写完代码后，真正的风险是没人验收</h2>
+<p>并行子代理解决了“同时在多个工作树里改”的问题，但改完的文件如果直接合并回主工作区，很容易出现语法错误、遗漏导出或破坏已有测试。人工逐个 diff 看又太慢，所以需要一道自动化的合并前检查。</p><p>这道检查不追求跑完整套测试，那样每次合并都要等很久；它先根据改动文件挑出最相关的测试，在隔离副本里验证，失败再触发有限轮数的自动修复，通过后才进入合并流程。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>相关测试怎么挑：目录名、文件名词干与忽略表</h2>
+<p>testimpact.js 先遍历项目文件（最多扫描 5000 个），跳过 node_modules、.git、data、logs、traces、dist、build、coverage、runtime、fixtures、workspaces、缓存目录等。测试文件通过正则识别：位于 tests、test、__tests__ 目录，或以 .test/.spec 加常见脚本后缀结尾。</p><p>对每个改动文件，提取文件名词干和父目录名作为匹配 token；index、main、app、util、utils、common、types、config 这类过于通用的词干会被忽略。然后在测试文件名里找包含 token 的文件，最多挑 8 个。</p>
+
+<table><thead><tr><th>改动文件</th><th>提取 token</th><th>可能匹配的测试</th></tr></thead><tbody><tr><td>app/automations.js</td><td>atomations、app</td><td>tests/automations.test.js</td></tr><tr><td>app/coach.js</td><td>coach</td><td>tests/coach.test.js</td></tr><tr><td>app/agent/worktreeFix.js</td><td>worktreefix、agent</td><td>tests/worktree-fix.test.js</td></tr><tr><td>app/utils/index.js</td><td>utils 被忽略</td><td>通常无匹配，回退项目脚本</td></tr></tbody></table>
+
+
+</section>
+
+<section id="sec-3">
+<h2>验证命令的三段回退：相关测试 → 项目脚本 → 跳过</h2>
+<p>planVerify 的优先级很明确：有相关测试就用当前 Node 可执行文件加 --test 逐个跑相关测试；没有相关测试时退到项目自带的 check 或 test 脚本；两者都不存在就返回 skipped，表示当前仓库没有可执行的自动验证。</p><p>跳过不等于通过，但也不会阻塞合并流程，调用方会拿到 skipped 与原因标签，方便在结果里提示“本次没有跑到测试”。所有命令都带超时与输出截断，避免某个测试挂住整个合并流程。</p>
+
+
+
+<div class="codeblock">
+<h3>验证计划的三种结果（app/testimpact.js）</h3>
+<pre><code class="language-js">function planVerify(cwd, changedFiles, allFiles) {
+  const relTests = relatedTests(changedFiles, allFiles);
+  if (relTests.length) {
+    return { skipped: false, label: `相关测试 ${relTests.length} 个`, command: process.execPath, args: [&#39;--test&#39;, ...relTests], related: relTests };
+  }
+  // 无相关测试：退回项目自带 check / test 脚本；都没有则 skipped
+}</code></pre>
+<p>优先跑改动相关的测试，既缩短反馈时间，也减少无关失败干扰自动修复判断。</p>
+</div>
+
+
+</section>
+
+<section id="sec-4">
+<h2>自动修复回环：默认 2 轮，硬上限 3 轮</h2>
+<p>worktreeFix.js 的 verifyWithAutoFix 会先跑一次 verify，失败后进入修复循环。默认最多修 2 轮，硬上限 3 轮；传入的数值会被夹到 0~3 之间，传 0 表示只验证不自动修。</p><p>每一轮把当前失败输出交给修复子代理，修复后再重跑验证；修复日志每段截取 2000 字，避免长输出撑爆结果。全部通过就返回 ok、实际尝试轮数和日志；轮数用完仍失败则带着最后一份验证结果返回失败。</p>
+<ul><li>默认 2 轮，最多 3 轮，避免无限修下去</li><li>maxRounds 传 0 时只验证，不触发修复</li><li>每轮修复都重新跑验证，不以子代理口头说明为准</li><li>验证函数抛异常会转成失败结果，不会中断整个调用</li></ul>
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>何时必须立刻停：致命错误、取消与轮数耗尽</h2>
+<p>修复子代理返回 fatal（例如预算用尽、被用户中断）时，回环立刻停止，不再浪费下一轮；外部取消检查 isAborted 为真时同样退出。修复过程自身抛异常也会记日志并标记 fatal，而不是继续重试。</p><p>测试覆盖了这些停法：两轮修复后通过、达到上限仍失败、maxRounds 为 0、修复返回致命错误、以及首次验证 skipped 时视为通过不触发修复。对应文件是 tests/worktree-fix.test.js 和 tests/testimpact.test.js。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>误判边界：命名匹配挑不到测试怎么办</h2>
+<p>按文件名和目录匹配不是语义分析：如果一个改动没有同名测试、测试文件放在完全不同的目录，或者测试文件名用了缩写，就可能挑不到相关测试。这时会退到项目级 check/test，代价是反馈变慢，但仍能兜住。</p><p>另一个风险是挑到的测试太多或太宽，失败原因与本次改动无关，自动修复子代理可能被误导。当前最多挑 8 个测试，且忽略通用文件名词干；如果项目测试命名习惯差异很大，可以调整忽略词表或补充目录规则，而不是放宽到模糊匹配。</p>
+
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>自动修复会不会一直改到通过为止？</h3><p>不会。默认只有 2 轮，硬上限 3 轮；修复子代理报致命错误、用户取消或轮数耗尽都会立即停止并返回失败结果。</p><h3>为什么只挑相关测试，不跑全量测试？</h3><p>合并前验收追求反馈速度，按改动文件匹配测试文件可以快速跑一轮；没有相关测试时才退到项目自带 check/test，避免每次等全量套件。</p><h3>验证计划显示 skipped 是失败吗？</h3><p>不是失败，表示项目里既没有匹配到相关测试，也没有可用的 check/test 脚本；结果里会带上 skipped 标记，调用方可以提示本次没有跑测试。</p><h3>修复轮数可以调大吗？</h3><p>代码允许传入最多 3 轮，超过会被夹到硬上限。默认保持 2 轮，是为了控制时间与 token 成本，同时避免修复陷入来回打补丁的循环。</p>
+</section>
+
+
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html">本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界</a></span>
+<span></span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-local-models.html">本地模型一键接入：探测 Ollama、LM Studio、vLLM、llama.cpp 和 Jan 的边界</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-doc-import-ocr.html">把 PDF、Word、PPT、表格和图片喂给本地知识库：解析、OCR 与 30MB 上限</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-hub-briefing.html">助理中心 Hub 与今日简报：把待办、经验卡、记忆和 Git 汇总成一段话</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-automations.html">给桌面 Agent 加自动化规则：5 种触发、3 种动作与失败重试</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "子代理改完代码怎么验收：相关测试怎么挑、自动修复为什么只给两轮", "description": "星璃子代理验收链路拆解：按文件名与目录挑相关测试、验证命令三段回退、默认 2 轮最多 3 轮的自动修复回环，以及命名匹配挑不到测试时的误判边界。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-test-impact.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-test-impact_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "自动修复会不会一直改到通过为止？", "acceptedAnswer": {"@type": "Answer", "text": "不会。默认只有 2 轮，硬上限 3 轮；修复子代理报致命错误、用户取消或轮数耗尽都会立即停止并返回失败结果。"}}, {"@type": "Question", "name": "为什么只挑相关测试，不跑全量测试？", "acceptedAnswer": {"@type": "Answer", "text": "合并前验收追求反馈速度，按改动文件匹配测试文件可以快速跑一轮；没有相关测试时才退到项目自带 check/test，避免每次等全量套件。"}}, {"@type": "Question", "name": "验证计划显示 skipped 是失败吗？", "acceptedAnswer": {"@type": "Answer", "text": "不是失败，表示项目里既没有匹配到相关测试，也没有可用的 check/test 脚本；结果里会带上 skipped 标记，调用方可以提示本次没有跑测试。"}}, {"@type": "Question", "name": "修复轮数可以调大吗？", "acceptedAnswer": {"@type": "Answer", "text": "代码允许传入最多 3 轮，超过会被夹到硬上限。默认保持 2 轮，是为了控制时间与 token 成本，同时避免修复陷入来回打补丁的循环。"}}]}]}</script>
+</body>
+</html>
