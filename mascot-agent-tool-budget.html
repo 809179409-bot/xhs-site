@@ -72,7 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>长工具结果别把上下文撑爆：头尾保留、hash 回取与配对保护</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 17 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 17 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>一次读文件或跑命令的输出可能有几万字符，而工具循环每多一轮就要把全部历史重发一次。直接截断会丢关键行，不截断又会撑爆上下文。星璃做了两级压缩：先用可回取短桩压旧轮次，真到硬预算才头尾保留。</p>

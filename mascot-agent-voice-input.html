@@ -72,7 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 26 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 26 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>离线语音输入有两个经典坑：用户说“星璃，帮我查一下”，识别结果带标点、带繁体，逐字比对就漏判；或者环境太安静，Whisper 对空音硬编出一句莫名其妙的话。星璃把唤醒匹配和 ASR 拆成两个纯逻辑模块，各自处理这些边界。</p>
@@ -189,7 +189,7 @@ npm test</code></pre>
 
 <div class="see-also">
 <h2>相关阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</a> — 桌宠语音与 PPT 管线：本地与 edge 双通道回退、渲染层播放、内容契约与 18 种版式，以及超框自检与字段回退的工程取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a> — 拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。</li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</a> — 桌宠语音与 PPT 管线：本地与 edge 双通道回退、渲染层播放、内容契约与 18 种版式，以及超框自检与字段回退的工程取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a> — 拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html">一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染</a> — 星璃版本更新里的真实 bug 复盘：语音/唤醒排队、右键菜单加宽导致气泡错位与拖拽缩回、自动表演 showBusy 20 秒不释放、overlay 捕获竞态、本地模型取消误报、定时问候被 idle 拦截、PPT 排序与版本恢复。</li></ul>
 </div>
 
 

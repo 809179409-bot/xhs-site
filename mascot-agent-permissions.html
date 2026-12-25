@@ -72,7 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 2 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 2 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>桌面 Agent 一旦能跑命令、能改文件，风险就从页面上的错字变成真实的文件误删或敏感信息泄露。本文拆解星璃在权限、路径和密钥上的实现：permissions.js 的规则优先级、命令切段与路径归一化、MCP 内置服务器的读写边界、密钥脱敏，以及四档审批粒度的取舍。</p>
@@ -96,7 +96,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <section id="sec-2">
 <h2>permissions.js：规则优先级与“宁可多问一次”</h2>
-<p>permissions.js 约 388 行，负责把“这类操作”记成规则，决定它是放行、拒绝，还是弹确认卡。它挂在危险工具的执行前判定里：内置危险工具共 6 个：write_file、edit_file、apply_patch、apply_patches、run_command、run_tests，它们与第三方 MCP 工具都会经过它；内置只读工具走内置服务器的路径白名单，不重复过审批规则。规则支持路径 glob 匹配，审批档位分 always / project / session / off 4 档。</p><p>逐项判断的顺序是：plan 模式或命中 deny 直接拒绝；项目外路径且没有跳过审批时，先走 outside 确认卡（即使命中 allow 也不会直接放行）；否则命中 allow 或在跳过审批时放行；project 档且项目内写改放行；其余情况弹确认卡。规则清单为空时不会全放行，默认仍是每次询问（off 档除外）。</p><p>最关键的实现细节是扫描顺序：先扫 deny，再扫 allow，让 deny 永远优先。我的考虑是 allow 通常写得宽泛，比如一类命令的 glob；如果 allow 优先，之前明确拒绝过的操作就会被一个宽泛 allow 带回来。代价是多弹几次确认卡，但漏拦一次的成本更高。</p>
+<p>permissions.js 约 388 行，负责把“这类操作”记成规则，决定它是放行、拒绝，还是弹确认卡。它挂在危险工具的执行前判定里：内置危险工具共 6 个：write_file、edit_file、apply_patch、apply_patches、run_command、run_tests，它们与第三方 MCP 工具都会经过它；内置只读工具走内置服务器的路径白名单，不重复过审批规则。规则支持路径 glob 匹配，审批档位分 always / project / session / off 4 档；2026-12-25 起默认档位从手动（always）改为自动审批（project），项目内写改直接执行，项目外路径、命令执行与 deny 规则仍会拦截。</p><p>逐项判断的顺序收在 confirm-policy.js 的 decide 纯函数里：plan 模式直接拒绝；命中 deny 直接拒绝；命中 allow 或 off 档 skipAll 放行；project 档且项目内写改放行；会话自动模式且项目内六类编码动作（四种写改加 run_command、run_tests）放行；项目外路径强制单独确认（即使批量卡已放行）；其余弹确认卡。规则清单为空时不会全放行，默认仍按当前审批档位判断（off 档除外）。</p><p>最关键的实现细节是扫描顺序：先扫 deny，再扫 allow，让 deny 永远优先。我的考虑是 allow 通常写得宽泛，比如一类命令的 glob；如果 allow 优先，之前明确拒绝过的操作就会被一个宽泛 allow 带回来。代价是多弹几次确认卡，但漏拦一次的成本更高。</p>
 
 <table><thead><tr><th>命中情况</th><th>执行行为</th><th>这样定的理由</th></tr></thead><tbody><tr><td>命中 deny（无论是否同时命中 allow）</td><td>直接拒绝</td><td>先扫 deny 再扫 allow，不让宽泛 allow 把明确拒绝过的操作放进来</td></tr><tr><td>命中 allow，且未命中 deny</td><td>项目内直接执行；项目外仍先弹 outside 卡</td><td>记过意图的操作不用反复打扰，但项目外路径有单独边界</td></tr><tr><td>deny 与 allow 都没命中</td><td>按审批档位处理：project 档放行项目内写改，其余情况弹确认卡</td><td>默认保守，没记过的操作先问</td></tr><tr><td>规则清单为空</td><td>默认每次询问（off 档除外）</td><td>空清单不等于全放行，默认保守</td></tr></tbody></table>
 
@@ -165,7 +165,7 @@ function splitCommand(cmd) {
 
 <section id="sec-5">
 <h2>审批卡 UX：粒度要能记住用户的真实意图</h2>
-<p>审批卡的设计难点在“记多少”。如果只给允许和拒绝，用户会被同一类操作反复打断；如果一次允许就记成永远，风险就被固化下来。我的处理是把粒度交给用户：始终允许（always）、仅本项目允许（project）、仅本会话允许（session）、关闭审批（off），选项和前面 permissions.js 里记规则的动作对应起来。</p><p>判断标准是这次允许代表哪一层意图。“这个项目里跑这条测试命令”是项目级意图，选项目；一次性排查是本次的，选会话；“这类命令以后都别问我”才选始终。规则记录的是意图，而不仅是一次点击。</p><p>另一条经验是不要怕多问。deny 优先、空清单默认询问，都会增加弹卡次数。我把这当成可接受的成本：弹卡的代价是一次点击，漏拦的代价可能是删文件或泄露密钥。取舍就是宁可误问，不可漏拦；同时它也不是完整的 shell 解析器，复杂脚本仍要靠审批卡和最小权限兜底。</p>
+<p>审批卡的设计难点在“记多少”。如果只给允许和拒绝，用户会被同一类操作反复打断；如果一次允许就记成永远，风险就被固化下来。我的处理是把粒度交给用户：始终允许（always）、仅本项目允许（project）、仅本会话允许（session）、关闭审批（off），选项和前面 permissions.js 里记规则的动作对应起来。 默认档位改为 project 后，项目内写改直接执行而不再逐次弹卡；聊天顶栏新增自动模式，和计划、规格、话术并列，开启后当前会话项目内六类编码动作自动执行，项目外仍确认。确认卡还新增两个一键粒度：项目内编码卡的“本次会话自动允许改代码和运行命令（项目内）”，以及电脑控制卡按程序的“本次会话始终允许此程序”。 默认档位改为 project 后，项目内写改直接执行而不再逐次弹卡；聊天顶栏新增自动模式，和计划、规格、话术并列，开启后当前会话项目内六类编码动作自动执行，项目外仍确认。确认卡还新增两个一键粒度：项目内编码卡的“本次会话自动允许改代码和运行命令（项目内）”，以及电脑控制卡按程序的“本次会话始终允许此程序”。 默认档位改为 project 后，项目内写改直接执行而不再逐次弹卡；聊天顶栏新增自动模式，和计划、规格、话术并列，开启后当前会话项目内六类编码动作自动执行，项目外仍确认。确认卡还新增两个一键粒度：项目内编码卡的“本次会话自动允许改代码和运行命令（项目内）”，以及电脑控制卡按程序的“本次会话始终允许此程序”。</p><p>判断标准是这次允许代表哪一层意图。“这个项目里跑这条测试命令”是项目级意图，选项目；一次性排查是本次的，选会话；“这类命令以后都别问我”才选始终。规则记录的是意图，而不仅是一次点击。</p><p>另一条经验是不要怕多问。deny 优先、空清单默认询问，都会增加弹卡次数。我把这当成可接受的成本：弹卡的代价是一次点击，漏拦的代价可能是删文件或泄露密钥。取舍就是宁可误问，不可漏拦；同时它也不是完整的 shell 解析器，复杂脚本仍要靠审批卡和最小权限兜底。</p><p>这些会话授权不是前端点一下就能生效：sessionTrust 与 sessionApp 必须在确认卡上登记并随 allow=true 返回才写入内存授权，换程序、换会话或重启都失效；确认中心还使用 16 字节随机令牌、参数 SHA-256 签名、批量 id 归属校验与 hunk 白名单，防止重放、越权和重复结算，关闭窗口或切换会话时按拒绝统一收尾。</p>
 
 
 
@@ -208,7 +208,7 @@ npm test</code></pre>
 
 <div class="see-also">
 <h2>相关阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a> — 拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a> — AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a> — 拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。</li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a> — 拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a> — AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-skills-mcp.html">Agent Skills 渐进披露与 MCP 接入：桌面 Agent 的外部能力边界</a> — 拆解桌面 AI Agent 如何实现 Agent Skills 三层渐进披露、不引第三方 SDK 的 MCP stdio 与 HTTP 双传输，以及内置服务端的文件与密钥访问边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a> — 星璃审批体验升级的实现拆解：默认档位改为 project 后项目内写改直接执行、会话级自动模式覆盖编码动作、程序级与项目级一键放行，以及令牌签名、批量归属校验、hunk 白名单和命令风险提示。</li></ul>
 </div>
 
 

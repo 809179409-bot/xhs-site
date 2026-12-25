@@ -72,7 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>并行写不打架：写租约、文件快照与 git worktree 的合并边界</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 11 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 11 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>让几个子代理同时改代码很诱人，但两个任务写同一个文件、或者 A 任务还没写完 B 任务就基于旧内容修改，结果就是静默覆盖。星璃先做了写租约，后来又补上 git worktree 隔离，这一篇讲清两者的边界和合并规则。</p>

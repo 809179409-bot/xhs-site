@@ -72,16 +72,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 22 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 22 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>透明桌宠最容易被忽略的不是立绘好不好看，而是它会不会挡住你点桌面：矩形窗口里大片透明区域如果也吃鼠标事件，桌面就废了。星璃的渲染层用 alpha 像素命中测试、自定义拖拽和迷你态解决了这件事，这篇拆其中的实现细节。</p>
 
 <div class="tldr"><strong>三行速览</strong><ul><li>透明桌宠最容易被忽略的不是立绘好不好看，而是它会不会挡住你点桌面：矩形窗口里大片透明区域如果也吃鼠标事件，桌面就废了</li><li>桌宠窗口不是一张铺满屏幕的透明大画布，而是按内容定尺寸：立绘区在 530px 显示高度内展示，上方留出一条气泡带，气泡只在这条区域里出现，不会压到人物脸上</li><li>收缩略图命中在极端细发丝处可能偏几个像素，换来按下不卡顿</li></ul></div>
 
-<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-pet-interaction_map.png" alt="透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-pet-interaction_map.png" alt="透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 9 个小节一览</figcaption></figure>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">窗口布局：上方气泡带，下方 530px 立绘区</a></li><li><a href="#sec-2">为什么不用 -webkit-app-region: drag</a></li><li><a href="#sec-3">alpha 命中测试：读像素，但只读缩小版</a></li><li><a href="#sec-4">点不同部位给不同反应：按归一化 y 分区</a></li><li><a href="#sec-5">透明窗口里只动 opacity：避开白块与合成层</a></li><li><a href="#sec-6">迷你态：120px 圆球的独立菜单与命中规则</a></li><li><a href="#sec-7">感知行为：打盹、张望、倾听与闭目养神</a></li><li><a href="#sec-8">限制与权衡</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">窗口布局：上方气泡带，下方 530px 立绘区</a></li><li><a href="#sec-2">为什么不用 -webkit-app-region: drag</a></li><li><a href="#sec-3">alpha 命中测试：读像素，但只读缩小版</a></li><li><a href="#sec-4">点不同部位给不同反应：按归一化 y 分区</a></li><li><a href="#sec-5">透明窗口里只动 opacity：避开白块与合成层</a></li><li><a href="#sec-6">迷你态：120px 圆球的独立菜单与命中规则</a></li><li><a href="#sec-7">感知行为：打盹、张望、倾听与闭目养神</a></li><li><a href="#sec-8">限制与权衡</a></li><li><a href="#sec-9">素材切换与菜单打断：三个交互边界</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-pet-interaction_diagram.png" alt="透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -166,8 +166,17 @@ function hitMascot(e) {
 
 <section id="sec-8">
 <h2>限制与权衡</h2>
-
+<p>2026-12-25 版本还修了三处交互边界：右键菜单展开后气泡按窗口整体居中会偏到菜单后面，现改为固定在立绘区中心；菜单展开期间拖拽立绘会让窗口缩回、人物横跳，现加了菜单偏移守卫；自动表演被菜单动作打断后 showBusy 未释放导致约 20 秒不响应，现所有中断路径统一释放。重建后的 54 条动作也同步修正了偏灰白、人物拉长与切换闪烁。</p>
 <ul><li>收缩略图命中在极端细发丝处可能偏几个像素，换来按下不卡顿</li><li>自定义拖拽要自己处理多屏缩放与边界，不能白拿系统行为</li><li>只改 opacity 放弃了 transform 动效，视觉表现更克制</li><li>迷你态与常态是两套布局，改菜单结构时两处都要同步</li></ul>
+
+
+
+</section>
+
+<section id="sec-9">
+<h2>素材切换与菜单打断：三个交互边界</h2>
+<p>桌宠交互不是单独的鼠标事件，而是窗口尺寸、气泡定位、动作队列和右键菜单共同作用。菜单一展开窗口会加宽，原本按窗口宽度居中的 #bubble 就偏到菜单后方；拖拽过程中如果又触发菜单收起，窗口尺寸和位置同时变化，人物看起来在屏幕上横跳；自动表演被菜单动作打断时，只在正常结束路径释放 showBusy，下一次操作要等超时。</p><p>修复没有靠加延时，而是把状态收口：菜单展开时气泡固定在立绘区中心；拖拽起止检查菜单状态并延后统一结算窗口尺寸；自动表演与菜单动作区分来源，在统一出口释放 busy。这样随机表演、右键菜单和拖拽可以叠加进行，不会互相把状态卡死。</p>
+<ul><li>菜单展开时气泡不跟随加宽窗口整体居中</li><li>拖拽期间屏蔽菜单收起导致的窗口回缩，松手统一结算</li><li>自动表演无论正常结束还是被打断都释放 busy</li><li>切换动作等待新视频可播放，减少空白帧与旧帧残留</li></ul>
 
 
 
@@ -198,7 +207,7 @@ npm test</code></pre>
 
 <div class="see-also">
 <h2>相关阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html">桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</a> — 桌宠动作素材生产管线：960 母版画布、固定打包框对齐、循环动作接缝处理、脚底阴影清理，以及 VP9 带透明通道 WebM 的编码参数与缺帧校验。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html">二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</a> — 桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html">本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截</a> — 桌面 Agent 的离线语音输入链路：唤醒词去标点归一化、按原文下标切出指令、繁简与同音别名容错，以及 Whisper ONNX 的 30 秒上限、静音拦截与模型释放。</li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html">桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</a> — 桌宠动作素材生产管线：960 母版画布、固定打包框对齐、循环动作接缝处理、脚底阴影清理，以及 VP9 带透明通道 WebM 的编码参数与缺帧校验。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html">二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</a> — 桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html">本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截</a> — 桌面 Agent 的离线语音输入链路：唤醒词去标点归一化、按原文下标切出指令、繁简与同音别名容错，以及 Whisper ONNX 的 30 秒上限、静音拦截与模型释放。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html">一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染</a> — 星璃版本更新里的真实 bug 复盘：语音/唤醒排队、右键菜单加宽导致气泡错位与拖拽缩回、自动表演 showBusy 20 秒不释放、overlay 捕获竞态、本地模型取消误报、定时问候被 idle 拦截、PPT 排序与版本恢复。</li></ul>
 </div>
 
 

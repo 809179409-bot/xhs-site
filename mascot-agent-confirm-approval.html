@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放 | 云选笔记</title>
+<meta name="description" content="星璃审批体验升级的实现拆解：默认档位改为 project 后项目内写改直接执行、会话级自动模式覆盖编码动作、程序级与项目级一键放行，以及令牌签名、批量归属校验、hunk 白名单和命令风险提示。">
+<meta name="keywords" content="Agent审批,确认卡,权限分级,会话信任,确认中心,防重放,项目边界,自动模式">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-confirm-approval_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放">
+<meta property="og:description" content="星璃审批体验升级的实现拆解：默认档位改为 project 后项目内写改直接执行、会话级自动模式覆盖编码动作、程序级与项目级一键放行，以及令牌签名、批量归属校验、hunk 白名单和命令风险提示。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 29 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p class="audience"><strong>适合谁读：</strong>适合正在设计 AI 编码助手权限模型、确认弹窗与命令执行审批的开发者，也适合关心桌面 Agent 安全边界的读者；不讨论企业级集中审计与 SSO 权限系统。</p>
+<p>只要 Agent 能写文件、跑命令，审批卡就决定了它到底好不好用。全手动审批安全，但改十个文件点十次允许，用户很快会闭眼点；全自动又太危险。这次把审批策略拆成了：默认只放项目内写改、会话自动模式显式开启、确认卡一键放行，以及确认中心自己的防重放约束。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>审批默认档位从手动改成 project：项目内 write_file/edit_file/apply_patch/apply_patches 直接执行，项目外、命令执行和规则 deny 仍拦截</li><li>聊天顶栏新增会话级自动模式，只在本会话项目内放行写改与 run_command/run_tests；确认卡还提供“本会话自动允许改代码和跑命令（项目内）”一键放行</li><li>确认中心用随机令牌、参数签名、批量 id 归属校验、hunk 白名单以及 sessionApp/sessionTrust 显式标记，防止重放、越权和重复结算</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-confirm-approval_map.png" alt="从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么默认档位要从手动审批改成项目内自动审批</a></li><li><a href="#sec-2">四层判定：decide 里的优先级怎么排</a></li><li><a href="#sec-3">会话级自动模式、sessionTrust 与 sessionApp 三者差在哪</a></li><li><a href="#sec-4">确认中心的安全不变量：令牌、签名、批量与 hunk</a></li><li><a href="#sec-5">确认卡文案：让用户在执行前看懂风险</a></li><li><a href="#sec-6">验证方式与仍然存在的边界</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-confirm-approval_diagram.png" alt="从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>为什么默认档位要从手动审批改成项目内自动审批</h2>
+<p>手动审批的最大问题不是不安全，而是把高频低风险操作和低频高风险操作放在同一个确认成本上。让 Agent 在项目里改一个文件、补一个补丁，每次都要切窗口点允许，用户很快就会形成“看见确认卡就点允许”的肌肉记忆，这反而降低了真正危险操作的拦截效果。</p><p>这次调整把默认审批档位从手动审批（always）改为 project（项目内自动审批）。在 confirm-policy.js 里，confirmLevel 为 project 且工具是项目内的写改类时直接 allow；项目外写改、run_command、run_tests 仍然询问。deny 规则、计划模式和不在允许根目录内的路径优先级更高，不会被默认档位放掉。</p><p>为什么只放写改、不放命令执行？写改仍有改动快照、diff 审阅和撤销兜底，影响范围基本限定在项目文件；命令执行会启动任意进程，可能联网、删文件或操作项目外路径，所以即使默认档位是 project，跑命令仍要确认，除非用户显式开启会话自动模式或把某条命令加入 allow 规则。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>四层判定：decide 里的优先级怎么排</h2>
+<p>所有“该不该弹卡”的判断都收在 confirm-policy.js 的 decide 函数里，输入包括 planMode、规则 verdict、路径是否 outside、skipAll、confirmLevel、toolName、preApproved 与 sessionAuto。它不是散落在各工具里的 if，而是一个可以单独跑测试的纯函数。</p><p>判定顺序是：计划模式直接 deny；规则明确 deny 直接 deny；规则 allow 或 skipAll 直接 allow；project 档且项目内写改 allow；sessionAuto 且项目内编码动作 allow；项目外强制 ask（即使批量卡已放行）；最后才 ask。这个顺序保证最严格的条件先短路，宽泛的放行不会盖掉明确拒绝或项目外边界。</p><p>sessionAuto 的放行范围是 isProjectCoding：write_file、edit_file、apply_patch、apply_patches、run_command、run_tests 六类。它们共同点是项目内编码闭环；第三方 MCP 工具、项目外路径、需要确认的电脑控制动作都不在这个集合里，仍然逐次询问。</p>
+
+<table><thead><tr><th>条件</th><th>结果</th><th>说明</th></tr></thead><tbody><tr><td>计划模式</td><td>拒绝</td><td>不执行任何有副作用的工具</td></tr><tr><td>规则 deny</td><td>拒绝</td><td>优先于 allow、批量放行和档位</td></tr><tr><td>规则 allow / off 档 skipAll</td><td>放行</td><td>用户在清单或设置里明确免问</td></tr><tr><td>默认 project 档 + 项目内写改</td><td>放行</td><td>直接执行，不再弹确认卡</td></tr><tr><td>project 档 + run_command</td><td>确认</td><td>命令有任意进程副作用，默认仍问</td></tr><tr><td>会话自动模式 + 项目内六类编码动作</td><td>放行</td><td>只对当前会话生效，项目外仍问</td></tr><tr><td>项目外路径</td><td>确认</td><td>即使有批量放行也单独弹卡</td></tr></tbody></table>
+
+<div class="codeblock">
+<h3>所有放行先过同一个纯函数（app/agent/confirm-policy.js 逻辑示意）</h3>
+<pre><code class="language-js">function decide({ planMode, verdict, outside, skipAll, confirmLevel, toolName, sessionAuto }) {
+  if (planMode) return { action: &#39;deny&#39;, reason: &#39;plan&#39; };
+  if (verdict === &#39;deny&#39;) return { action: &#39;deny&#39;, reason: &#39;rule&#39; };
+  if (verdict === &#39;allow&#39; || skipAll) return { action: &#39;allow&#39; };
+  if (confirmLevel === &#39;project&#39; &amp;&amp; !outside &amp;&amp; isProjectWrite(toolName)) {
+    return { action: &#39;allow&#39; };
+  }
+  if (sessionAuto &amp;&amp; !outside &amp;&amp; isProjectCoding(toolName)) {
+    return { action: &#39;allow&#39; };
+  }
+  return { action: &#39;ask&#39;, outside };
+}
+// isProjectWrite：write_file / edit_file / apply_patch / apply_patches
+// isProjectCoding：上述四类 + run_command + run_tests</code></pre>
+<p>计划模式、deny 和项目外边界始终优先，测试直接断言每个分支的返回结构。</p>
+</div>
+
+
+</section>
+
+<section id="sec-3">
+<h2>会话级自动模式、sessionTrust 与 sessionApp 三者差在哪</h2>
+<p>这次新增了三种“本次会话内少问一点”的机制，但作用范围不同。第一种是聊天窗顶栏的自动模式，它和计划、规格、话术并列，开启后当前会话里的项目内编码动作（写改与跑命令/测试）自动执行，项目外仍确认。</p><p>第二种是确认卡上的一键放行按钮“本次会话自动允许改代码和运行命令（项目内）”。它只在项目内编码确认卡上出现；用户点下后，确认中心把这次 allow 连同 sessionTrust 标记一起返回，宿主据此打开当前会话的编码自动信任。它比单纯允许一次更大，但范围仍被锁在项目内。</p><p>第三种是电脑控制的“本次会话始终允许此程序”，内部字段叫 sessionApp。它按程序维度授权：UWP 应用把标题一起纳入标识；同一会话同一程序不再弹卡，换程序仍问。三种授权都只存在于当前会话内存，重启即失效，也不会写成全局权限规则。</p><p>共同的安全约束是：sessionApp 与 sessionTrust 只有在确认卡上确实登记过、并且随 allow 结果显式返回 true 时才生效。前端不能凭一个伪造字段打开信任，拒绝、超时、关闭窗口或切换会话都不会顺带赋予长期权限。</p>
+<ul><li>顶栏自动模式：当前会话、项目内六类编码动作免问</li><li>sessionTrust：确认卡一键放行本会话项目内编码动作</li><li>sessionApp：当前会话内对某个程序始终允许电脑控制</li><li>全部只存在内存，重启失效；仅随 allow=true 生效</li></ul>
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>确认中心的安全不变量：令牌、签名、批量与 hunk</h2>
+<p>确认中心 confirm-center.js 把每次等待确认的请求登记为一个待结算项，返回给渲染层的不是可预测的自增数字，而是 crypto.randomBytes(16) 生成的随机令牌。这样别的页面或注入脚本无法靠猜 id 去替用户“确认”一张没有展示过的卡。</p><p>每个请求还带一个 SHA-256 签名，签名绑定工具名与规范化后的参数 JSON。用户在卡上看到的是这次调用的具体内容，结算时校验请求仍然匹配；同一个待确认项被重复结束不会二次结算，避免允许一次却触发多步操作。</p><p>批量确认卡只承认响应里给出的 id，并且这些 id 必须确实属于本卡登记过的请求；逐块审阅同理，只接受本卡真实存在的 hunk，模型或前端都不能塞进一个额外文件块。确认卡关闭、任务停止、会话切换或调用 denyAll 时，所有等待项统一按拒绝收尾，不会留在后台等别人来放行。</p>
+
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>确认卡文案：让用户在执行前看懂风险</h2>
+<p>审批体验不只是少弹卡，还要让弹出的卡值得看。confirmDetail 会按工具生成预览：写文件预览最多 800 字符，编辑文件给出带行号的前后片段，打补丁时列出所有目标文件与改动块；当路径落在允许根之外，或者目标文件命中了密钥文件模式（例如 config.json、.env、.npmrc、id_rsa、*.pem 等），预览下方会追加醒目的风险提示。</p><p>run_command 的确认卡会额外检查命令里是否出现项目外的绝对路径或密钥文件路径，帮助用户在按下允许前看到敏感目标。预览本身截断显示，但不影响实际执行参数；用户看到的是同一次请求的摘要，而不是模型口述的计划。</p><p>第三方 MCP 工具一律按危险工具处理，即使它也叫 read_file；内置服务器的只读工具则走路径白名单，不再按第三方弹卡。这条规则避免“名字看起来人畜无害”的第三方工具绕过审批。</p>
+<ul><li>写文件预览最多 800 字符，超长部分截断展示</li><li>命中 .env、私钥或允许根外路径时追加风险提示</li><li>run_command 单独检查敏感路径与项目外绝对路径</li><li>第三方 MCP 全部按危险处理，内置只读不弹</li></ul>
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>验证方式与仍然存在的边界</h2>
+<p>策略和确认中心都能不启动 Electron 直接测试。tests/confirm-policy.test.js 覆盖危险工具判断、签名稳定性、计划模式拒绝、deny 优先、项目外强制询问、off 档全放行、allow 优先、project 档只放项目内写改、会话自动模式放行范围与批量拒绝等分支；tests/confirm-center.test.js 覆盖单卡结算、逐块 hunk 校验、批量 id 归属、重复结束、sessionApp/sessionTrust 显式标记和 denyAll。</p><p>边界也要说明。第一，off 档或 skipAll 的语义就是全部免问，包括项目外，开启前要确认自己清楚风险；第二，会话自动模式和程序级授权只在内存里，重启后恢复询问；第三，确认卡是批准一次具体请求，不是对模型后续行为的无限担保；第四，电脑控制仍受 UAC、锁屏和安全桌面限制。</p><p>如果要把新策略接到自己的工具层，建议照这个顺序检查：先用纯函数测 decide 的优先级，再确认确认中心在关闭、拒绝和重复结算时都按拒绝收尾，最后检查确认卡文案里是否带上了路径、命令和密钥风险提示。运行 node --test tests/confirm-policy.test.js tests/confirm-center.test.js tests/computer.test.js 可以直接复现这些边界。</p>
+
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>默认项目内自动审批后，改错文件怎么办？</h3><p>项目内写改默认直接执行，但改动仍走文件工具、改动快照与撤销链路；项目外路径、命令执行、deny 规则和计划模式仍会拦截。发现改错可以用检查点回滚或逐块撤销。</p><h3>开启顶栏自动模式后，任何命令都会直接跑吗？</h3><p>不是。自动模式只放行当前会话项目内的六类编码动作：四种写改工具加 run_command、run_tests。项目外路径、其他工具、第三方 MCP 和计划模式仍按原规则确认或拒绝。</p><h3>确认卡的“始终允许此程序”会不会被别的程序借用？</h3><p>不会。程序标识按进程名区分，UWP 应用会把标题一起算进去；授权绑定当前会话，换程序、换会话或重启都失效，而且必须由确认卡显式返回才登记。</p><h3>为什么确认 id 要用随机值而不是自增？</h3><p>随机令牌不可预测，避免其它页面或脚本猜到 id 后伪造确认请求。确认中心还要求 id 属于当前卡、签名匹配参数、重复结算无效，几层一起防止重放。</p>
+</section>
+
+
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-diff-review.html">审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</a> — AI 写文件前的确认卡怎么做逐块审阅：变更块 hunk、勾选合并、baseHash 过期校验，以及读不到文件时退回普通预览的降级策略。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-computer-use.html">电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面</a> — 星璃电脑控制的源码拆解：13 种动作如何用 Windows UI Automation 读控件树、按控件模式点击与写值，零新增依赖的 PowerShell 方案，以及坐标 DIP 统一、确认卡与程序级会话授权等安全边界。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-computer-use.html">电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html">重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-computer-use.html">电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html">重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-progress-files.html">让 Agent 开工先读待办：项目进度三文件与收尾约定</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放", "description": "星璃审批体验升级的实现拆解：默认档位改为 project 后项目内写改直接执行、会话级自动模式覆盖编码动作、程序级与项目级一键放行，以及令牌签名、批量归属校验、hunk 白名单和命令风险提示。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-confirm-approval_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "默认项目内自动审批后，改错文件怎么办？", "acceptedAnswer": {"@type": "Answer", "text": "项目内写改默认直接执行，但改动仍走文件工具、改动快照与撤销链路；项目外路径、命令执行、deny 规则和计划模式仍会拦截。发现改错可以用检查点回滚或逐块撤销。"}}, {"@type": "Question", "name": "开启顶栏自动模式后，任何命令都会直接跑吗？", "acceptedAnswer": {"@type": "Answer", "text": "不是。自动模式只放行当前会话项目内的六类编码动作：四种写改工具加 run_command、run_tests。项目外路径、其他工具、第三方 MCP 和计划模式仍按原规则确认或拒绝。"}}, {"@type": "Question", "name": "确认卡的“始终允许此程序”会不会被别的程序借用？", "acceptedAnswer": {"@type": "Answer", "text": "不会。程序标识按进程名区分，UWP 应用会把标题一起算进去；授权绑定当前会话，换程序、换会话或重启都失效，而且必须由确认卡显式返回才登记。"}}, {"@type": "Question", "name": "为什么确认 id 要用随机值而不是自增？", "acceptedAnswer": {"@type": "Answer", "text": "随机令牌不可预测，避免其它页面或脚本猜到 id 后伪造确认请求。确认中心还要求 id 属于当前卡、签名匹配参数、重复结算无效，几层一起防止重放。"}}]}]}</script>
+</body>
+</html>

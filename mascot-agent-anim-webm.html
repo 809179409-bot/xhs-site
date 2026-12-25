@@ -72,7 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 24 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 24 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>一个桌宠动作从 AI 生成的视频变成能流畅播放的网页素材，要经过抽帧、抠图、统一对齐、裁紧打包、再编码成带透明通道的 WebM。星璃的 anim_build.py 有 810 行，这篇挑出决定画面稳定性的几组关键参数。</p>
@@ -81,7 +81,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-anim-webm_map.png" alt="桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 8 个小节一览</figcaption></figure>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">960 母版画布与固定打包框</a></li><li><a href="#sec-2">循环动作的接缝与轻微抖动</a></li><li><a href="#sec-3">打包：只裁紧不缩放与 256 色量化</a></li><li><a href="#sec-4">清掉脚底烤进画面的阴影</a></li><li><a href="#sec-5">编码：带透明通道的 VP9 与 32 CRF</a></li><li><a href="#sec-6">清单合并与增量编译</a></li><li><a href="#sec-7">第五批感知动作：143 帧反应与 265 帧持续循环</a></li><li><a href="#sec-8">这套管线的限制</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">960 母版画布与固定打包框</a></li><li><a href="#sec-2">循环动作的接缝与轻微抖动</a></li><li><a href="#sec-3">打包：只裁紧不缩放与 256 色量化</a></li><li><a href="#sec-4">清掉脚底烤进画面的阴影</a></li><li><a href="#sec-5">编码：带透明通道的 VP9 与 32 CRF</a></li><li><a href="#sec-6">清单合并与增量编译</a></li><li><a href="#sec-7">从 49 到 54：第五批感知动作与素材重建</a></li><li><a href="#sec-8">这套管线的限制</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-anim-webm_diagram.png" alt="桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
@@ -172,8 +172,8 @@ if (missing.length) throw new Error(`${g.action} 缺帧 ${missing.slice(0, 8).jo
 </section>
 
 <section id="sec-7">
-<h2>第五批感知动作：143 帧反应与 265 帧持续循环</h2>
-<p>最新一批动作清单从 49 个扩展到 54 个，新增 doze、glance、listen、notice、rest 五个：前四个是一次性反应，取 6 秒 145 帧源片丢掉前 2 帧后得到 143 帧；rest 是闭眼后的持续循环，取 265 帧首尾相接。它们都按同一套 960 母版与打包框产出，所以切换时人物位置不跳。</p><p>清单文件 manifest.js 只负责列出可用动作，由渲染层决定什么时候播：sit 对应打瞌睡 doze，idle 对应张望 glance，return 对应注意到你 notice，message 对应侧耳倾听 listen，away 则进入闭目养神 rest 持续状态，用户拖动、点击或来消息时唤醒退出。</p>
+<h2>从 49 到 54：第五批感知动作与素材重建</h2>
+<p>最新一批动作清单从 49 个扩展到 54 个，新增 doze、glance、listen、notice、rest 五个：前四个是一次性反应，取 6 秒 145 帧源片丢掉前 2 帧后得到 143 帧；rest 是闭眼后的持续循环，取 265 帧首尾相接。它们都按同一套 960 母版与打包框产出，所以切换时人物位置不跳。</p><p>清单文件 manifest.json 与 manifest.json 与 manifest.json 与 manifest.js 只负责列出可用动作，由渲染层决定什么时候播：sit 对应打瞌睡 doze，idle 对应张望 glance，return 对应注意到你 notice，message 对应侧耳倾听 listen，away 则进入闭目养神 rest 持续状态，用户拖动、点击或来消息时唤醒退出。</p><p>2026-12-25 又做了一次素材重建：按 29 条提示词重建 27 条已接入动作，hair2 重新抠图、11 条重新 IS-Net 抠图、15 条用干净 960 母版真彩重打包；移除 tone_unify 二次调色和 sad 降饱和滤镜。49 条共同素材从 185.7MB 降到 150.9MB（约 -18.7%），当前 54 条 WebM 总计约 164MB；同时修正 WebM 尺寸、色差与 manifest，解决旧批次偏灰白、人物拉长和切换闪烁。</p>
 
 
 
@@ -216,7 +216,7 @@ node -e &#34;const m=require(&#39;./app/assets/webm/manifest.json&#39;); console
 
 <div class="see-also">
 <h2>相关阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html">二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</a> — 桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a> — 拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。</li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-cutout.html">二次元立绘抠图：IS-Net 概率图后处理为什么会有灰雾</a> — 桌宠立绘批量抠图的实现：直接用 onnxruntime 跑 IS-Net，避免 min-max 拉伸造成背景灰雾，用阈值、高斯模糊与连通域清理边缘碎渣。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a> — 拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</a> — 星璃桌宠动作素材重建记录：为什么旧批次偏灰白、人物拉长、切换闪烁，如何用干净 960 母版重抠 IS-Net 重打包，移除 tone_unify 二次调色与 sad 降饱和，并把 49 条旧素材体积降低 18.7%。</li></ul>
 </div>
 
 

@@ -72,7 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>审批 Diff 的正确打开方式：逐块放行与 baseHash 过期校验</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 14 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 14 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>确认卡上只显示“将写入 120 行”，用户其实没法判断。星璃把写入前的确认做成可逐块勾选的 diff，并且用 baseHash 防止“确认期间文件被改动，结果按旧内容写回”。这篇拆这不到 90 行的逻辑为什么值得单独测试。</p>
@@ -87,7 +87,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <section id="sec-1">
 <h2>从“看全文”到“逐块勾选”</h2>
-<p>覆盖写文件时，模型会给出完整的新内容。直接把全文铺给用户，长文件根本看不过来，用户大概率一路点允许。更合理的方式是算出改前与改后的差异块，每块可以单独勾选，用户只放行自己认可的那几块。</p><p>逻辑被抽成独立模块 diff-review.js，读文件、快照、路径解析、哈希计算全部由宿主注入，模块本身不碰 Electron，因此可以脱离界面直接做单元测试。</p>
+<p>覆盖写文件时，模型会给出完整的新内容。直接把全文铺给用户，长文件根本看不过来，用户大概率一路点允许。更合理的方式是算出改前与改后的差异块，每块可以单独勾选，用户只放行自己认可的那几块。</p><p>逻辑被抽成独立模块 diff-review.js，读文件、快照、路径解析、哈希计算全部由宿主注入，模块本身不碰 Electron，因此可以脱离界面直接做单元测试。</p><p>需要先说明审批策略的新变化：2026-12-25 后默认档位改为 project，项目内 write_file、edit_file、apply_patch 与 apply_patches 直接放行，不再每次弹确认卡；逐块审阅仍在项目外、切回更严格档位或需要人工确认时出现。两者是两层：审批策略决定要不要问，diff-review 决定问的时候给用户看什么、允许勾选哪几块。</p>
 
 
 
@@ -142,7 +142,7 @@ if (review.kind === &#39;write&#39;) {
 <section id="sec-5">
 <h2>局限与注意点</h2>
 <p>还有一点是审阅数据的生成成本被控制在可接受范围：只对写入前的单个文件快照做行级 diff，最多展示 200 行，不把整个仓库的改动都算进来；确认卡只对本次工具调用负责，不跨调用保留勾选状态，也不记录用户的勾选偏好。</p>
-<ul><li>edit_file 没有 baseHash 校验，文件是否仍匹配 old_string 由后续执行阶段判定</li><li>行级展示最多 200 行，超出后 UI 只展示部分方便定位</li><li>二进制或难读文件无法逐块审阅，只能退化到摘要预览</li><li>逐块放行只保证内容按块应用，不替代权限与路径边界检查</li></ul>
+<ul><li>edit_file 没有 baseHash 校验，文件是否仍匹配 old_string 由后续执行阶段判定</li><li>行级展示最多 200 行，超出后 UI 只展示部分方便定位</li><li>二进制或难读文件无法逐块审阅，只能退化到摘要预览</li><li>逐块放行只保证内容按块应用，不替代权限与路径边界检查</li><li>默认 project 档下项目内写改直接执行，不走逐块审阅；需要对某次改动逐块把关时，可切回更严格档位或处理项目外文件</li></ul>
 
 
 
@@ -173,7 +173,7 @@ npm test</code></pre>
 
 <div class="see-also">
 <h2>相关阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a> — Agent 写文件的撤销机制：写前基线、逐块撤销要求文件未被改动、整份回滚跳过外部修改、按会话分账与内存上限淘汰。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a> — 多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。</li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-checkpoints.html">AI 改完文件怎么后悔：检查点基线、逐块撤销与会话分账</a> — Agent 写文件的撤销机制：写前基线、逐块撤销要求文件未被改动、整份回滚跳过外部修改、按会话分账与内存上限淘汰。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-write-lease.html">并行写不打架：写租约、文件快照与 git worktree 的合并边界</a> — 多个子代理同时改代码怎么不互相覆盖：写租约的全有或全无占租、文件快照回滚、git worktree 隔离合并与冲突处理。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a> — 星璃审批体验升级的实现拆解：默认档位改为 project 后项目内写改直接执行、会话级自动模式覆盖编码动作、程序级与项目级一键放行，以及令牌签名、批量归属校验、hunk 白名单和命令风险提示。</li></ul>
 </div>
 
 

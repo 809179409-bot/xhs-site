@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存 | 云选笔记</title>
+<meta name="description" content="星璃聊天消息版本与流式渲染的实现拆解：如何把多版本回复挂在用户消息的 replyVersions 上、重新生成失败如何恢复旧回答、版本切换如何保持消息 id 稳定，以及稳定 Markdown 分块缓存和光标复用。">
+<meta name="keywords" content="AI聊天,重新生成,消息版本,消息树,流式渲染,Markdown缓存,Electron">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-reply-versions_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存">
+<meta property="og:description" content="星璃聊天消息版本与流式渲染的实现拆解：如何把多版本回复挂在用户消息的 replyVersions 上、重新生成失败如何恢复旧回答、版本切换如何保持消息 id 稳定，以及稳定 Markdown 分块缓存和光标复用。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 30 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p class="audience"><strong>适合谁读：</strong>适合开发 AI 聊天界面、流式 Markdown 渲染或会话存储的工程师，也适合想理解“重新生成多版本”数据模型与状态恢复思路的读者；不涉及模型微调或后端推理服务。</p>
+<p>聊天产品里“重新生成”看着简单：把上一条回答删掉再问一遍。但真实用起来问题很多：新回答不如旧的怎么办？生成到一半失败了旧回答是不是没了？流式输出每来几十个字就整段重渲染，长回答越写越卡。这次把消息版本和流式渲染一起重做了。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>回复版本挂在用户消息对象的 replyVersions 上，当前回复仍保存在 messages 线性数组里，旧代码、搜索和压缩逻辑无需改动</li><li>重新生成先把旧回复快照归档，新回复落库后成为当前版本；生成失败、取消或被 llmBusy 挡住时用 backup 恢复旧回答并回退版本指针</li><li>版本归属只认紧邻在前的 user 消息，避免主动搭话与孤儿 assistant 错挂；流式渲染按稳定块缓存 HTML 并复用光标节点，不再每帧重解析整段</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-reply-versions_map.png" alt="重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么重新生成不能直接把旧回答删掉</a></li><li><a href="#sec-2">数据结构：挂载点与相邻配对</a></li><li><a href="#sec-3">重新生成的三步事务：prepare、record、restore</a></li><li><a href="#sec-4">版本切换：原地替换，消息 id 保持稳定</a></li><li><a href="#sec-5">流式渲染为什么卡：每帧重解析与重建 DOM</a></li><li><a href="#sec-6">测试覆盖与仍然存在的边界</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-reply-versions_diagram.png" alt="重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>为什么重新生成不能直接把旧回答删掉</h2>
+<p>最省事的重新生成是删掉旧 assistant 消息，然后重新请求。但用户点重新生成，往往是因为新回答可能更好，并不代表旧回答没有价值；如果生成失败、被取消或者 API 超时，旧回答已经丢了，用户连对比和退回去的机会都没有。</p><p>另一个问题是消息定位。聊天里的复制、删除、分支、摘要锚点都依赖 assistant 消息 id；如果每个版本都新建一条消息，切换版本后 id 变化，后续所有基于 id 的操作都要重新映射，历史数据也会越来越乱。</p><p>所以这次采用消息树思路：用户消息是挂载点，assistant 消息只保留当前版本，其他版本作为快照存在用户消息上。线性数组仍能直接给循环、压缩和搜索使用，旧会话文件没有版本字段时也按当前回复正常显示。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>数据结构：挂载点与相邻配对</h2>
+<p>每条 user 消息可以带 replyVersions 数组和 replyIndex 指针。快照只保存真正属于这条回复的字段：content、ts、sources、images、aborted；当前活跃回复仍然是紧跟在 user 后面的那条 assistant 消息。</p><p>版本归属只认紧邻在前的 user：pairedUserAt 在找到 assistant 后只检查 i-1 位置是不是 user，不会向前跨消息找最近一条提问。为什么这么严格？主动搭话会直接 push 一条没有前置 user 的 assistant；用户单删提问后也可能遗留孤儿 assistant。如果向前找最近的 user，这些消息会被错挂到上一轮提问上，切换版本或重新生成时互相覆盖。</p><p>这条规则有专门的测试：主动搭话不继承上一轮版本、删除 user 后的孤儿 assistant 不串版本、多轮对话的版本互不干扰。宁可让没有配对的消息不支持切换版本，也不做模糊归属。</p>
+<ul><li>u.replyVersions：该提问下所有回复快照</li><li>u.replyIndex：当前显示的是第几个版本</li><li>活跃 assistant 仍在线性 messages 里，位置紧跟 user</li><li>没有紧邻 user 的 assistant 不支持版本切换</li></ul>
+
+
+
+</section>
+
+<section id="sec-3">
+<h2>重新生成的三步事务：prepare、record、restore</h2>
+<p>prepareRegenerate 在重新生成前运行：检查末尾是不是 assistant，找到紧邻的 user，把当前回复做一份快照写进 replyVersions，把 replyIndex 指向下一个待生成位置，然后把旧 assistant 从数组弹出，同时返回 backup 和之前的版本指针。</p><p>新回复生成成功后，recordReplyVersion 把新回复写进 replyIndex 对应的槽位，并返回 { index, count } 给前端渲染“第几版 / 共几版”。如果生成过程中被用户中止，则带着 aborted 标记保存；如果生成失败、抛异常或因为上一轮还在流式输出（llmBusy）被挡回，restoreRegenerate 会把 backup 放回 messages 末尾，并把 replyIndex 退回原版本。</p><p>恢复逻辑做了防重复处理：只有数组末尾不是这条备份回复时才补回，避免异常路径被调用两次 push 出重复消息。它也不会凭空制造新版本，失败后用户看到的还是原来那条旧回答，只是多了一个错误提示。</p>
+
+
+
+<div class="codeblock">
+<h3>版本归属只认紧邻的 user（app/store/sessions.js 节选）</h3>
+<pre><code class="language-js">// 只看紧邻在 assistant 前面的那条 user：
+// 主动搭话或孤儿 assistant 没有配对 user，不能被错挂到上一轮提问上
+function pairedUserAt(messages, i) {
+  if (!Array.isArray(messages) || i &lt;= 0) return null;
+  const u = messages[i - 1];
+  return u &amp;&amp; u.role === &#39;user&#39; ? u : null;
+}
+
+function prepareRegenerate(messages) {
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== &#39;assistant&#39;) {
+    return { ok: false, error: &#39;没有可重新生成的回复&#39; };
+  }
+  const u = pairedUserAt(messages, messages.length - 1);
+  if (!u) return { ok: false, error: &#39;没有找到对应的提问&#39; };
+  // 快照归档、replyIndex 指向新槽位、弹出旧回复并保留 backup 供失败恢复
+  // ...
+  return { ok: true, userId: u.id, prevIndex, backup: last };
+}</code></pre>
+<p>失败恢复与重复 push 防护都在 store 层完成，界面只消费返回的版本信息。</p>
+</div>
+
+
+</section>
+
+<section id="sec-4">
+<h2>版本切换：原地替换，消息 id 保持稳定</h2>
+<p>switchReplyVersion 接收 assistant 的消息 id 和目标版本下标。找到消息后先通过 pairedUserAt 找所属 user，确认至少有两个版本；然后先把当前消息内容同步回 replyVersions 的当前槽位，防止外部改过正文没归档，再把目标快照的 content、sources、images、ts、aborted 写回同一条 assistant 消息。</p><p>内容缺失的字段会被删除而不是留旧值：例如目标版本没有 sources，就把当前 sources 删掉，避免上一条版本的引用来源串到这一条。切换成功后 replyIndex 同步更新，返回新的消息对象和版本计数，界面原地重绘正文、来源和图片，不新增消息气泡。</p><p>给渲染层之前，系统会给每条 assistant 附带 versionIndex 与 versionCount。只有 count 大于 1 才显示版本切换器；切换器操作的是同一 mid，所以复制、删除、重新生成和摘要锚点都不需要改定位逻辑。</p>
+<ul><li>切换前先把当前正文同步回归档，避免外部修改丢失</li><li>目标版本缺失的 sources/images 会被清理，不继承旧值</li><li>assistant id 与消息位置保持不变，UI 原地更新</li><li>版本信息由 store 附加给渲染层，旧消息默认只有 1 版</li></ul>
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>流式渲染为什么卡：每帧重解析与重建 DOM</h2>
+<p>流式输出时，模型每 40ms 左右来一段 delta，最直接的实现是每次收到内容都把整段 Markdown 丢给 marked 解析、DOMPurify 过滤，再用 innerHTML 重写整个气泡。回答到几千字以后，每一帧都要重新解析前面的全部内容，滚动位置、代码块高亮和选区都会被反复打断。</p><p>chat.js 的做法是 splitStableMarkdown：以空行为界切出已经稳定的块级 Markdown，未闭合的代码围栏及其后内容一律算作尾部。尾部只按纯文本显示在 tail 节点里，不解析 Markdown；稳定段每新增一块，才解析一次并插入到尾部节点之前。</p><p>稳定块解析结果通过 cachedChunk 做单轮 LRU 缓存，容量 64 条。缓存只在当前流式轮次有效，stopFlush 时随 streamRender 一起释放，不会长期占内存。扫描状态对象在每帧复用，buffer 只增不减，因此已扫描过的整行不会重复扫描；测试验证了增量扫描与从头扫描得到的稳定段完全一致。</p><p>光标节点也复用：每帧只把同一颗光标移到尾部元素末尾，不再重建整个气泡 DOM。远程图片默认被摘掉 src，避免模型输出的外链图片在用户没点击时自动向第三方发请求；需要看再点开加载。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>测试覆盖与仍然存在的边界</h2>
+<p>会话侧测试集中在 tests/sessions.test.js 和 tests/chat-stream.test.js：覆盖重新生成归档旧回复、多版本切换、失败恢复与版本指针一致、相邻配对不串版本、主动搭话与孤儿 assistant 不继承版本、多轮版本互不干扰；流式侧覆盖稳定块切分（空行、未闭合围栏、闭合围栏）、LRU 缓存命中与淘汰、光标复用、准备阶段异常与流式错误终态，以及重生成被 llmBusy、中止或异常挡回时恢复旧回答。</p><p>边界也要讲清楚。第一，只有紧邻 user 的 assistant 支持切换版本，主动搭话等孤立回复没有版本树；第二，版本快照存的是最终文本、来源和图片列表，不保存流式中间过程；第三，删除用户消息会一并移除挂在它上面的历史版本；第四，HTML 缓存只在单轮流式有效，最终渲染仍走完整 Markdown 链路。</p><p>想复现可以直接运行 node --test tests/sessions.test.js tests/chat-stream.test.js。排查版本问题时先看用户消息上 replyVersions.length 与 replyIndex 是否一致；排查流式卡顿时看 splitStableMarkdown 的 stableLen 是否随输出推进，以及 tail 是否一直停留在未闭合围栏内。</p>
+
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>重新生成失败后旧回答会丢吗？</h3><p>不会。重新生成前会先归档旧回复并保留 backup，失败、中止或被并发流式输出挡回时会恢复旧回复并把版本指针退回原位置。</p><h3>为什么不把每个版本都做成一条新消息？</h3><p>那样切换版本会让 assistant 消息 id 变化，复制、删除、摘要锚点等依赖 id 的逻辑都要重做。把版本挂在用户消息上、原地替换 assistant 内容，线性消息结构保持稳定。</p><h3>流式输出时为什么尾部有段时间只显示纯文本？</h3><p>未闭合的代码块或正在输入的段落还可能被后续内容改写，如果提前按 Markdown 解析再重写，会闪烁或破坏代码块。尾部先按纯文本增量显示，遇到空行稳定后再解析。</p><h3>版本切换会保留引用来源和图片吗？</h3><p>会按版本快照分别保存与恢复。切到哪个版本就显示那个版本的 sources 和 images；目标版本没有来源时会清掉当前来源，避免旧版本信息串过来。</p>
+</section>
+
+
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html">一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染</a> — 星璃版本更新里的真实 bug 复盘：语音/唤醒排队、右键菜单加宽导致气泡错位与拖拽缩回、自动表演 showBusy 20 秒不释放、overlay 捕获竞态、本地模型取消误报、定时问候被 idle 拦截、PPT 排序与版本恢复。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a> — 拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-ppt.html">桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</a> — 桌宠语音与 PPT 管线：本地与 edge 双通道回退、渲染层播放、内容契约与 18 种版式，以及超框自检与字段回退的工程取舍。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-computer-use.html">电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-progress-files.html">让 Agent 开工先读待办：项目进度三文件与收尾约定</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存", "description": "星璃聊天消息版本与流式渲染的实现拆解：如何把多版本回复挂在用户消息的 replyVersions 上、重新生成失败如何恢复旧回答、版本切换如何保持消息 id 稳定，以及稳定 Markdown 分块缓存和光标复用。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-reply-versions_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "重新生成失败后旧回答会丢吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。重新生成前会先归档旧回复并保留 backup，失败、中止或被并发流式输出挡回时会恢复旧回复并把版本指针退回原位置。"}}, {"@type": "Question", "name": "为什么不把每个版本都做成一条新消息？", "acceptedAnswer": {"@type": "Answer", "text": "那样切换版本会让 assistant 消息 id 变化，复制、删除、摘要锚点等依赖 id 的逻辑都要重做。把版本挂在用户消息上、原地替换 assistant 内容，线性消息结构保持稳定。"}}, {"@type": "Question", "name": "流式输出时为什么尾部有段时间只显示纯文本？", "acceptedAnswer": {"@type": "Answer", "text": "未闭合的代码块或正在输入的段落还可能被后续内容改写，如果提前按 Markdown 解析再重写，会闪烁或破坏代码块。尾部先按纯文本增量显示，遇到空行稳定后再解析。"}}, {"@type": "Question", "name": "版本切换会保留引用来源和图片吗？", "acceptedAnswer": {"@type": "Answer", "text": "会按版本快照分别保存与恢复。切到哪个版本就显示那个版本的 sources 和 images；目标版本没有来源时会清掉当前来源，避免旧版本信息串过来。"}}]}]}</script>
+</body>
+</html>

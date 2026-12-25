@@ -72,7 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>桌面 Agent 的语音与 PPT 管线：失败策略、内容契约与 18 种版式</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 25 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 25 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>桌宠要真能用，难点在模型之后的两条管线：怎么稳定开口，怎么稳定生成文件。本文拆解「星璃」的实现：语音输出是两条合成通道加失败跳过/兜底策略，PPT 走内容契约加固定版式；同时交代语音输入、版式与渲染自检的边界。</p>
@@ -186,7 +186,7 @@ npm test</code></pre>
 
 <div class="see-also">
 <h2>相关阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html">本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截</a> — 桌面 Agent 的离线语音输入链路：唤醒词去标点归一化、按原文下标切出指令、繁简与同音别名容错，以及 Whisper ONNX 的 30 秒上限、静音拦截与模型释放。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html">PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式</a> — PPT 生成管线的配图实现：图库检索与文生图降级、统一风格锁、磁盘缓存、90 秒总时限与限流间隔、按文件头识别真实图片格式。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a> — 拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-voice-input.html">本地语音唤醒怎么做稳：唤醒词归一化、繁体纠偏与 Whisper 静音拦截</a> — 桌面 Agent 的离线语音输入链路：唤醒词去标点归一化、按原文下标切出指令、繁简与同音别名容错，以及 Whisper ONNX 的 30 秒上限、静音拦截与模型释放。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html">PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式</a> — PPT 生成管线的配图实现：图库检索与文生图降级、统一风格锁、磁盘缓存、90 秒总时限与限流间隔、按文件头识别真实图片格式。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a> — 拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html">一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染</a> — 星璃版本更新里的真实 bug 复盘：语音/唤醒排队、右键菜单加宽导致气泡错位与拖拽缩回、自动表演 showBusy 20 秒不释放、overlay 捕获竞态、本地模型取消误报、定时问候被 idle 拦截、PPT 排序与版本恢复。</li></ul>
 </div>
 
 

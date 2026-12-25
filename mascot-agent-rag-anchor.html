@@ -72,7 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>本地 RAG 工程实践：500 字切块、经验卡与 FSRS 复习</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 5 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 5 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>做本地知识库时，很容易一上来就上向量数据库，引入额外原生依赖和部署复杂度，而实际数据量只有几百块。本文拆解桌面 Agent「星璃」里的本地召回链路：644 行的 rag/index.js 如何切块、如何存储、为什么先用 JSON 而不是向量数据库、阈值调到多少才不浪费 token，以及经验卡和 FSRS-5 复习如何与知识库一起参与召回。</p>

@@ -72,7 +72,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 <h1>桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</h1>
 <p class="meta">更新于 2026-12-25</p>
 
-<div class="series-nav">星璃桌面 Agent 实战系列 · 第 1 / 33 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 1 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
 
 <p class="audience"><strong>适合谁读：</strong>适合想了解本地 AI Agent 工程实现、愿意读源码与测试的开发者与高年级学生；不适合只想找概念科普的读者。</p>
 <p>「星璃」是用 Electron 37 + Node 22 写的桌面本地 AI Agent（v0.1.0）。它有桌宠、聊天、控制台、助理中心四个常驻窗口，外加截图框选与屏幕教练两个临时浮层；难点在于窗口分工和渲染层权限边界。本文拆解多窗口职责、6 份 preload 白名单，以及 main.js 拆分模块后主进程仍承载 169 个唯一 IPC 通道的取舍。</p>
@@ -81,13 +81,13 @@ code{font-family:Consolas,"Cascadia Mono",monospace}
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-architecture_map.png" alt="桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
 
-<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">星璃的整体形态：四个常驻主窗口 + 两个临时浮层</a></li><li><a href="#sec-2">为什么拆成多个窗口，而不是一个窗口三栏</a></li><li><a href="#sec-3">IPC 边界：白名单桥接 vs 直接暴露 Node API</a></li><li><a href="#sec-4">从 5029 行到 5121 行：main.js 拆出哪些模块，169 个通道怎么分</a></li><li><a href="#sec-5">几个被架构反过来决定的设计</a></li><li><a href="#sec-6">架构失效时先查这四处，以及怎么验证</a></li></ol></nav>
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">星璃的整体形态：四个常驻主窗口 + 两个临时浮层</a></li><li><a href="#sec-2">为什么拆成多个窗口，而不是一个窗口三栏</a></li><li><a href="#sec-3">IPC 边界：白名单桥接 vs 直接暴露 Node API</a></li><li><a href="#sec-4">从 5029 行到 5182 行：main.js 拆出哪些模块，176 个通道怎么分</a></li><li><a href="#sec-5">几个被架构反过来决定的设计</a></li><li><a href="#sec-6">架构失效时先查这四处，以及怎么验证</a></li></ol></nav>
 
 <figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-architecture_diagram.png" alt="桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
 
 <section id="sec-1">
 <h2>星璃的整体形态：四个常驻主窗口 + 两个临时浮层</h2>
-<p>星璃是桌面二次元桌宠形态的本地 AI 助手，技术栈是 Electron 37 + Node 22，版本号 0.1.0。主进程入口仍是 main.js，目前约 5121 行，负责创建桌宠、独立聊天窗、控制台、助理中心四个常驻 BrowserWindow，以及按需创建的截图框选浮层与屏幕教练标注层。IPC 注册分散在 main.js 和 ipc/*.js 七个模块里，按代码里的字符串通道统计共 169 个唯一 ipcMain 通道（145 个 handle、24 个 on），其中 main.js 109 个、ipc 目录 60 个。</p><p>四个常驻窗口并非把同一份界面复制多遍，它们各自承载一种运行形态：桌宠窗口是桌宠本体所在，也是语音播放落地的地方；独立聊天窗承载完整的聊天交互；控制台负责配置、用量、记忆与评测等管理能力；助理中心窗口 hub 聚合今日简报、自动化规则与记忆卡片。截图框选浮层只在触发截图或框选时临时创建，挂 preload-capture.js，用完即销毁；屏幕教练标注层同样按需创建，挂 preload-coach.js。</p><p>与之配套的是 6 份 preload 脚本：四个常驻主窗使用 preload.js、preload-chat.js、preload-pet.js、preload-hub.js，都通过 contextBridge.exposeInMainWorld(&#39;mascot&#39;) 暴露接口；框选浮层使用 preload-capture.js，只暴露框选所需的 capture 接口；屏幕教练标注层使用 preload-coach.js，只暴露教练追问与朗读接口。暴露哪些接口，由各自窗口的用途决定。</p>
+<p>星璃是桌面二次元桌宠形态的本地 AI 助手，技术栈是 Electron 37 + Node 22，版本号 0.1.0。主进程入口仍是 main.js，目前约 5182 行，负责创建桌宠、独立聊天窗、控制台、助理中心四个常驻 BrowserWindow，以及按需创建的截图框选浮层与屏幕教练标注层。IPC 注册分散在 main.js 和 ipc/*.js 七个模块里，按代码里的字符串通道统计共 176 个唯一 ipcMain 通道（151 个 handle、25 个 on），其中 main.js 111 个（86 个 handle、25 个 on）、ipc 目录 60 个。</p><p>四个常驻窗口并非把同一份界面复制多遍，它们各自承载一种运行形态：桌宠窗口是桌宠本体所在，也是语音播放落地的地方；独立聊天窗承载完整的聊天交互；控制台负责配置、用量、记忆与评测等管理能力；助理中心窗口 hub 聚合今日简报、自动化规则与记忆卡片。截图框选浮层只在触发截图或框选时临时创建，挂 preload-capture.js，用完即销毁；屏幕教练标注层同样按需创建，挂 preload-coach.js。</p><p>与之配套的是 6 份 preload 脚本：四个常驻主窗使用 preload.js、preload-chat.js、preload-pet.js、preload-hub.js，都通过 contextBridge.exposeInMainWorld(&#39;mascot&#39;) 暴露接口；框选浮层使用 preload-capture.js，只暴露框选所需的 capture 接口；屏幕教练标注层使用 preload-coach.js，只暴露教练追问与朗读接口。暴露哪些接口，由各自窗口的用途决定。</p>
 
 <table><thead><tr><th>BrowserWindow</th><th>相关文件</th><th>职责</th></tr></thead><tbody><tr><td>桌宠窗口</td><td>preload-pet.js</td><td>桌宠本体呈现；语音播放放在这一层，因为 Electron 主进程没有音频输出能力</td></tr><tr><td>独立聊天窗</td><td>preload-chat.js</td><td>独立的聊天界面，背后走 agent/loop.js 的聊天管线</td></tr><tr><td>控制台</td><td>相关 ipc 模块（含 ipc/security-ipc.js）</td><td>配置、用量、记忆、评测等管理界面；权限清单类通道只认控制台 sender</td></tr><tr><td>助理中心（hub）</td><td>preload-hub.js</td><td>今日简报、自动化规则、记忆与经验卡聚合页</td></tr><tr><td>截图框选浮层（临时）</td><td>preload-capture.js</td><td>只在框选时创建，只暴露 capture 接口，用完销毁</td></tr><tr><td>屏幕教练标注层（临时）</td><td>preload-coach.js</td><td>复用框选底图，展示操作步骤与高亮引导，支持标注层内追问</td></tr></tbody></table>
 
@@ -137,7 +137,7 @@ consoleWin = new BrowserWindow({
 
 <section id="sec-2">
 <h2>为什么拆成多个窗口，而不是一个窗口三栏</h2>
-<p>一个窗口三栏是更省事的做法：一套渲染上下文、一份 preload、一次窗口创建，IPC 通道数大概率也能少一截。但它有一个实际限制：整个应用只有一个渲染上下文，权限边界只能按这个上下文一次性划定。</p><p>三栏结构里，桌宠、聊天、控制台共用同一个渲染层，控制台这种敏感操作和桌宠本体跑在同一个上下文里，“渲染层最多能做什么”就很难说清。拆开之后，四个常驻窗口各自对应自己的 preload，能拿到的白名单接口不同；权限清单这类敏感通道只认控制台 sender，改动快照聊天窗和控制台都能触发，统一收在 ipc/security-ipc.js；截图框选与屏幕教练各走自己的临时浮层和 preload。</p><p>代价也很直接：拆分前的 main.js 是 5029 行、103 个唯一 ipcMain 通道（89 个 handle + 14 个 on），窗口创建、通道注册和业务逻辑全挤在一个文件里。2026-12-21 的 b018ada 把 atomic-write、console-bench、console-data、hotkeys-control、tray、web-tools、window-motion 等模块拆出去后，main.js 降到 3845 行；随后助理中心、自动化、简报、文档导入、本地模型与屏幕教练陆续接入，main.js 现为 5121 行，新增能力继续下沉到 automations.js、briefing.js、briefingStore.js、coach.js、importers.js、localModels.js、ocr.js、testimpact.js 等纯模块；拆分当时文件内剩 67 个通道，后来随着控制台、Web 工具、窗口行为、助理中心和教练相关通道补进独立模块，仓库里的唯一通道总数现在是 169 个（145 个 handle + 24 个 on）。</p>
+<p>一个窗口三栏是更省事的做法：一套渲染上下文、一份 preload、一次窗口创建，IPC 通道数大概率也能少一截。但它有一个实际限制：整个应用只有一个渲染上下文，权限边界只能按这个上下文一次性划定。</p><p>三栏结构里，桌宠、聊天、控制台共用同一个渲染层，控制台这种敏感操作和桌宠本体跑在同一个上下文里，“渲染层最多能做什么”就很难说清。拆开之后，四个常驻窗口各自对应自己的 preload，能拿到的白名单接口不同；权限清单这类敏感通道只认控制台 sender，改动快照聊天窗和控制台都能触发，统一收在 ipc/security-ipc.js；截图框选与屏幕教练各走自己的临时浮层和 preload。</p><p>代价也很直接：拆分前的 main.js 是 5029 行、103 个唯一 ipcMain 通道（89 个 handle + 14 个 on），窗口创建、通道注册和业务逻辑全挤在一个文件里。2026-12-21 的 b018ada 把 atomic-write、console-bench、console-data、hotkeys-control、tray、web-tools、window-motion 等模块拆出去后，main.js 降到 3845 行；随后助理中心、自动化、简报、文档导入、本地模型与屏幕教练陆续接入，main.js 现为 5182 行，新增能力继续下沉到 automations.js、briefing.js、briefingStore.js、coach.js、importers.js、localModels.js、ocr.js、testimpact.js、computer.js、confirm-policy.js、confirm-center.js、progress/index.js 等纯模块；拆分当时文件内剩 67 个通道，后来随着控制台、Web 工具、窗口行为、助理中心和教练相关通道补进独立模块，仓库里的唯一通道总数现在是 176 个（151 个 handle + 25 个 on）。</p>
 
 
 
@@ -149,15 +149,15 @@ consoleWin = new BrowserWindow({
 <section id="sec-3">
 <h2>IPC 边界：白名单桥接 vs 直接暴露 Node API</h2>
 <p>contextIsolation 是打开的。打开它之后，渲染进程拿不到 Node 环境，preload 就成了渲染层和主进程之间唯一的桥。桥面铺多大，就是这套架构里最关键的取舍。</p><p>我的选择是白名单：四个常驻主窗的 preload 只通过 contextBridge.exposeInMainWorld(&#39;mascot&#39;) 挂明确列出的方法，框选浮层则用 preload-capture.js 暴露 capture；都不把 ipcRenderer 整个透传出去，也不把 Node API 直接交给渲染层。渲染层想多一种能力，就得在对应 preload 里显式加一条，主进程里再对应加一条 ipcMain 注册。</p><p>这套做法在排错时会带来额外步骤：调用失败时先检查是不是漏了白名单，还是主进程侧的通道没有注册，不能一上来就怀疑业务逻辑。但不做白名单，contextIsolation 提供的隔离也会被桥接层绕开。</p>
-<ul><li>contextIsolation 开启，渲染层不直接接触 Node 环境</li><li>六份 preload 分开写：四个主窗通过 contextBridge 暴露 mascot 白名单，两个临时浮层各自只暴露 capture 或 coach 接口</li><li>只暴露白名单方法，不透传 ipcRenderer，不把 Node API 整块交出去</li><li>权限清单只认控制台 sender；改动快照聊天窗与控制台都能触发，统一收在 ipc/security-ipc.js</li><li>主进程与 ipc/*.js 合计 169 个唯一 ipcMain 通道是白名单的另一半，渲染层能调用的就是这些</li></ul>
+<ul><li>contextIsolation 开启，渲染层不直接接触 Node 环境</li><li>六份 preload 分开写：四个主窗通过 contextBridge 暴露 mascot 白名单，两个临时浮层各自只暴露 capture 或 coach 接口</li><li>只暴露白名单方法，不透传 ipcRenderer，不把 Node API 整块交出去</li><li>权限清单只认控制台 sender；改动快照聊天窗与控制台都能触发，统一收在 ipc/security-ipc.js</li><li>主进程与 ipc/*.js 合计 176 个唯一 ipcMain 通道是白名单的另一半，渲染层能调用的就是这些</li></ul>
 <table><thead><tr><th>对比项</th><th>preload 白名单（现状）</th><th>直接暴露 Node API</th></tr></thead><tbody><tr><td>渲染层能拿到什么</td><td>只有 mascot 白名单里明确列出的方法</td><td>整个 Node API 与 ipcRenderer</td></tr><tr><td>安全边界</td><td>边界落在白名单上，多一个能力就要显式加一条</td><td>边界等于主进程自身的权限</td></tr><tr><td>加功能时的改动</td><td>preload 与主进程 ipcMain 注册两处都要改</td><td>渲染层写就行，改动更快</td></tr><tr><td>排错方向</td><td>先看是不是漏了白名单或漏了通道注册</td><td>问题多半直接落在业务代码里</td></tr><tr><td>与 contextIsolation 的关系</td><td>隔离上下文后由 preload 显式桥接，能力范围可以逐步扩大</td><td>隔离带来的收敛作用基本消失</td></tr></tbody></table>
 
 
 </section>
 
 <section id="sec-4">
-<h2>从 5029 行到 5121 行：main.js 拆出哪些模块，169 个通道怎么分</h2>
-<p>拆分前的现状是：main.js 5029 行、103 个唯一 ipcMain 通道（89 个 handle + 14 个 on），窗口创建、通道注册、业务逻辑全在一个文件里。实际拆完后，main.js 从 3845 行随后又涨到 5121 行，继续负责启动、四个常驻主窗与两个临时浮层的编排；新增和可独立测试的能力持续下沉到独立模块：atomic-write.js 管原子写盘，console-bench.js / console-data.js 管控制台的数据出口，hotkeys-control.js 管快捷键，tray.js 管托盘，web-tools.js 管网页相关工具，window-motion.js 管窗口运动。</p><p>通道数量也变了：拆分后 main.js 文件内只剩 67 个通道，随后新增的权限清单、改动快照、控制台数据、窗口相关通道被放进独立模块，仓库里唯一通道总数现在是 169 个（145 个 handle、24 个 on）：main.js 109 个，ipc/catalog 11、ipc/chat 4、ipc/hooks 6、ipc/mcp 7、ipc/security 7、ipc/session 13、ipc/skills 12。控制台的权限清单仍只认控制台 sender，改动快照聊天窗和控制台都能触发；其余通道按窗口归属分散注册。拆分之后，真正要守的规矩不再是“别让 main.js 太长”，而是：新增通道必须同时改 preload 白名单和主进程注册；模块边界按窗口归属、敏感度和可测试性划分。</p><p>另一个容易被忽略的点是：加一个通道要在 preload 脚本和主进程两侧同时改动。漏一处就会出现“前端能调用、主进程没有对应处理”，或者“主进程有处理、渲染层根本调不到”的情况。六份 preload 分开写，好处是每个窗口或浮层拿到了哪些能力一眼能看清；坏处是同类改动要同步多处。</p>
+<h2>从 5029 行到 5182 行：main.js 拆出哪些模块，176 个通道怎么分</h2>
+<p>拆分前的现状是：main.js 5029 行、103 个唯一 ipcMain 通道（89 个 handle + 14 个 on），窗口创建、通道注册、业务逻辑全在一个文件里。实际拆完后，main.js 从 3845 行随后又涨到 5182 行，继续负责启动、四个常驻主窗与两个临时浮层的编排；新增和可独立测试的能力持续下沉到独立模块：atomic-write.js 管原子写盘，console-bench.js / console-data.js 管控制台的数据出口，hotkeys-control.js 管快捷键，tray.js 管托盘，web-tools.js 管网页相关工具，window-motion.js 管窗口运动。</p><p>通道数量也变了：拆分后 main.js 文件内只剩 67 个通道，随后新增的权限清单、改动快照、控制台数据、窗口相关通道被放进独立模块，仓库里唯一通道总数现在是 176 个（151 个 handle、25 个 on）：main.js 111 个（86 个 handle、25 个 on），ipc/catalog 11、ipc/chat 4、ipc/hooks 6、ipc/mcp 7、ipc/security 7、ipc/session 13、ipc/skills 12。控制台的权限清单仍只认控制台 sender，改动快照聊天窗和控制台都能触发；其余通道按窗口归属分散注册。拆分之后，真正要守的规矩不再是“别让 main.js 太长”，而是：新增通道必须同时改 preload 白名单和主进程注册；模块边界按窗口归属、敏感度和可测试性划分。</p><p>另一个容易被忽略的点是：加一个通道要在 preload 脚本和主进程两侧同时改动。漏一处就会出现“前端能调用、主进程没有对应处理”，或者“主进程有处理、渲染层根本调不到”的情况。六份 preload 分开写，好处是每个窗口或浮层拿到了哪些能力一眼能看清；坏处是同类改动要同步多处。</p>
 <ul><li>通道先按窗口归属看：桌宠、聊天、控制台和临时浮层各能调用什么，对应到各自的 preload 白名单</li><li>敏感通道单独挑出：权限清单只认控制台，改动快照限聊天窗与控制台，统一收进 ipc/security-ipc.js</li><li>纯逻辑与可测试服务下沉模块：原子写盘、控制台数据、快捷键、托盘、窗口运动、Web 工具、自动化规则、简报、文档导入与本地模型各自成文件</li><li>新增通道是两处改动：preload 加白名单方法 + 主进程加 ipcMain 注册，两边必须对齐</li><li>拆文件的标准是“按窗口 + 按敏感度 + 可测试性”，不是按代码行数</li><li>main.js 只保留启动、多窗口编排和跨模块协调，避免重新长成第二个单文件</li></ul>
 
 
@@ -207,7 +207,7 @@ npm test</code></pre>
 
 <div class="see-also">
 <h2>相关阅读</h2>
-<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a> — 拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a> — 拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。</li></ul>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a> — 拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-context-cache.html">Agent 上下文压缩与前缀缓存：1175 次请求、82.47% 命中率复盘</a> — 拆解桌面 AI Agent 的上下文压缩与缓存设计：从滑动窗口到整批前移，配合可回取的压缩桩，用 30 个有记录日、1175 次请求的真实数据说明前缀缓存命中率如何做到 82.47%。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-computer-use.html">电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面</a> — 星璃电脑控制的源码拆解：13 种动作如何用 Windows UI Automation 读控件树、按控件模式点击与写值，零新增依赖的 PowerShell 方案，以及坐标 DIP 统一、确认卡与程序级会话授权等安全边界。</li></ul>
 </div>
 
 

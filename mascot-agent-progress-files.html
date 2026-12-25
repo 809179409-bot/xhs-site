@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>让 Agent 开工先读待办：项目进度三文件与收尾约定 | 云选笔记</title>
+<meta name="description" content="星璃项目进度三文件的实现拆解：progress/index.js 为什么只读注入待办.md、4000 字截断与 read_file 提示、目标/待办/已完成各自职责，以及规则文件与 CHANGELOG 的收尾约定。">
+<meta name="keywords" content="Agent工程化,项目进度,待办,CLAUDE,规则注入,上下文管理,开发工作流">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-progress-files.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-progress-files_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="让 Agent 开工先读待办：项目进度三文件与收尾约定">
+<meta property="og:description" content="星璃项目进度三文件的实现拆解：progress/index.js 为什么只读注入待办.md、4000 字截断与 read_file 提示、目标/待办/已完成各自职责，以及规则文件与 CHANGELOG 的收尾约定。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>让 Agent 开工先读待办：项目进度三文件与收尾约定</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 32 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p class="audience"><strong>适合谁读：</strong>适合用 AI Agent 维护长期项目、希望把任务状态留在仓库而不是聊天记录里的开发者与独立创作者；不需要数据库或任务管理平台经验。</p>
+<p>Agent 做长任务最容易丢的不是能力，而是上下文：上一轮说好要做的三件事，下一轮开工时它可能完全不记得。把项目进度写进长期记忆会污染事实库；最合适的载体其实就是仓库里的三份 Markdown：目标、待办、已完成。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>项目进度固定为 目标.md、待办.md、已完成.md，新会话首轮自动注入待办正文，超过 4000 字会截断并提示用 read_file 阅读完整内容</li><li>进度文件只读注入，更新仍由 Agent 通过文件工具发起并走确认卡，不写入长期记忆，也不允许擅自修改目标</li><li>配合 alwaysApply 规则和 CHANGELOG 约定，形成开工读待办、范围不清读目标、收尾更新待办并追加已完成的闭环</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-progress-files_map.png" alt="让 Agent 开工先读待办：项目进度三文件与收尾约定 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么把进度放在文件里，而不是塞进长期记忆</a></li><li><a href="#sec-2">三个文件各管什么：目标、待办与已完成</a></li><li><a href="#sec-3">首轮注入：待办.md 怎么进入上下文</a></li><li><a href="#sec-4">规则文件与收尾约定：开工读什么，收尾写哪里</a></li><li><a href="#sec-5">CHANGELOG 与进度文件怎么分工</a></li><li><a href="#sec-6">测试覆盖与适用边界</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-progress-files_diagram.png" alt="让 Agent 开工先读待办：项目进度三文件与收尾约定 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>为什么把进度放在文件里，而不是塞进长期记忆</h2>
+<p>长期记忆适合存稳定事实：用户偏好、项目技术栈、常用命令、对外接口约定。而“这周先做导出、下拉导入排后面”“语音排队已经完成、PPT 排序待验证”属于任务状态，会随着每次会话变化。这类内容写进记忆库，不但占召回名额，还容易在任务完成后留下过期事实。</p><p>放在仓库文件里有两个直接好处：用户可以直接打开看、直接改；Agent 每次开工读到的是最新版本。项目进度也不要求特殊存储，三份纯文本 Markdown 跟着代码提交和回滚，换机器、换模型都不会丢。</p><p>所以这次新增的 progress 模块只做一件事：把项目进度文件按约定读进上下文。它不提供任务增删改接口，不维护数据库，也不自动把文件写回记忆库。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>三个文件各管什么：目标、待办与已完成</h2>
+<p>progress/index.js 只有 46 行，用 FILES 白名单固定三个文件名：goal 对应 目标.md，todo 对应 待办.md，done 对应 已完成.md。默认目录是项目根下的 进度/，测试环境用 MASCOT_TEST_PROGRESS_DIR 覆盖，普通运行时也可以用 MASCOT_PROGRESS_DIR 指定。</p><p>目标.md 记录项目边界和阶段目标，平时不常改；待办.md 是当前要推进的事项，也是首轮唯一自动注入的文件；已完成.md 是流水账式收尾记录，只追加不修改。三份文件分开，避免把长期方向和临时清单混在一起。</p><p>read(key) 只接受 goal、todo、done 三个键，传其他值直接返回失败；文件不存在时返回明确错误，而不是返回空内容假装文件存在。这样测试和调用方都能区分“还没建进度文件”和“待办是空的”。</p>
+
+<table><thead><tr><th>文件</th><th>职责</th><th>默认是否自动注入</th></tr></thead><tbody><tr><td>目标.md</td><td>项目方向、阶段目标与不做的事</td><td>否，范围不清时按提示用 read_file 读</td></tr><tr><td>待办.md</td><td>当前待办清单与优先级</td><td>是，新会话首轮注入，上限 4000 字</td></tr><tr><td>已完成.md</td><td>每次收尾的完成摘要，追加记录</td><td>否，收尾时由 Agent 写入</td></tr></tbody></table>
+
+
+</section>
+
+<section id="sec-3">
+<h2>首轮注入：待办.md 怎么进入上下文</h2>
+<p>新会话开始时，宿主调用 progress.section()。函数只读取待办.md，内容为空或文件缺失时返回空字符串，不往系统提示里塞一段无用标题；有内容时返回一段 Markdown，包含待办正文以及三条执行约定。</p><p>为什么只注入待办，不把三个文件全塞进去？上下文窗口是有限资源，目标.md 和已完成.md 可能很长，每次全量注入会挤压真正对话空间。待办是开工最需要看的部分；如果待办里写着“目标不清楚”或任务涉及方向判断，约定会提示 Agent 主动用 read_file 去读 目标.md。</p><p>截断规则也写得很明确：内容超过 4000 字时只注入前 4000 字，并在末尾提示“内容已截断，请用 read_file 读取完整待办.md”。这样既保证上下文不会暴涨，也告诉模型还有后文，不能只凭截断部分就认定待办只有这么多。</p>
+
+
+
+<div class="codeblock">
+<h3>progress 模块的固定约定（app/progress/index.js）</h3>
+<pre><code class="language-js">const FILES = { goal: &#39;目标.md&#39;, todo: &#39;待办.md&#39;, done: &#39;已完成.md&#39; };
+const MAX = 4000;
+
+function dir() {
+  return process.env.MASCOT_TEST_PROGRESS_DIR
+    || process.env.MASCOT_PROGRESS_DIR
+    || path.join(__dirname, &#39;..&#39;, &#39;..&#39;, &#39;..&#39;, &#39;进度&#39;);
+}
+
+// section() 只读待办：为空返回空串；超长截断并提示用 read_file 读全文
+function section() {
+  const text = read(&#39;todo&#39;);
+  if (!text.ok || !text.content.trim()) return &#39;&#39;;
+  const body = text.content.length &gt; MAX
+    ? text.content.slice(0, MAX) + &#39;\n\n（已截断，完整内容请用 read_file 读取 进度/待办.md）&#39;
+    : text.content;
+  return &#39;## 当前项目待办\n\n&#39; + body + &#39;\n\n&#39; + CONVENTIONS;
+}</code></pre>
+<p>只读注入、只对待办做自动注入，写入始终走普通文件工具与确认卡。</p>
+</div>
+
+
+</section>
+
+<section id="sec-4">
+<h2>规则文件与收尾约定：开工读什么，收尾写哪里</h2>
+<p>光有文件还不够，Agent 要形成习惯需要规则约束。项目里新增 rules/进度记录.md，并标为始终生效（alwaysApply）。规则写清了四件事：新会话开工先看待办；任务范围不清楚时读目标；收尾时更新待办状态并把摘要追加到已完成；不把任务状态写进长期记忆，也不擅自改目标。</p><p>这套约定让人和 Agent 共用同一份进度。用户可以直接在 待办.md 里加一条“先修语音排队问题”，下一轮会话首轮就会看到；Agent 完成后把该条标记完成，并在 已完成.md 追加“修了语音第二句被丢弃，改为排队，测试通过”，后续追溯不需要翻聊天记录。</p><p>写入文件走的还是普通文件工具，因此仍受项目路径边界与确认卡策略约束。默认 project 档下项目内写改自动执行，不打断收尾流程；如果进度目录配置到了项目外，仍会弹确认卡。进度模块本身不绕过任何权限检查。</p>
+<ul><li>新会话开工先看 待办.md</li><li>范围不清或涉及方向判断时读 目标.md</li><li>收尾更新 待办.md，并把完成摘要追加到 已完成.md</li><li>不把任务进度写进长期记忆，不擅自修改 目标.md</li></ul>
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>CHANGELOG 与进度文件怎么分工</h2>
+<p>进度三文件记录“现在做到哪、接下来做什么”，面向过程；CHANGELOG.md 记录“每个版本对外变了什么”，面向结果和用户。两者不应该互相替代：待办里写得很细的排查过程不需要全进更新日志，更新日志里的版本号与功能变化也不适合当待办清单。</p><p>这次给项目建立了统一的更新日志约定：未发布的改动先记在 CHANGELOG.md 的未发布区，发版或提交时归到日期标题下；进度文件则保留更细的过程信息和已完成摘要。将来回顾时，先看更新日志知道版本发生了什么，再看进度文件了解当时为什么这么排期。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>测试覆盖与适用边界</h2>
+<p>tests/progress.test.js 有 4 个用例：新会话返回待办正文与三文件读写约定；待办缺失或为空时返回空串，不注入空壳段落；超长待办会截断并提示用 read_file；read 只接受白名单文件，未知键或缺失文件返回失败。运行 node --test tests/progress.test.js 即可复现。</p><p>适用范围要提前说清楚。第一，它是单目录约定，一个项目只用一套目标/待办/已完成；第二，没有自动加锁与合并冲突处理，多人同时改同一份文件仍需靠 Git 或各自分工；第三，首轮只自动注入待办，目标与已完成需要按需读取；第四，它不替代任务看板，短期子任务和进度三文件可以并存，但职责不同。</p><p>如果想让自己的项目也用起来，最小步骤是建 进度/目标.md、进度/待办.md、进度/已完成.md 和 rules/进度记录.md，然后让进度模块指向该目录。先跑通“开新会话能看到待办、完成后能追加已完成”，再考虑增加更多规则，不要让它变成另一套沉重的项目管理流程。</p>
+
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么不把目标、待办、已完成全部注入上下文？</h3><p>三个文件全量注入容易占用大量窗口，且目标和已完成只在特定阶段需要。首轮只注入待办，范围不清时再按提示读目标，能兼顾启动速度和信息完整。</p><h3>进度文件会被写进长期记忆吗？</h3><p>不会。进度属于任务状态，长期记忆只保留稳定事实和偏好。规则里也明确要求不把进度写进记忆，避免任务结束后留下过期信息。</p><h3>待办很长时会被截断，Agent 会不会漏做后面的任务？</h3><p>截断时会在末尾提示“请用 read_file 读取完整 待办.md”，Agent 拿到提示后可以按需读全文；4000 字只是首轮自动注入的上限，不是文件本身的大小限制。</p><h3>我可以把进度目录放到别的位置吗？</h3><p>可以用 MASCOT_PROGRESS_DIR 指定目录，测试环境用 MASCOT_TEST_PROGRESS_DIR。目录若在项目允许范围之外，写进度文件时仍会走确认卡，不会绕过权限。</p>
+</section>
+
+
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-architecture.html">桌面 AI Agent 的 Electron 多窗口架构与 IPC 白名单</a> — 拆解星璃的 Electron 多窗口架构：四个常驻主窗口加两个临时浮层、6 份 preload 白名单、169 个 ipcMain 通道，以及 main.js 的模块拆分边界。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a> — 拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a> — 星璃审批体验升级的实现拆解：默认档位改为 project 后项目内写改直接执行、会话级自动模式覆盖编码动作、程序级与项目级一键放行，以及令牌签名、批量归属校验、hunk 白名单和命令风险提示。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html">一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html">一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html">重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "让 Agent 开工先读待办：项目进度三文件与收尾约定", "description": "星璃项目进度三文件的实现拆解：progress/index.js 为什么只读注入待办.md、4000 字截断与 read_file 提示、目标/待办/已完成各自职责，以及规则文件与 CHANGELOG 的收尾约定。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-progress-files.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-progress-files_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不把目标、待办、已完成全部注入上下文？", "acceptedAnswer": {"@type": "Answer", "text": "三个文件全量注入容易占用大量窗口，且目标和已完成只在特定阶段需要。首轮只注入待办，范围不清时再按提示读目标，能兼顾启动速度和信息完整。"}}, {"@type": "Question", "name": "进度文件会被写进长期记忆吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。进度属于任务状态，长期记忆只保留稳定事实和偏好。规则里也明确要求不把进度写进记忆，避免任务结束后留下过期信息。"}}, {"@type": "Question", "name": "待办很长时会被截断，Agent 会不会漏做后面的任务？", "acceptedAnswer": {"@type": "Answer", "text": "截断时会在末尾提示“请用 read_file 读取完整 待办.md”，Agent 拿到提示后可以按需读全文；4000 字只是首轮自动注入的上限，不是文件本身的大小限制。"}}, {"@type": "Question", "name": "我可以把进度目录放到别的位置吗？", "acceptedAnswer": {"@type": "Answer", "text": "可以用 MASCOT_PROGRESS_DIR 指定目录，测试环境用 MASCOT_TEST_PROGRESS_DIR。目录若在项目允许范围之外，写进度文件时仍会走确认卡，不会绕过权限。"}}]}]}</script>
+</body>
+</html>

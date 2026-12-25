@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染 | 云选笔记</title>
+<meta name="description" content="星璃版本更新里的真实 bug 复盘：语音/唤醒排队、右键菜单加宽导致气泡错位与拖拽缩回、自动表演 showBusy 20 秒不释放、overlay 捕获竞态、本地模型取消误报、定时问候被 idle 拦截、PPT 排序与版本恢复。">
+<meta name="keywords" content="桌面Agent,bug复盘,语音唤醒,Electron,overlay,本地模型,PPT,重新生成,回归测试">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-bugfix-round_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染">
+<meta property="og:description" content="星璃版本更新里的真实 bug 复盘：语音/唤醒排队、右键菜单加宽导致气泡错位与拖拽缩回、自动表演 showBusy 20 秒不释放、overlay 捕获竞态、本地模型取消误报、定时问候被 idle 拦截、PPT 排序与版本恢复。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 33 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p class="audience"><strong>适合谁读：</strong>适合做桌面端、Electron 与语音交互应用的开发者，也适合想了解如何把零散 bug 变成回归测试的读者；不是逐行代码教程，而是按症状和根因整理的排查复盘。</p>
+<p>功能更新一多，问题往往不以崩溃的形式出现，而是藏在边角：语音说第二句没反应、拖桌宠时窗口突然缩回去、自动表演卡住 20 秒不结束。这次版本集中修了 10 类真实 bug，每一条都补了对应测试或端到端验证。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>语音与唤醒在上一轮生成过程中不再丢弃第二句，而是排队等当前轮次结束后自动接上；本地模型取消与超时不再合并误报</li><li>右键菜单展开时修复了气泡居中错位、拖拽窗口缩回与人物横跳，自动表演被打断后 showBusy 不再卡 20 秒</li><li>overlay 捕获竞态、定时问候被 idle 拦截、PPT 页码排序与残留清理、重新生成失败恢复和 ELECTRON_RUN_AS_NODE 子进程问题都补了回归测试</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-bugfix-round_map.png" alt="一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">小功能更新后，问题为什么总藏在边角</a></li><li><a href="#sec-2">桌宠交互：菜单偏移、窗口缩回与自动表演卡死</a></li><li><a href="#sec-3">语音与本地模型：并发和取消的边角情况</a></li><li><a href="#sec-4">overlay 捕获、定时问候与 PPT 排序残留</a></li><li><a href="#sec-5">会话与子进程：重新生成恢复、版本配对与运行环境</a></li><li><a href="#sec-6">怎么避免修完又坏：回归测试与验证口径</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-bugfix-round_diagram.png" alt="一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>小功能更新后，问题为什么总藏在边角</h2>
+<p>这次一轮修掉的 10 个问题有一个共同点：单看代码都“能跑”，只有真实交互叠加时才暴露。比如语音识别本身正常，但上一轮模型还在生成时第二句话会被丢掉；右键菜单单独打开正常，但展开期间拖窗口就会让立绘缩回。</p><p>这类问题很难靠读一遍 diff 发现，最有效的方式是把用户操作顺序写成可重复的步骤：先触发生成、再说话；先展开菜单、再拖拽；先打断自动表演、再检查 busy 状态。修复后把步骤固化成测试，后续再改同一块代码就有守卫。</p><p>下面按桌宠交互、语音与模型、窗口与定时任务、会话与子进程四组复盘。每条都只说可验证的事实和修法，不把“改了之后感觉好了”当结论。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>桌宠交互：菜单偏移、窗口缩回与自动表演卡死</h2>
+<p>右键菜单展开时会加宽窗口，原来 #bubble 是按窗口宽度居中的，加宽后气泡跟着偏到菜单后面，看起来像被菜单遮住。修复后菜单展开期间把气泡固定在立绘区中心，不再跟随变宽的窗口做整体居中。</p><p>第二个问题是菜单展开时拖拽立绘，窗口会缩回原尺寸，人物在屏幕上横跳。原因是拖拽逻辑和菜单收起逻辑同时修改窗口尺寸与位置，没有区分当前是否处于菜单展开状态。修复时给拖拽起止加了菜单偏移守卫：拖拽期间不触发菜单收起导致的窗口回缩，松手后再统一结算。</p><p>第三个问题是自动表演被菜单动作打断后，showBusy 标志没有释放，接下来约 20 秒内新动作都排不进去，表现为桌宠“不听话”。修复后区分自动表演与菜单动作的来源，无论正常结束还是被中断，都在统一出口释放 busy 状态。素材切换闪烁、人物拉长和旧批次偏灰白也在这轮通过重建 WebM 一起处理。</p>
+
+<table><thead><tr><th>症状</th><th>触发条件</th><th>修复与守卫</th></tr></thead><tbody><tr><td>气泡错位到菜单后面</td><td>右键菜单展开导致窗口加宽</td><td>菜单展开时气泡固定回立绘区中心</td></tr><tr><td>窗口缩回、人物横跳</td><td>菜单展开期间拖拽立绘窗口</td><td>拖拽期间加菜单偏移守卫，松手后统一结算</td></tr><tr><td>20 秒内新动作不响应</td><td>自动表演被菜单打断，showBusy 未释放</td><td>区分动作来源，所有出口统一释放 busy</td></tr></tbody></table>
+
+
+</section>
+
+<section id="sec-3">
+<h2>语音与本地模型：并发和取消的边角情况</h2>
+<p>语音与唤醒最明显的问题是“说第二句没反应”。上一轮还在生成时，第二轮语音或唤醒请求到达，旧逻辑直接丢弃，用户以为麦克风坏了。修复后把请求排队，等当前轮次结束自动接上；如果期间多次触发，也按队列顺序处理，不并发打乱上下文。</p><p>ASR 侧补了互斥与资源释放：同一时间只允许一个 getUserMedia 流程在飞，第二次热键直接返回；录音结束或启动失败时统一 stopTracks 释放麦克风，避免设备被占住后下一次录音失败。</p><p>本地模型的问题是取消与超时合并误报：用户主动取消后，旧逻辑可能把取消当成超时或错误弹提示。修复后把取消信号与超时分开处理，取消只结束当前请求不报错，超时仍按失败返回；同时补齐进度等待与事件清理，避免取消后残留回调继续改 UI。</p>
+<ul><li>生成中到来的第二句语音/唤醒请求排队，轮次结束自动接上</li><li>ASR 用互斥标志防止并发 getUserMedia，失败或结束都释放音轨</li><li>本地模型取消不误报超时，超时仍明确失败</li><li>取消后清理进度与事件监听，不残留回调改界面</li></ul>
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>overlay 捕获、定时问候与 PPT 排序残留</h2>
+<p>截图与屏幕教练相关的 overlay 捕获存在竞态：连续触发或窗口关闭时，捕获结果可能回到已经销毁的窗口。修复覆盖三处：开启捕获前先清理上一次会话；捕获失败或窗口关闭时走异常清理，销毁临时窗口与内存截图；IPC 回传校验 sender 是否属于预期窗口，挡住其它页面误发。</p><p>定时问候在用户长时间无操作时会被 idle 逻辑提前拦截，问候还没发出去就被当成空闲跳过。修复后区分“用户离开”与“定时任务触发”，定时问候不再被 idle 状态吞掉，同时仍尊重静默时段与主动提醒的总开关。</p><p>PPT 模块修了两个细节：页码解析原来是字符串排序，出现第 10 页会排到第 2 页前面，改成按数字排序；重新生成或关闭文档后残留的临时文件、预览图没有清理，现在统一在结束路径回收，避免下一次生成混入旧页。</p>
+
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>会话与子进程：重新生成恢复、版本配对与运行环境</h2>
+<p>重新生成失败时旧回复会消失，这是用户最不能接受的丢失。修复后重新生成前归档旧回复并保留 backup，遇到 llmBusy、用户中止或生成异常时恢复旧回复、版本指针退回原版本；消息版本只认紧邻的 user，避免主动搭话和孤儿 assistant 错挂版本。这部分完整机制见另一篇回复版本文章。</p><p>测试影响分析在 Electron 子进程里会遇到环境差异：当进程以 ELECTRON_RUN_AS_NODE=1 运行时，它的 execPath 指向 Electron 而不是纯 Node，直接按 Node 方式拼参数会跑错入口。修复后显式识别 ELECTRON_RUN_AS_NODE 子进程，继续按 Node 方式启动测试，保证合并前自动验收在选择测试时表现一致。</p><p>这些问题大多在纯逻辑层可测，因此各自补了回归用例：会话版本与流式测试覆盖重新生成被挡回后的恢复；桌宠交互和右键菜单/动画测试覆盖菜单打断自动表演；语音相关覆盖 ASR 互斥与排队。验证时可以定向跑 node --test tests/chat-stream.test.js tests/sessions.test.js tests/computer.test.js。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>怎么避免修完又坏：回归测试与验证口径</h2>
+<p>这一轮结束后的验证口径是：scripts/check.js 检查 249 个 JS 文件语法通过；全量单测 1065 条，1064 条通过、1 条跳过、0 失败；Electron 端到端测试里 e2e_smoke 14/14、e2e_hub 22/22、e2e_chat 11/11。电脑控制 UIA 还单独做了 WPF 实机验证。</p><p>从这些 bug 里能提炼出三条经验。第一，交互状态要单一出口：busy、录音、overlay 这类标志无论成功失败都要在同一个地方释放。第二，窗口与 IPC 回调都要校验生命周期和 sender，别假设回调回来时窗口还活着。第三，用户可感知的失败必须能恢复，重新生成、语音、本地模型都遵循这个原则。</p><p>复现与自查可以直接运行 npm test，再按需跑 npm run e2e / e2e:hub / e2e:chat。对某个具体症状，先按文章里的触发顺序复现，确认修复在正确层级而不是靠延时或吞错误掩盖。</p>
+
+
+
+<div class="codeblock">
+<h3>定向回归：会话版本、流式交互与电脑控制</h3>
+<pre><code class="language-bash"># 在 mascot-agent 目录下执行
+node --test tests/chat-stream.test.js tests/sessions.test.js tests/computer.test.js
+# 全量验证
+node scripts/check.js
+npm test
+npm run e2e &amp;&amp; npm run e2e:hub &amp;&amp; npm run e2e:chat</code></pre>
+<p>定向测试用于快速定位；发版前仍以全量单测和三组 Electron e2e 为准。</p>
+</div>
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>语音第二句被排队后，会不会和第一句的上下文混在一起？</h3><p>不会并发混写。第二句会等当前生成轮次结束后再按顺序处理，保持同一会话上下文连续；同时 ASR 用互斥标志避免两个录音流程同时抢占麦克风。</p><h3>自动表演被菜单打断后，为什么原来会卡 20 秒？</h3><p>旧逻辑只在自动表演正常结束时释放 showBusy，被菜单动作打断时没有走到释放出口，只能等超时兜底。现在所有结束与中断路径都会统一释放 busy 状态。</p><h3>本地模型取消后为什么之前还报错？</h3><p>旧实现把用户取消和超时合并成同一类失败处理。现在取消与超时分开：取消只终止请求并清理 UI 不再报错误，超时才按失败提示。</p><h3>这些修复怎么防止以后回退？</h3><p>每条都有对应回归用例或端到端检查，覆盖语音排队、菜单打断、重新生成失败恢复、overlay 清理与版本配对等路径；发版前会跑全量单测和三组 Electron e2e。</p>
+</section>
+
+
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html">重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存</a> — 星璃聊天消息版本与流式渲染的实现拆解：如何把多版本回复挂在用户消息的 replyVersions 上、重新生成失败如何恢复旧回答、版本切换如何保持消息 id 稳定，以及稳定 Markdown 分块缓存和光标复用。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a> — 拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</a> — 星璃桌宠动作素材重建记录：为什么旧批次偏灰白、人物拉长、切换闪烁，如何用干净 960 母版重抠 IS-Net 重打包，移除 tone_unify 二次调色与 sad 降饱和，并把 49 条旧素材体积降低 18.7%。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-progress-files.html">让 Agent 开工先读待办：项目进度三文件与收尾约定</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-screen-coach.html">屏幕教练：框选一块屏幕，让视觉模型给出 1~5 步能照做的操作</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-progress-files.html">让 Agent 开工先读待办：项目进度三文件与收尾约定</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html">重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染", "description": "星璃版本更新里的真实 bug 复盘：语音/唤醒排队、右键菜单加宽导致气泡错位与拖拽缩回、自动表演 showBusy 20 秒不释放、overlay 捕获竞态、本地模型取消误报、定时问候被 idle 拦截、PPT 排序与版本恢复。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-bugfix-round_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "语音第二句被排队后，会不会和第一句的上下文混在一起？", "acceptedAnswer": {"@type": "Answer", "text": "不会并发混写。第二句会等当前生成轮次结束后再按顺序处理，保持同一会话上下文连续；同时 ASR 用互斥标志避免两个录音流程同时抢占麦克风。"}}, {"@type": "Question", "name": "自动表演被菜单打断后，为什么原来会卡 20 秒？", "acceptedAnswer": {"@type": "Answer", "text": "旧逻辑只在自动表演正常结束时释放 showBusy，被菜单动作打断时没有走到释放出口，只能等超时兜底。现在所有结束与中断路径都会统一释放 busy 状态。"}}, {"@type": "Question", "name": "本地模型取消后为什么之前还报错？", "acceptedAnswer": {"@type": "Answer", "text": "旧实现把用户取消和超时合并成同一类失败处理。现在取消与超时分开：取消只终止请求并清理 UI 不再报错误，超时才按失败提示。"}}, {"@type": "Question", "name": "这些修复怎么防止以后回退？", "acceptedAnswer": {"@type": "Answer", "text": "每条都有对应回归用例或端到端检查，覆盖语音排队、菜单打断、重新生成失败恢复、overlay 清理与版本配对等路径；发版前会跑全量单测和三组 Electron e2e。"}}]}]}</script>
+</body>
+</html>

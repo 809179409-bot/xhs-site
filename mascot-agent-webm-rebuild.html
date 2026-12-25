@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的 | 云选笔记</title>
+<meta name="description" content="星璃桌宠动作素材重建记录：为什么旧批次偏灰白、人物拉长、切换闪烁，如何用干净 960 母版重抠 IS-Net 重打包，移除 tone_unify 二次调色与 sad 降饱和，并把 49 条旧素材体积降低 18.7%。">
+<meta name="keywords" content="WebM,桌宠动画,透明通道,VP9,IS-Net,抠图,素材管线,色差,体积优化">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-webm-rebuild_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的">
+<meta property="og:description" content="星璃桌宠动作素材重建记录：为什么旧批次偏灰白、人物拉长、切换闪烁，如何用干净 960 母版重抠 IS-Net 重打包，移除 tone_unify 二次调色与 sad 降饱和，并把 49 条旧素材体积降低 18.7%。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 31 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p class="audience"><strong>适合谁读：</strong>适合维护桌宠、虚拟主播或透明 WebM 动画素材的开发者，也适合想了解抠图、母版画布与体积优化取舍的读者；不深入讲解 IS-Net 模型训练。</p>
+<p>桌宠动作从 49 条加到 54 条后，画面问题开始集中暴露：有的动作偏灰白，有的脸被拉长，切换动作时还会闪一下旧帧。继续打补丁只会越叠越乱，所以这次直接按 29 条提示词重建了 27 条已接入动作，顺手把素材体积也降了下来。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>按 29 条提示词重建 27 条已接入动作：hair2 重新抠图、11 条重新 IS-Net 抠图、15 条用干净 960 母版真彩重打包</li><li>根因是旧管线叠加 tone_unify 二次调色与 sad 降饱和，人物颜色被拉灰；移除后恢复母版真彩，同时修正 WebM 尺寸、色差与 manifest</li><li>49 条共同素材从 185.7MB 降到 150.9MB，减少 18.7%；当前清单 54 条、WebM 总计约 164MB</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-webm-rebuild_map.png" alt="27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">问题不是单点：偏灰白、拉长与闪烁一起出现</a></li><li><a href="#sec-2">清理两条旧管线：tone_unify 与 sad 降饱和</a></li><li><a href="#sec-3">27 条动作怎么重建：三条路径</a></li><li><a href="#sec-4">体积核算：49 条旧素材下降 18.7%，54 条总计约 164MB</a></li><li><a href="#sec-5">渲染层配套：清缓存、尺寸与切换稳定性</a></li><li><a href="#sec-6">验证方式与这套管线的边界</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-webm-rebuild_diagram.png" alt="27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>问题不是单点：偏灰白、拉长与闪烁一起出现</h2>
+<p>素材问题的麻烦之处在于症状互相牵制。旧批次看起来偏灰白，第一反应是编码色域或透明度不对；人物在某些动作里被拉长，看起来像打包框尺寸不一致；切换动作时闪一下，又像是渲染层缓存没清。单独修任何一个，另外两个仍会冒出来。</p><p>把 49 条旧动作和母版逐帧对比后，根因主要集中在两处：一是打包前多做了一次 tone_unify 调色，二是历史动作叠加过 sad 情绪降饱和滤镜。它们让每批素材颜色不一致，也让后补的尺寸修正越改越偏。</p><p>判断继续漂移后，处理方式改成“回到干净母版重打包”：不再在已有 WebM 上做二次修补，而是从 960 母版重新走抠图、打包和编码，并把旧调色步骤直接从管线里拿掉。</p>
+
+<table><thead><tr><th>现象</th><th>根因</th><th>处理</th></tr></thead><tbody><tr><td>人物偏灰白、批次色差</td><td>tone_unify 二次调色叠加 sad 降饱和</td><td>移除二次调色与降饱和滤镜，用母版真彩重打包</td></tr><tr><td>人物在某些动作里拉长</td><td>旧打包尺寸与当前画布不一致</td><td>统一 960 母版与固定打包框，重导 WebM</td></tr><tr><td>切换动作闪烁、旧帧残留</td><td>素材与 manifest 版本不一致</td><td>重建动作并同步 manifest，清缓存</td></tr><tr><td>体积持续膨胀</td><td>旧批次反复重编码累积</td><td>干净母版重打包后统一编码，按动作重建</td></tr></tbody></table>
+
+
+</section>
+
+<section id="sec-2">
+<h2>清理两条旧管线：tone_unify 与 sad 降饱和</h2>
+<p>tone_unify 原本是为了让不同批次素材色调看起来统一，但它是二次调色，会把已经由母版确定的肤色、发色和阴影再压一遍。多次处理后，同一角色在不同动作里的颜色差异反而更明显。这次直接移除 tone_unify 的二次调色，所有动作使用母版真彩。</p><p>sad 情绪降饱和滤镜也被删除。桌宠表现难过时，靠表情、动作和姿态已经足够，给整张人物图统一降饱和会污染素材本色，而且很容易被误用到其它动作上。移除后，情绪动作不再改变人物原本的颜色。</p><p>这两项改动看起来只是删代码，实际影响的是整条素材生产链：母版颜色只经过一次既定处理，后续打包和编码不再偷偷改色；以后新增动作也按同一条干净路径走，不会再出现“这批偏灰、那批偏黄”。</p>
+
+
+
+
+</section>
+
+<section id="sec-3">
+<h2>27 条动作怎么重建：三条路径</h2>
+<p>重建以 29 条提示词为起点，最终接入 27 条动作。没有全部推倒重来，而是按原素材问题分成三条路径，尽量保留原来已经准确的动作，只重做有问题或颜色离母版较远的部分。</p><p>第一条路径是 hair2 重新抠图，修正头发边缘的残留与颜色偏差；第二条是 11 条动作重新走 IS-Net 抠图，解决半透明边缘和人物轮廓不干净的问题；第三条是 15 条动作使用干净 960 母版真彩重新打包，去掉旧管线留下的色差和尺寸问题。</p><p>三条路径最终都回到同一套 960 母版与固定打包框：人物站立位置、缩放比例和画面边界保持一致，动作之间切换时才不会出现人物跳动或忽大忽小。</p>
+<ul><li>hair2：重新抠图，修头发边缘与色偏</li><li>11 条动作：重新执行 IS-Net 抠图，清理轮廓与半透明边缘</li><li>15 条动作：用干净 960 母版真彩重打包，去掉旧色差</li><li>统一固定打包框与 manifest，避免尺寸漂移</li></ul>
+
+
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-pet-rebuilt.png" alt="重建后 54 条动作在隔离版里的实机画面：960 母版真彩、固定打包框，人物不被拉长也不偏灰" loading="lazy"><figcaption>重建后 54 条动作在隔离版里的实机画面：960 母版真彩、固定打包框，人物不被拉长也不偏灰</figcaption></figure>
+
+</section>
+
+<section id="sec-4">
+<h2>体积核算：49 条旧素材下降 18.7%，54 条总计约 164MB</h2>
+<p>重建同时解决了体积膨胀。对前后都存在的 49 条 WebM 逐文件对比，总大小从 185.7MB 降到 150.9MB，减少约 18.7%；加上新增到 54 条后的全部 WebM，当前总大小约 164MB。体积下降不是靠压低 CRF，而是去掉重复转码与旧调色链路后，编码器拿到的源帧更干净。</p><p>清单文件 manifest.json 现在列出 54 条动作，每条记录动作名、帧数、扩展名、文件大小、时长等信息，渲染层按清单加载 WebM；manifest.js 同步更新，避免浏览器继续使用旧缓存。之前旧版与新版素材混用时，会出现“名单里有这个动作，加载出来的却是旧尺寸视频”的错位。</p><p>校验素材是否对齐，可以直接数清单与文件数量，再按体积排序检查异常项。下面的命令就是这次重建后做的核对，两个数字都应该是 54。</p>
+
+
+
+<div class="codeblock">
+<h3>核对动作清单、WebM 文件数与最大文件</h3>
+<pre><code class="language-bash"># 在 mascot-agent/app 目录下执行
+ls assets/webm/*.webm | wc -l
+node -e &#34;const m=require(&#39;./assets/webm/manifest.json&#39;); console.log(&#39;清单&#39;, m.length, &#39;条&#39;)&#34;
+# 按体积从大到小看前 10 个，快速发现异常膨胀的动作
+du -h assets/webm/*.webm | sort -h | tail -10</code></pre>
+<p>清单、文件与渲染层三者一致，才能避免切换到未重建的旧素材。</p>
+</div>
+
+
+</section>
+
+<section id="sec-5">
+<h2>渲染层配套：清缓存、尺寸与切换稳定性</h2>
+<p>素材文件替换后，Electron 渲染层可能还拿着旧的 WebM 缓存。重建流程同步更新了 manifest 里的版本策略与资源缓存参数，让新版素材生效；同时修正 WebM 尺寸与比例，避免浏览器按旧尺寸解码后把人物拉长。</p><p>动作切换闪烁也一起处理了：一方面统一素材帧尺寸和 manifest，另一方面在切换时等待新视频可播放再替换旧画面，避免出现空白帧或旧帧残留。人物偏灰白、拉长和闪烁这三个症状，最终都是素材层与渲染层一起修完才稳定。</p><p>重建后 54 条动作包括此前新增的 doze、glance、listen、notice、rest 等感知动作；原有动作的循环衔接仍按固定打包框处理，所以常驻动作和一次性反应之间切换不会跳位置。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>验证方式与这套管线的边界</h2>
+<p>画面正确性主要靠三步核对：先在浏览器动作预览页逐个看循环效果和边缘抠图，再对照 960 母版检查人物站位与比例，最后确认清单、WebM 文件和渲染层加载的是同一版本。自动化方面，249 个 JS 文件语法检查通过，全量单测 1065 条中 1064 条通过、1 条跳过；素材画面本身无法用单测断言，靠预览与端到端冒烟检查兜底。</p><p>边界也需要提前说明。第一，重建以 29 条提示词对应 27 条接入动作，不是把所有历史素材都重做；第二，960 母版仍是画质上限，超过母版细节的动作需要重新出源片；第三，体积下降来自去掉重复处理与干净重打包，不能靠无限降低码率继续压；第四，UWP 或低配机器上首次加载 54 条动作时，仍可能有短暂解码延迟。</p><p>后续新增动作时，建议保持同一条纪律：母版只做既定处理、不在打包后二次调色、导出后立即更新 manifest 并看浏览器预览。只要这三步都做，偏灰、拉长和闪烁就不容易再回来。</p>
+
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么之前不直接删掉 tone_unify 就好了？</h3><p>色差只是症状之一，旧批次还有尺寸、抠图边缘和缓存不一致的问题。只删一次调色会让新旧批次更不统一，所以按母版重打包了 27 条动作并同步清单。</p><h3>为什么重建 27 条，而不是 29 条提示词全部接入？</h3><p>29 条提示词是生成起点，其中最终接入动作的是 27 条。重建优先处理有颜色、尺寸或抠图问题的动作，其余动作沿用原有素材，减少无意义的重复产出。</p><h3>体积下降 18.7% 会牺牲画质吗？</h3><p>这次下降来自移除二次调色、重复重编码和旧尺寸素材，编码参数仍沿用带透明通道的 VP9 方案。对比的是 49 条共同素材，最终 54 条总大小约 164MB。</p><h3>怎么确认自己看到的是重建后的动作？</h3><p>先确认 assets/webm 下有 54 个 WebM、manifest.json 列出 54 条，再在浏览器预览页查看人物边缘、肤色和比例；渲染层更新清单与缓存后就不会继续加载旧文件。</p>
+</section>
+
+
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-anim-webm.html">桌宠动作从视频到网页 WebM：960 画布对齐、循环接缝与 CRF 32</a> — 桌宠动作素材生产管线：960 母版画布、固定打包框对齐、循环动作接缝处理、脚底阴影清理，以及 VP9 带透明通道 WebM 的编码参数与缺帧校验。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-pet-interaction.html">透明桌宠窗口怎么不挡鼠标：alpha 命中测试、部位点击与迷你态</a> — 拆解桌面桌宠的交互实现：为什么不用系统拖拽区、离屏 canvas 读 alpha 判断命中、按归一化坐标分区点击、迷你悬浮球与只动 opacity 的透明窗口技巧。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html">一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染</a> — 星璃版本更新里的真实 bug 复盘：语音/唤醒排队、右键菜单加宽导致气泡错位与拖拽缩回、自动表演 showBusy 20 秒不释放、overlay 捕获竞态、本地模型取消误报、定时问候被 idle 拦截、PPT 排序与版本恢复。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html">重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-progress-files.html">让 Agent 开工先读待办：项目进度三文件与收尾约定</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html">重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-progress-files.html">让 Agent 开工先读待办：项目进度三文件与收尾约定</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-bugfix-round.html">一次版本修掉的 10 个真实坑：语音排队、菜单偏移与流式渲染</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的", "description": "星璃桌宠动作素材重建记录：为什么旧批次偏灰白、人物拉长、切换闪烁，如何用干净 960 母版重抠 IS-Net 重打包，移除 tone_unify 二次调色与 sad 降饱和，并把 49 条旧素材体积降低 18.7%。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-webm-rebuild_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么之前不直接删掉 tone_unify 就好了？", "acceptedAnswer": {"@type": "Answer", "text": "色差只是症状之一，旧批次还有尺寸、抠图边缘和缓存不一致的问题。只删一次调色会让新旧批次更不统一，所以按母版重打包了 27 条动作并同步清单。"}}, {"@type": "Question", "name": "为什么重建 27 条，而不是 29 条提示词全部接入？", "acceptedAnswer": {"@type": "Answer", "text": "29 条提示词是生成起点，其中最终接入动作的是 27 条。重建优先处理有颜色、尺寸或抠图问题的动作，其余动作沿用原有素材，减少无意义的重复产出。"}}, {"@type": "Question", "name": "体积下降 18.7% 会牺牲画质吗？", "acceptedAnswer": {"@type": "Answer", "text": "这次下降来自移除二次调色、重复重编码和旧尺寸素材，编码参数仍沿用带透明通道的 VP9 方案。对比的是 49 条共同素材，最终 54 条总大小约 164MB。"}}, {"@type": "Question", "name": "怎么确认自己看到的是重建后的动作？", "acceptedAnswer": {"@type": "Answer", "text": "先确认 assets/webm 下有 54 个 WebM、manifest.json 列出 54 条，再在浏览器预览页查看人物边缘、肤色和比例；渲染层更新清单与缓存后就不会继续加载旧文件。"}}]}]}</script>
+</body>
+</html>

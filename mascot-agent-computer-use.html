@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面 | 云选笔记</title>
+<meta name="description" content="星璃电脑控制的源码拆解：13 种动作如何用 Windows UI Automation 读控件树、按控件模式点击与写值，零新增依赖的 PowerShell 方案，以及坐标 DIP 统一、确认卡与程序级会话授权等安全边界。">
+<meta name="keywords" content="Computer Use,UIA,UI Automation,桌面Agent,控件树,PowerShell,Electron,坐标DIP,会话授权">
+<link rel="canonical" href="https://809179409-bot.github.io/xhs-site/mascot-agent-computer-use.html">
+<meta property="og:image" content="https://809179409-bot.github.io/xhs-site/img/mascot-agent-computer-use_diagram.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面">
+<meta property="og:description" content="星璃电脑控制的源码拆解：13 种动作如何用 Windows UI Automation 读控件树、按控件模式点击与写值，零新增依赖的 PowerShell 方案，以及坐标 DIP 统一、确认卡与程序级会话授权等安全边界。">
+<style>
+:root{--fg:#1a1a1a;--muted:#666;--bg:#fff;--line:#e5e5e5;--link:#0b6b3a;--soft:rgba(127,127,127,.08)}
+@media (prefers-color-scheme:dark){:root{--fg:#e8e8e8;--muted:#9a9a9a;--bg:#141414;--line:#2e2e2e;--link:#5fd08f}}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+header.site{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:32px}
+header.site a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+h1{font-size:26px;line-height:1.4;margin:0 0 8px}
+h2{font-size:20px;margin:36px 0 12px}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:12px 0}
+.meta{color:var(--muted);font-size:13px}
+.series-nav{font-size:13px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:12px 0}
+.series-nav a{font-weight:600}
+.tldr{border:1px solid var(--line);border-left:3px solid var(--link);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.tldr strong{display:block;margin-bottom:4px}
+.tldr ul{margin:0;padding-left:20px}
+.tldr li{margin:4px 0}
+.audience{font-size:13px;color:var(--muted);background:var(--soft);border-radius:8px;padding:8px 12px;margin:10px 0}
+.toc{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:18px 0;background:var(--soft);font-size:14px}
+.toc strong{display:block;margin-bottom:4px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:2px 0}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--link);text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+ul,ol{padding-left:22px}
+.cta{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:24px 0;background:var(--soft)}
+.cta a{font-weight:600}
+.more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.more h2{font-size:16px;margin:0 0 10px}
+.more li{margin:6px 0}
+.see-also{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:28px 0;background:var(--soft)}
+.see-also h2{font-size:16px;margin:0 0 8px}
+.see-also li{margin:6px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.pager a{text-decoration:none}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--link)}
+figure{margin:20px 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+code{font-family:Consolas,"Cascadia Mono",monospace}
+.codeblock{margin:18px 0}
+.codeblock h3{font-size:15px;margin:0 0 8px}
+.demo{margin:26px 0}
+.demo h3{font-size:16px;margin:0 0 10px}
+.demo img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a href="https://809179409-bot.github.io/xhs-site/">云选笔记</a></header>
+<main>
+<h1>电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面</h1>
+<p class="meta">更新于 2026-12-25</p>
+
+<div class="series-nav">星璃桌面 Agent 实战系列 · 第 28 / 39 篇 · <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-series.html">系列总览与阅读顺序</a></div>
+
+<p class="audience"><strong>适合谁读：</strong>适合正在做桌面自动化、RPA 或 Electron 桌面助手的开发者，也适合想了解 Windows UI Automation 能做什么、不能做什么的技术读者；不涉及移动端自动化或云端虚拟机方案。</p>
+<p>桌面 Agent 一旦要碰鼠标键盘，最直接的做法是看截图、按坐标点。但坐标一点偏，点到的可能是删除按钮。星璃这次把电脑控制做成了两层：先读 Windows UI Automation 控件树，能按控件语义操作的就不盲点；实在没有控件信息，再退回截图、OCR 和坐标键鼠。</p>
+
+<div class="tldr"><strong>三行速览</strong><ul><li>电脑控制的入口是 computer.js，共 994 行、13 种动作：ui 读控件树、click_element 按控件模式点击、set_text 用 ValuePattern 写值，其余截图/键鼠/窗口动作兜底</li><li>实现坚持零新增依赖：Electron desktopCapturer 负责截图，PowerShell 调用 Windows UIAutomationClient/user32 负责读树与输入，坐标统一用屏幕 DIP</li><li>安全上所有副作用动作先过确认卡，支持按程序“本次会话始终允许”；UAC、锁屏、安全桌面和管理员窗口无法绕过</li></ul></div>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-computer-use_map.png" alt="电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面 结构导览思维导图" loading="lazy"><figcaption>结构导览 · 全文 6 个小节一览</figcaption></figure>
+
+<nav class="toc"><strong>目录</strong><ol><li><a href="#sec-1">为什么先做控件树，再做坐标点击</a></li><li><a href="#sec-2">13 种动作：读、点、写、键鼠与窗口管理</a></li><li><a href="#sec-3">零新增依赖：Electron 截图 + PowerShell 读 UIA + user32 输入</a></li><li><a href="#sec-4">控件树怎么读：ui、click_element 与 set_text 的分工</a></li><li><a href="#sec-5">安全边界：确认卡、程序级会话授权与拒绝条件</a></li><li><a href="#sec-6">实测与限制：它现在能做什么，不能做什么</a></li></ol></nav>
+
+<figure><img src="https://809179409-bot.github.io/xhs-site/img/mascot-agent-computer-use_diagram.png" alt="电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面 内容图解" loading="lazy"><figcaption>内容图解</figcaption></figure>
+
+<section id="sec-1">
+<h2>为什么先做控件树，再做坐标点击</h2>
+<p>盲点坐标的问题不是“点得不够准”，而是稳定性建立在屏幕布局完全不变的前提上。窗口挪了位置、Dpi 缩放变了、弹窗遮住目标，同一组坐标就会落到别的控件上。对于填表、点按钮这类有明确控件语义的任务，先读控件树比先截图更可靠。</p><p>Windows 的 UI Automation 能把窗口里的控件暴露成一棵树：每个节点有类型、名称、当前值、屏幕位置以及支持的控件模式，例如 Invoke、Value、Toggle、Expand、Selection。computer.js 在 UI 层优先按这些模式操作：按钮走 Invoke，输入框走 ValuePattern.SetValue，而不是先算坐标再模拟鼠标。</p><p>这条路径也不是万能的。游戏、自绘画布、部分 Electron 或浏览器内嵌页面不会把每个元素暴露成独立控件，这时才退到截图、OCR 与坐标键鼠。UAC 提权窗口、锁屏与安全桌面、以管理员身份运行的窗口同样无法通过普通权限读取或操作，代码在边界内会返回失败，而不是假装成功。</p>
+
+
+
+
+</section>
+
+<section id="sec-2">
+<h2>13 种动作：读、点、写、键鼠与窗口管理</h2>
+<p>computer.js 用 ACTIONS 集合固定了动作白名单：screenshot、windows、ui、click、click_element、set_text、move、type、key、scroll、drag、launch、focus，共 13 种。白名单之外的动作在入口就被拒绝，避免模型临时拼出一个没有经过校验的动作名。</p><p>这些动作分成两类。screenshot、windows、ui 只读，不改动桌面状态；其余 10 种属于 SIDE_EFFECT，包括点击、写值、键盘、滚动、拖拽、启动程序和聚焦窗口。执行前工具层会检查 isSideEffect，把副作用动作送进确认流程，计划模式下直接拒绝。</p><p>参数校验也由 normalizeAction 统一做：depth 限制在 1~10、maxNodes 限制在 10~400、type 文本最多 4000 字符、坐标与滚动量都转成有限数字。模型传参不规范时，要么被夹到安全范围，要么得到明确错误，不会把 NaN 或空值带进键鼠调用。</p>
+
+<table><thead><tr><th>类别</th><th>动作</th><th>作用与边界</th></tr></thead><tbody><tr><td>只读</td><td>screenshot / windows / ui</td><td>截图、枚举窗口、读取控件树，不产生副作用</td></tr><tr><td>语义操作</td><td>click_element / set_text</td><td>优先走 Invoke、Toggle、Expand 或 ValuePattern</td></tr><tr><td>坐标输入</td><td>click / move / type / key / scroll / drag</td><td>没有控件信息时的兜底，需先确认</td></tr><tr><td>窗口管理</td><td>launch / focus</td><td>启动程序或聚焦已有窗口，同样走确认</td></tr></tbody></table>
+
+<div class="codeblock">
+<h3>动作白名单与副作用判定（app/computer.js）</h3>
+<pre><code class="language-js">const ACTIONS = new Set([
+  &#39;screenshot&#39;, &#39;windows&#39;, &#39;ui&#39;, &#39;click&#39;, &#39;click_element&#39;, &#39;set_text&#39;,
+  &#39;move&#39;, &#39;type&#39;, &#39;key&#39;, &#39;scroll&#39;, &#39;drag&#39;, &#39;launch&#39;, &#39;focus&#39;,
+]);
+const SIDE_EFFECT = new Set([
+  &#39;click&#39;, &#39;click_element&#39;, &#39;set_text&#39;, &#39;move&#39;, &#39;type&#39;, &#39;key&#39;,
+  &#39;scroll&#39;, &#39;drag&#39;, &#39;launch&#39;, &#39;focus&#39;,
+]);
+function isSideEffect(action) {
+  return SIDE_EFFECT.has(String(action || &#39;&#39;));
+}
+// 键位解析支持 ctrl+shift+s、alt+f4 这类组合，最终交给 user32 按下与抬起
+function parseKeyCombo(text) {
+  return String(text || &#39;&#39;).split(&#39;+&#39;).map((s) =&gt; s.trim().toLowerCase()).filter(Boolean);
+}</code></pre>
+<p>只读动作不弹卡，副作用动作统一交给工具层确认；计划模式直接拒绝。</p>
+</div>
+
+
+</section>
+
+<section id="sec-3">
+<h2>零新增依赖：Electron 截图 + PowerShell 读 UIA + user32 输入</h2>
+<p>电脑控制没有引入 Puppeteer、Playwright 或额外的原生 Node 模块，整个模块保持零新增依赖。截图用 Electron 自带的 desktopCapturer 拿到屏幕画面，PNG 写到系统临时目录下的 mascot-computer 文件夹；脚本启动前会清掉旧截图，避免临时目录无限增长。</p><p>窗口枚举、控件树读取和键鼠输入通过 Windows 自带的 PowerShell 调用：Add-Type 加载 UIAutomationClient 与 UIAutomationTypes 程序集后遍历控件树，键鼠与窗口聚焦则调用 user32 的 SendInput、SetForegroundWindow 等接口。单次 PowerShell 调用超时设为 15 秒，超时会终止子进程，不会留下卡死的后台进程。</p><p>坐标口径是这类实现最容易出错的地方。Windows 窗口位置、截图尺寸和 DIP 缩放不总是一致，代码统一换算成屏幕 DIP 坐标：截图后按缩放比例映射回 DIP，控件树里拿到的位置也按同一坐标系处理，这样 click_element 与坐标 click 不会一个偏、一个准。</p>
+
+
+
+
+</section>
+
+<section id="sec-4">
+<h2>控件树怎么读：ui、click_element 与 set_text 的分工</h2>
+<p>ui 动作读取指定窗口的控件树。先按标题、进程名或窗口句柄定位窗口，再递归遍历子控件，输出每个节点的元素 id、控件类型、名称、当前值、位置以及支持的模式。depth 默认 6、maxNodes 默认 180，输出达到 maxNodes 上限后标记 truncated，并提示模型调大参数或用更具体的窗口标题缩小范围。</p><p>元素 id 由窗口句柄加控件路径组成，例如 0x1234:0.2.1 这种形式，只在当前窗口当前树结构下有效。click_element 拿到 id 后会重新定位控件，并依次尝试 Invoke、SelectionItem、Toggle、Expand 等控件模式；如果控件不支持任何可直接触发的模式，就退回控件中心坐标的鼠标点击。</p><p>set_text 只在控件支持 ValuePattern 时直接写入值，写完会回读确认。遇到不支持 ValuePattern 的控件（比如部分自绘编辑器），会明确抛出“该控件不支持 ValuePattern.SetValue，可改用 click_element + type”，而不是静默失败或盲目发送键盘事件。</p><p>读取控件树时，PowerShell 会跳过不可见或空节点，但保留必要的层级占位，方便元素 id 与模型下一次调用对得上。控件数量多时输出会截断，所以提示词里要求模型先按窗口和区域缩小范围，再针对需要的节点单独操作，而不是一次把整棵巨树塞进上下文。</p>
+<ul><li>ui 返回元素 id、类型、名称、值、位置与支持模式</li><li>click_element 优先走控件模式，必要时回退到中心坐标点击</li><li>set_text 只接受支持 ValuePattern 的输入框，写完回读</li><li>maxNodes 默认 180、上限 400；depth 默认 6、上限 10</li></ul>
+
+
+
+</section>
+
+<section id="sec-5">
+<h2>安全边界：确认卡、程序级会话授权与拒绝条件</h2>
+<p>电脑控制不是默认放开的能力。agent/tools.js 在执行 computer_use 之前调用宿主确认流程，确认卡会说明要操作哪个窗口、哪个动作，以及可能的真实桌面影响。计划模式一律拒绝；用户拒绝后不会绕过确认继续执行，模型拿到的是明确的拒绝结果。</p><p>确认卡支持“本次会话始终允许这个程序”的选项。用户勾选并允许后，宿主调用 computer.grantSession 把程序标识记进内存 Map；同一会话里对同一程序的其他操作不再重复弹卡。程序标识优先用进程名，UWP 应用会把标题一起算进去，避免同名宿主进程互相串权；换一个程序、换一个会话、重启进程，授权都不生效。</p><p>“始终允许”只针对当前程序的当前会话，不等于把电脑控制全局关掉审批。不同程序仍会弹卡，计划模式仍然拒绝，用户拒绝后也不会被会话授权覆盖。这个粒度是在真实使用里折中的结果：填一张表可能连续点十几个字段，每次都问会让人放弃使用，但跨程序免问风险又太大。</p>
+
+
+
+
+</section>
+
+<section id="sec-6">
+<h2>实测与限制：它现在能做什么，不能做什么</h2>
+<p>这一轮对电脑控制做了两类验证。一类是纯逻辑单测：tests/computer.test.js 共 7 个用例，覆盖动作白名单、按键组合解析、确认卡风险文案、Windows UIA 只读测试、会话授权隔离与撤销、同程序授权后不再确认但换程序仍询问、窗口枚举。另一类是实机验证：在 WPF 窗口里读取控件树，用 set_text 写入中文并回读，再用 click_element 走 Invoke 模式点击按钮并检查界面结果。</p><p>限制同样需要说清楚。第一，它依赖 Windows UI Automation 与 PowerShell，目前只在 Windows 上可用；第二，无法操作 UAC 弹窗、锁屏、安全桌面或以管理员权限运行的窗口；第三，自绘界面只能退回截图和坐标，模型识别错误时会点偏；第四，type 一次最多输入 4000 字符，超长内容需要分段。</p><p>如果要自己验证，先跑 node --test tests/computer.test.js；实机测试建议打开记事本或一个测试用 WPF 窗口，先 ui 读树，再用 click_element 定位输入框、set_text 写入内容并回读。涉及真实桌面操作时，先确认重要窗口里没有未保存内容，再授权会话级始终允许。</p>
+<ul><li>7 个单测覆盖白名单、按键解析、授权与确认流程</li><li>实机验证过 WPF 读树、中文写值与 Invoke 点击回读</li><li>不绕过 UAC、锁屏、安全桌面与管理员窗口</li><li>只读/副作用分类清晰，副作用动作必须确认</li></ul>
+
+
+
+</section>
+
+
+
+
+
+<section>
+<h2>常见问题</h2>
+<h3>为什么不用 Playwright 或 Puppeteer 统一做电脑控制？</h3><p>它们是浏览器自动化工具，覆盖不了任意桌面窗口和 Windows 控件。星璃选择零新增依赖的 UIA + PowerShell 方案，用系统自带能力完成控件树读取和输入，减少体积与升级负担。</p><h3>click_element 和 click 有什么区别？</h3><p>click 是按坐标点击屏幕位置；click_element 是按控件树里的元素 id 定位，优先使用控件模式触发，位置变化或窗口被遮挡时更稳定，也能在点击后回读控件状态。</p><h3>“本次会话始终允许此程序”会一直有效吗？</h3><p>不会。授权只保存在内存中，仅对当前会话和该程序有效；换程序、换会话或重启应用都会失效，计划模式与用户拒绝也仍然优先。</p><h3>为什么 set_text 有时会失败？</h3><p>只有支持 ValuePattern 的输入框才能用 set_text 直接写值。自绘编辑器或只读控件不支持该模式，工具会报错并建议改用 click_element 聚焦后再用 type 模拟输入。</p>
+</section>
+
+
+
+<div class="see-also">
+<h2>相关阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a> — 星璃审批体验升级的实现拆解：默认档位改为 project 后项目内写改直接执行、会话级自动模式覆盖编码动作、程序级与项目级一键放行，以及令牌签名、批量归属校验、hunk 白名单和命令风险提示。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-permissions.html">桌面 AI Agent 的权限沙箱与审批卡：规则优先级与四档授权</a> — 桌面 Agent 的权限沙箱与审批设计：deny 优先的规则匹配、命令切段拦截绕过、路径归一化、密钥脱敏，以及审批卡粒度如何记住用户意图。</li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-tool-loop.html">Agent 工具调用循环：20 轮上限与 4 类收口护栏</a> — 拆解星璃 Agent 的工具循环：20 轮上限、四类收口护栏、最初任务重发与最后 3 轮收尾提示，以及 12000 字符结果回喂上限的取舍。</li></ul>
+</div>
+
+
+<div class="pager">
+<span>← <a href="https://809179409-bot.github.io/xhs-site/mascot-agent-ppt-images.html">PPT 自动配图怎么做不翻车：风格锁、总时限与按文件头辨格式</a></span>
+<span><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a> →</span>
+</div>
+
+
+<div class="more">
+<h2>继续阅读</h2>
+<ul><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-confirm-approval.html">从每次都弹卡到项目内自动审批：确认卡权限分级、会话信任与防重放</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-reply-versions.html">重新生成后旧回答去哪了：消息树、失败恢复与流式渲染缓存</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-webm-rebuild.html">27 条动作 WebM 重建复盘：色差、尺寸与体积是怎么修掉的</a></li><li><a href="https://809179409-bot.github.io/xhs-site/mascot-agent-progress-files.html">让 Agent 开工先读待办：项目进度三文件与收尾约定</a></li></ul>
+</div>
+
+</main>
+<footer>本站内容基于公开信息整理，价格与活动以各云厂商官网为准。</footer>
+</div>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@context": "https://schema.org", "@type": "Article", "headline": "电脑控制 Computer Use：用 UIA 控件树代替盲点坐标，13 种动作怎么落到真实桌面", "description": "星璃电脑控制的源码拆解：13 种动作如何用 Windows UI Automation 读控件树、按控件模式点击与写值，零新增依赖的 PowerShell 方案，以及坐标 DIP 统一、确认卡与程序级会话授权等安全边界。", "dateModified": "2026-12-25", "mainEntityOfPage": "https://809179409-bot.github.io/xhs-site/mascot-agent-computer-use.html", "image": "https://809179409-bot.github.io/xhs-site/img/mascot-agent-computer-use_diagram.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "为什么不用 Playwright 或 Puppeteer 统一做电脑控制？", "acceptedAnswer": {"@type": "Answer", "text": "它们是浏览器自动化工具，覆盖不了任意桌面窗口和 Windows 控件。星璃选择零新增依赖的 UIA + PowerShell 方案，用系统自带能力完成控件树读取和输入，减少体积与升级负担。"}}, {"@type": "Question", "name": "click_element 和 click 有什么区别？", "acceptedAnswer": {"@type": "Answer", "text": "click 是按坐标点击屏幕位置；click_element 是按控件树里的元素 id 定位，优先使用控件模式触发，位置变化或窗口被遮挡时更稳定，也能在点击后回读控件状态。"}}, {"@type": "Question", "name": "“本次会话始终允许此程序”会一直有效吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。授权只保存在内存中，仅对当前会话和该程序有效；换程序、换会话或重启应用都会失效，计划模式与用户拒绝也仍然优先。"}}, {"@type": "Question", "name": "为什么 set_text 有时会失败？", "acceptedAnswer": {"@type": "Answer", "text": "只有支持 ValuePattern 的输入框才能用 set_text 直接写值。自绘编辑器或只读控件不支持该模式，工具会报错并建议改用 click_element 聚焦后再用 type 模拟输入。"}}]}]}</script>
+</body>
+</html>
